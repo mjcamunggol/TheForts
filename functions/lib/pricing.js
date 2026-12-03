@@ -74,17 +74,18 @@ export function priceBooking(input) {
   let eventDuration;
   if (isEvent) {
     eventDuration = extras.eventDuration ?? 8;
-    if (!EVENT_DURATIONS[eventDuration]) throw reject('EXTRAS_NOT_ALLOWED', 'Event duration must be 6, 8 or 12 hours.');
-  } else {
-    if (!intIn(single, 0, MAX_MATTRESSES) || !intIn(double, 0, MAX_MATTRESSES) ||
-        ((single > 0 || double > 0) && !pkg.allow_extra_mattress)) {
-      throw reject('EXTRAS_NOT_ALLOWED', 'Extra mattresses are not available for this booking.');
+    if (!Number.isInteger(eventDuration) || !Object.hasOwn(EVENT_DURATIONS, eventDuration)) {
+      throw reject('EXTRAS_NOT_ALLOWED', 'Event duration must be 6, 8 or 12 hours.');
     }
-    if (!intIn(extendedHours, 0, pkg.max_extended_hours || 0)) {
-      throw reject('EXTRAS_NOT_ALLOWED', 'Extended hours exceed the maximum for this package.');
-    }
-    Object.assign(normExtras, { singleMattresses: single, doubleMattresses: double, includeGas, extendedHours });
   }
+  if (!intIn(single, 0, MAX_MATTRESSES) || !intIn(double, 0, MAX_MATTRESSES) ||
+      ((single > 0 || double > 0) && !pkg.allow_extra_mattress)) {
+    throw reject('EXTRAS_NOT_ALLOWED', 'Extra mattresses are not available for this booking.');
+  }
+  if (!intIn(extendedHours, 0, pkg.max_extended_hours || 0)) {
+    throw reject('EXTRAS_NOT_ALLOWED', 'Extended hours exceed the maximum for this package.');
+  }
+  Object.assign(normExtras, { singleMattresses: single, doubleMattresses: double, includeGas, extendedHours });
 
   // Nightly rates (night i uses checkIn + i; the checkout day is never charged)
   const nightly = Array.from({ length: nights }, (_, i) => {

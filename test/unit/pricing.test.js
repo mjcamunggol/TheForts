@@ -185,7 +185,14 @@ test('rejections', () => {
   rejects(base('day-tour', { checkInDate: '2026-13-01' }), 'INVALID_DATES');
   rejects(base('overnight-barkada', { guestCount: 12, roomTierLevel: 3 }), 'ROOM_TIER_NOT_ALLOWED');
   rejects(base('overnight-wholeresort', { guestCount: 30, roomTierLevel: 7 }), 'ROOM_TIER_NOT_ALLOWED');
-  rejects(base('overnight-wholeresort', { guestCount: 30, roomTierLevel: 6 + 1 }), 'ROOM_TIER_NOT_ALLOWED');
+  rejects(base('event-birthday', { guestCount: 50, extras: { singleMattresses: 1 } }), 'EXTRAS_NOT_ALLOWED');
+  rejects(base('event-birthday', { guestCount: 50, extras: { extendedHours: 1 } }), 'EXTRAS_NOT_ALLOWED');
+  rejects(base('event-birthday', { guestCount: 50, extras: { eventDuration: 'constructor' } }), 'EXTRAS_NOT_ALLOWED');
+  rejects(base('event-birthday', { guestCount: 50, extras: { eventDuration: '12' } }), 'EXTRAS_NOT_ALLOWED');
+  const noUp = { ...byId['overnight-family'], allow_room_upgrade: 0 };
+  const noUpList = rows.map((r) => (r.id === noUp.id ? noUp : r));
+  rejects(base('overnight-family', { pkg: noUp, packages: noUpList, guestCount: 8, roomTierLevel: 4 }), 'ROOM_TIER_NOT_ALLOWED');
+  assert.equal(priceBooking(base('overnight-family', { pkg: noUp, packages: noUpList, guestCount: 8 })).upgradeAmount, 0);
   rejects(base('day-tour', { extras: { singleMattresses: 1 } }), 'EXTRAS_NOT_ALLOWED');
   rejects(base('overnight-family', { guestCount: 8, extras: { extendedHours: 3 } }), 'EXTRAS_NOT_ALLOWED');
   rejects(base('overnight-family', { guestCount: 8, extras: { singleMattresses: 61 } }), 'EXTRAS_NOT_ALLOWED');
@@ -201,7 +208,3 @@ test('rejections', () => {
   rejects(base('day-tour', { promo: promos.FORTSEARLY10 }), 'PROMO_INVALID');
 });
 
-test('wholeresort tier above min is not allowed even within tiers', () => {
-  const row = byId['overnight-wholeresort'];
-  assert.equal(row.allow_room_upgrade, 0);
-});
