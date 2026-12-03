@@ -57,3 +57,16 @@ test('quotes in values are escaped', async () => {
   const u = await db.prepare('SELECT display_name FROM users').first();
   assert.equal(u.display_name, "x'); DROP TABLE users;--");
 });
+
+test('mutable output suppresses writes only while muted (password echo off)', async () => {
+  const { createMutableOutput } = await import('../../scripts/create-admin.mjs');
+  const seen = [];
+  const out = createMutableOutput({ write: (c) => seen.push(String(c)), isTTY: true });
+  out.write('a');
+  out.muted = true;
+  out.write('secret');
+  out.muted = false;
+  out.write('b');
+  assert.deepEqual(seen, ['a', 'b']);
+  assert.equal(out.isTTY, true);
+});

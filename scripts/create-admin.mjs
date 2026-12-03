@@ -3,6 +3,7 @@
 import { createInterface } from 'node:readline/promises';
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { Writable } from 'node:stream';
 import { hashPassword, recoveryCode, sha256Hex, DEFAULT_PBKDF2_ITERATIONS } from '../functions/lib/crypto.js';
 import { normalizeUsername, checkPasswordRules } from '../functions/lib/users.js';
 
@@ -30,22 +31,46 @@ VALUES ('user', CAST(${userId} AS TEXT), 'ADMIN_BOOTSTRAPPED', NULL, 'create-adm
   return { sql: lines.join('\n') + '\n', recoveryCodes: codes };
 }
 
+// Output wrapper whose writes can be suppressed: readline echoes typed characters to its output
+// stream, so muting it while a password is read turns echo off.
+export function createMutableOutput(target) {
+  const out = new Writable({
+    write(chunk, enc, cb) {
+      if (!out.muted) target.write(chunk, enc);
+      cb();
+    },
+  });
+  out.muted = false;
+  for (const k of ['isTTY', 'columns', 'rows']) {
+    Object.defineProperty(out, k, { get: () => target[k] });
+  }
+  return out;
+}
+
 async function main() {
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  // Note: input is echoed (including the password).
+  const output = createMutableOutput(process.stdout);
+  const rl = createInterface({ input: process.stdin, output, terminal: !!process.stdin.isTTY });
+  // Ctrl-C: close (restores the terminal) and exit non-zero.
+  rl.on('SIGINT', () => { rl.close(); process.stdout.write('\n'); process.exit(130); });
   // Line iterator (not rl.question) so piped stdin works as well as a terminal.
   const lines = rl[Symbol.asyncIterator]();
-  const ask = async (s) => {
+  const ask = async (s, { secret = false } = {}) => {
     process.stdout.write(s);
-    const { value } = await lines.next();
-    return value ?? '';
+    output.muted = secret && !!process.stdin.isTTY;
+    try {
+      const { value } = await lines.next();
+      return value ?? '';
+    } finally {
+      if (output.muted) process.stdout.write('\n');
+      output.muted = false;
+    }
   };
   try {
     const username = await ask('Username: ');
     const displayName = await ask('Display name: ');
     const email = await ask('Email (optional): ');
-    const password = await ask('Password (echoed): ');
-    const repeat = await ask('Repeat password: ');
+    const password = await ask('Password: ', { secret: true });
+    const repeat = await ask('Repeat password: ', { secret: true });
     if (password !== repeat) throw new Error('Passwords do not match');
     const iterations = Number(process.env.PBKDF2_ITERATIONS) || DEFAULT_PBKDF2_ITERATIONS;
     const { sql, recoveryCodes } = await buildAdminSql({ username, displayName, email, password, iterations });
