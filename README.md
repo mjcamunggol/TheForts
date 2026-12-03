@@ -8,28 +8,26 @@ All changed and newly added files for **The Forts Riverside Private Resort** hav
 - **`/staff`** *(Hidden • PIN-Protected)* — Caretaker Daily Operations, Turnover Checklists, Floater Deposit Tracker, On-Site Add-On Mini-POS & Consumables Stock Counter *(zero financial revenue totals exposed)*
 - **`/portal`** *(Hidden • Password-Protected)* — Owner Website Builder (Live CMS), Promo Code Master & Individual ON/OFF Switches, Reservations Manager & Monthly/Yearly Financial Analytics (CSV + Printable PDF)
 
-## One-Time Cloudflare D1 & Free Automation Deployment
-1. **Create D1 Database:**
-   ```bash
-   npx wrangler d1 create theforts-db
-   ```
-   Paste the returned `database_id` into both `wrangler.toml` and `wrangler.cron.toml`.
+## v2 backend (local)
+Copy `.dev.vars.example` to `.dev.vars` (gitignored) and set `GATEPASS_KEY`. With `ENVIRONMENT=local` and no `BREVO_API_KEY`, emails are only logged as `[mailer:local]`.
+```bash
+npm ci
+npx wrangler d1 migrations apply theforts-db --local
+npm run build
+npx wrangler pages dev dist            # http://localhost:8788
+node scripts/smoke-booking.mjs         # in a second terminal; leaves a PENDING booking in the local DB
+```
+**Which local D1 does `pages dev` serve?** Verified on wrangler 4.170: with `preview_database_id = "REPLACE_IN_PLAN_2"` set, plain `wrangler d1 migrations apply theforts-db --local` and plain `wrangler pages dev dist` both use the same local DB (`.wrangler/state`), so the commands above work as written, no `--d1 DB=...` override needed. If Task 15 changes `preview_database_id`, re-verify. To use a throwaway DB, add the same `--persist-to .wrangler/smoke-state` to the migrate and `pages dev` commands.
 
-2. **Initialize D1 Tables & Seed Inventory:**
-   ```bash
-   npx wrangler d1 execute theforts-db --remote --file=./db/schema.sql
-   ```
+Gotcha: `0001_init.sql` was edited in place before the first remote apply, so a local DB migrated from an older copy is stale (e.g. `email_outbox.subject` NOT NULL silently drops outbox rows). If emails never appear, migrate into a fresh `--persist-to` directory.
 
-3. **Set Free Secrets in Cloudflare Pages (`theforts` -> Settings -> Environment Variables):**
-   - `ADMIN_PASSWORD` — Owner password for `/portal`
-   - `STAFF_PIN` — Caretaker PIN for `/staff`
-   - `ADMIN_JWT_SECRET` — Any 32+ character random secret string
-   - `BREVO_API_KEY` — Free Brevo API key (300 emails/day FREE; works immediately with verified `ptmjfortin@gmail.com` before buying a custom domain!)
-   - `ADMIN_EMAIL` & `SENDER_EMAIL` — `ptmjfortin@gmail.com` (swap `SENDER_EMAIL` to `bookings@theforts.ph` later if you purchase a domain)
-   - `GEMINI_API_KEY` — Server-side AI Concierge key
-   - *(Optional Free)* `TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID` — Instant 1-tap phone notifications when guests reserve or upload payment receipts
+Public booking creation is rate limited to 5 per IP per hour and the smoke script makes 2 creates per run, so run it at most twice an hour per local DB.
 
-4. **Deploy Hourly Cron Worker (24h Unpaid Expiry + Pre-Arrival Reminder + 8 PM Review Email):**
-   ```bash
-   npx wrangler deploy -c wrangler.cron.toml
-   ```
+Cron dry-run (expiry, email outbox, purges). The cron Worker's config has no `preview_database_id`, so it gets its own local DB, not the one `pages dev` serves; migrate that one first:
+```bash
+npx wrangler d1 execute theforts-db --local -c workers/cron/wrangler.toml --file db/migrations/0001_init.sql
+npx wrangler d1 execute theforts-db --local -c workers/cron/wrangler.toml --file db/migrations/0002_catalog_seed.sql
+npx wrangler dev -c workers/cron/wrangler.toml --test-scheduled --local --var ENVIRONMENT:local   # then, in a second terminal:
+curl "http://localhost:8787/__scheduled"
+```
+Deploying (D1 create, remote migrations, secrets, cron Worker) is a separate, owner-approved step.
