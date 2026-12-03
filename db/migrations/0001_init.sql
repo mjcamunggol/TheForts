@@ -328,6 +328,11 @@ CREATE INDEX idx_auth_events_user ON auth_events(username_tried, created_at);
 CREATE INDEX idx_auth_events_user_id ON auth_events(user_id, created_at);
 CREATE INDEX idx_auth_events_ip ON auth_events(ip, created_at);
 CREATE INDEX idx_outbox_status ON email_outbox(status, next_attempt_at);
+CREATE INDEX idx_auth_challenges_user ON auth_challenges(user_id);
+CREATE INDEX idx_sessions_user ON sessions(user_id);
+CREATE INDEX idx_users_role ON users(role_id);
+CREATE INDEX idx_booking_slots_booking ON booking_slots(booking_id);
+CREATE INDEX idx_expenses_date ON expenses(expense_date);
 
 -- Seed: the only pre-created role.
 INSERT INTO roles (name, is_system, requires_2fa, created_at, updated_at) VALUES ('Admin', 1, 1, strftime('%Y-%m-%dT%H:%M:%fZ','now'), strftime('%Y-%m-%dT%H:%M:%fZ','now'));

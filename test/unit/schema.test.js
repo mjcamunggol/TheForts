@@ -193,3 +193,19 @@ test('auth_events has an index on (user_id, created_at)', () => {
     assert.match(r.sql, /auth_events\(user_id, created_at\)/);
   });
 });
+
+test('foreign-key / lookup indexes exist (auth_challenges, sessions, users, booking_slots, expenses)', async () => {
+  const db = createTestDb();
+  const want = {
+    idx_auth_challenges_user: /auth_challenges\(user_id\)/,
+    idx_sessions_user: /sessions\(user_id\)/,
+    idx_users_role: /users\(role_id\)/,
+    idx_booking_slots_booking: /booking_slots\(booking_id\)/,
+    idx_expenses_date: /expenses\(expense_date\)/,
+  };
+  for (const [name, re] of Object.entries(want)) {
+    const r = await db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?").bind(name).first();
+    assert.ok(r, `${name} missing`);
+    assert.match(r.sql, re, name);
+  }
+});
