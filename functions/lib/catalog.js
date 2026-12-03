@@ -1,3 +1,6 @@
+import { ApiError } from './http.js';
+import { BUILTIN_PH_HOLIDAYS } from './holidays.js';
+
 // Catalog row -> v2 camelCase shape. display_json (v2 labels) is spread last so it wins
 // over the 24-hour DB columns for checkInTime / checkOutTime.
 
@@ -54,7 +57,7 @@ function decodeConfig(rows) {
   return out;
 }
 
-const TAKEN_SQL = `SELECT s.slot_date, s.block FROM booking_slots s JOIN bookings b ON b.id = s.booking_id
+export const TAKEN_SQL = `SELECT s.slot_date, s.block FROM booking_slots s JOIN bookings b ON b.id = s.booking_id
    WHERE s.slot_date BETWEEN ? AND ? AND b.status IN ('PENDING','CONFIRMED')
    AND NOT (b.status = 'PENDING' AND b.expires_at IS NOT NULL AND b.expires_at <= ?)`;
 
@@ -88,5 +91,32 @@ export async function loadCatalog(db, { from, to, now }) {
     promosTab: promos.results,
     promoSystemEnabled: siteConfig.promo_system_enabled !== false,
     takenBlocks: takenKeys(taken.results),
+  };
+}
+
+// Inputs priceBooking needs, in one 3-statement batch. `pkg` is the requested row (possibly inactive,
+// fetched via OR id = ?; priceBooking rejects it). A well-formed promoCode with no row is rejected here
+// because priceBooking treats promo: null as "no promo".
+export async function loadPricingContext(db, { packageId, promoCode }) {
+  const [pkgs, cfg, promos] = await db.batch([
+    db.prepare('SELECT * FROM packages WHERE is_active = 1 OR id = ? ORDER BY sort_order, id').bind(packageId),
+    db.prepare(
+      "SELECT config_key, config_json FROM site_config WHERE config_key IN ('room_tiers','room_upgrade_rate','holidays','promo_system_enabled')"
+    ),
+    db.prepare('SELECT * FROM promo_codes WHERE code = ?').bind(promoCode ?? null),
+  ]);
+  const config = decodeConfig(cfg.results);
+  const promo = promos.results[0] || null;
+  const promoEnabled = config.promo_system_enabled !== false;
+  if (promoCode && !promo && promoEnabled) throw new ApiError(422, 'PROMO_INVALID', 'Invalid or inactive promo code.');
+  const custom = config.holidays && typeof config.holidays === 'object' ? config.holidays : {};
+  return {
+    pkg: pkgs.results.find((p) => p.id === packageId) || null,
+    packages: pkgs.results.filter((p) => p.is_active),
+    tiers: Array.isArray(config.room_tiers) ? config.room_tiers : [],
+    upgradeRate: Number(config.room_upgrade_rate) || 0,
+    holidays: { ...custom, ...BUILTIN_PH_HOLIDAYS },
+    promoEnabled,
+    promo,
   };
 }
