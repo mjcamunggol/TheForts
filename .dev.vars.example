@@ -1,0 +1,7 @@
+# Copy to .dev.vars (gitignored) for local `wrangler pages dev`. Never put real secrets here.
+ENVIRONMENT=local
+ADMIN_2FA_EMAIL=owner@example.com
+SENDER_EMAIL=owner@example.com
+SENDER_NAME=The Forts Riverside
+# Provisional pending the owner-present CPU spike (Task 3).
+PBKDF2_ITERATIONS=10000
