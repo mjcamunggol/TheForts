@@ -25,11 +25,12 @@ export function checkPasswordRules(password, username, field = 'password') {
 }
 
 // :id path param -> positive integer, else 404.
-export function parseUserId(params) {
+export function parseId(params, what = 'User') {
   const raw = params?.id;
-  if (typeof raw !== 'string' || !/^[1-9]\d{0,14}$/.test(raw)) throw new ApiError(404, 'NOT_FOUND', 'User not found');
+  if (typeof raw !== 'string' || !/^[1-9]\d{0,14}$/.test(raw)) throw new ApiError(404, 'NOT_FOUND', `${what} not found`);
   return Number(raw);
 }
+export const parseUserId = (params) => parseId(params, 'User');
 
 const SETTABLE = new Set(['display_name', 'email', 'role_id', 'is_active']);
 const SYSTEM_ROLE_IDS = '(SELECT id FROM roles WHERE is_system = 1)';
