@@ -108,7 +108,7 @@ export async function loadPricingContext(db, { packageId, promoCode }) {
   const config = decodeConfig(cfg.results);
   const promo = promos.results[0] || null;
   const promoEnabled = config.promo_system_enabled !== false;
-  if (promoCode && !promo && promoEnabled) throw new ApiError(422, 'PROMO_INVALID', 'Invalid or inactive promo code.');
+  if (promoCode && !promo) throw new ApiError(422, 'PROMO_INVALID', 'Invalid or inactive promo code.');
   const custom = config.holidays && typeof config.holidays === 'object' ? config.holidays : {};
   return {
     pkg: pkgs.results.find((p) => p.id === packageId) || null,

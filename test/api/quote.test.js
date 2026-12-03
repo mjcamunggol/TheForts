@@ -174,3 +174,12 @@ test('missing X-Forts-Request -> 403 CSRF_FAILED', async () => {
   assert.equal(res.status, 403);
   assert.equal((await errOf(res)).code, 'CSRF_FAILED');
 });
+
+test('unknown promo code is rejected even when promos are disabled', async () => {
+  restore = fixedClock(NOW);
+  const db = createTestDb();
+  await db.prepare("UPDATE site_config SET config_json = 'false' WHERE config_key = 'promo_system_enabled'").run();
+  const res = await post(db, bookingBody({ promoCode: 'NOSUCHCODE' }));
+  assert.equal(res.status, 422);
+  assert.equal((await errOf(res)).code, 'PROMO_INVALID');
+});
