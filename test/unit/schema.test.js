@@ -1,0 +1,142 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createTestDb } from '../helpers/d1.js';
+
+const NOW = '2026-12-03T00:00:00.000Z';
+
+async function count(db, table) {
+  return (await db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first()).n;
+}
+
+async function insertPackage(db) {
+  await db
+    .prepare(
+      `INSERT OR IGNORE INTO packages (id, category, time_slot, name, check_in_time, check_out_time, min_pax, max_pax, weekday_rate, weekend_rate)
+       VALUES ('day-tour','resort','day','Day Tour','08:00','17:00',1,10,100000,120000)`,
+    )
+    .run();
+}
+
+async function insertBooking(db, reference, overrides = {}) {
+  await insertPackage(db);
+  const row = {
+    reference,
+    status: 'PENDING',
+    category: 'resort',
+    package_id: 'day-tour',
+    time_slot: 'day',
+    check_in_date: '2026-12-20',
+    check_out_date: '2026-12-20',
+    check_in_time: '08:00',
+    check_out_time: '17:00',
+    guest_name: 'Guest',
+    guest_email: 'g@example.com',
+    guest_phone: '09170000000',
+    guest_count: 2,
+    created_at: NOW,
+    updated_at: NOW,
+    ...overrides,
+  };
+  const cols = Object.keys(row);
+  const res = await db
+    .prepare(`INSERT INTO bookings (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`)
+    .bind(...Object.values(row))
+    .run();
+  return res.meta.last_row_id;
+}
+
+test('only the Admin role is seeded', async () => {
+  const db = createTestDb();
+  const { results } = await db.prepare('SELECT name, is_system, requires_2fa FROM roles').all();
+  assert.deepEqual(results, [{ name: 'Admin', is_system: 1, requires_2fa: 1 }]);
+});
+
+test('booking_slots rejects a second claim on the same date+block', async () => {
+  const db = createTestDb();
+  const a = await insertBooking(db, 'FORTS-000001');
+  const b = await insertBooking(db, 'FORTS-000002');
+  const claim = (id) =>
+    db.prepare("INSERT INTO booking_slots (slot_date, block, booking_id) VALUES ('2026-12-20','PM',?)").bind(id);
+  await assert.rejects(db.batch([claim(a), claim(b)]), /UNIQUE|constraint/i);
+  assert.equal(await count(db, 'booking_slots'), 0);
+  await assert.rejects(
+    db.prepare("INSERT INTO booking_slots (slot_date, block, booking_id) VALUES ('2026-12-21','XX',?)").bind(a).run(),
+    /CHECK|constraint/i,
+  );
+});
+
+test('promo current_uses cannot exceed max_uses', async () => {
+  const db = createTestDb();
+  await db
+    .prepare(
+      `INSERT INTO promo_codes (code, discount_type, discount_value, max_uses, current_uses, created_at)
+       VALUES ('ONCE','FIXED',100,1,1,?)`,
+    )
+    .bind(NOW)
+    .run();
+  await assert.rejects(
+    db.prepare("UPDATE promo_codes SET current_uses = current_uses + 1 WHERE code = 'ONCE'").run(),
+    /CHECK|constraint/i,
+  );
+  assert.equal((await db.prepare("SELECT current_uses AS n FROM promo_codes WHERE code='ONCE'").first()).n, 1);
+});
+
+test('only one active ACCEPTED admission per booking; reversed one frees the slot', async () => {
+  const db = createTestDb();
+  const id = await insertBooking(db, 'FORTS-000003');
+  const admit = () =>
+    db
+      .prepare(
+        "INSERT INTO gatepass_admissions (booking_id, action, guests_admitted, created_at) VALUES (?, 'ACCEPTED', 2, ?)",
+      )
+      .bind(id, NOW)
+      .run();
+  await admit();
+  await assert.rejects(admit(), /UNIQUE|constraint/i);
+  assert.equal(await count(db, 'gatepass_admissions'), 1);
+  await db.prepare('UPDATE gatepass_admissions SET reversed_at = ? WHERE booking_id = ?').bind(NOW, id).run();
+  await admit();
+  assert.equal(await count(db, 'gatepass_admissions'), 2);
+});
+
+test('email_outbox dedupe_key is unique (INSERT OR IGNORE changes=0)', async () => {
+  const db = createTestDb();
+  const ins = (verb) =>
+    db
+      .prepare(
+        `${verb} INTO email_outbox (dedupe_key, kind, to_email, subject, html, created_at)
+         VALUES ('k1','CONFIRMED','a@example.com','s','<p>x</p>',?)`,
+      )
+      .bind(NOW)
+      .run();
+  const first = await ins('INSERT');
+  assert.equal(first.meta.changes, 1);
+  await assert.rejects(ins('INSERT'), /UNIQUE|constraint/i);
+  const dup = await ins('INSERT OR IGNORE');
+  assert.equal(dup.meta.changes, 0);
+  assert.equal(await count(db, 'email_outbox'), 1);
+});
+
+test('usernames are unique case-insensitively', async () => {
+  const db = createTestDb();
+  const roleId = (await db.prepare("SELECT id FROM roles WHERE name='Admin'").first()).id;
+  const ins = (username) =>
+    db
+      .prepare(
+        `INSERT INTO users (username, display_name, role_id, password_hash, password_salt, password_iterations, created_at, updated_at)
+         VALUES (?, 'Owner', ?, 'h', 's', 10000, ?, ?)`,
+      )
+      .bind(username, roleId, NOW, NOW)
+      .run();
+  await ins('owner');
+  await assert.rejects(ins('OWNER'), /UNIQUE|constraint/i);
+  assert.equal(await count(db, 'users'), 1);
+});
+
+test('bookings.status rejects values outside PENDING/CONFIRMED/CANCELLED/EXPIRED', async () => {
+  const db = createTestDb();
+  await assert.rejects(insertBooking(db, 'FORTS-000004', { status: 'Booked' }), /CHECK|constraint/i);
+  assert.equal(await count(db, 'bookings'), 0);
+  await insertBooking(db, 'FORTS-000005', { status: 'CONFIRMED' });
+  assert.equal(await count(db, 'bookings'), 1);
+});

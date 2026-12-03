@@ -6,6 +6,8 @@ compatibility_date = "2026-01-01"
 binding = "DB"
 database_name = "theforts-db"
 database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+preview_database_id = "REPLACE_IN_PLAN_2"
+migrations_dir = "db/migrations"
 
 # Optional free Cloudflare R2 bucket (10 GB/month free) for payment receipt screenshots.
 # If omitted, the API automatically stores compressed receipt Data URLs in D1 so setup works immediately.
