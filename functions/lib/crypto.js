@@ -88,7 +88,7 @@ export function sixDigitCode() {
 
 // Recovery codes: 16 Crockford base32 chars (80 bits) shown as XXXX-XXXX-XXXX-XXXX.
 // Stored as SHA-256 of that canonical form.
-const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+export const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const RECOVERY_LEN = 16;
 const groups = (s) => s.match(/.{4}/g).join('-');
 
