@@ -6,7 +6,7 @@ compatibility_date = "2026-01-01"
 binding = "DB"
 database_name = "theforts-db"
 database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
-preview_database_id = "REPLACE_IN_PLAN_2"
+preview_database_id = "220f93f7-aa97-48ea-9dd5-b9bc8c9c9ab8"
 migrations_dir = "db/migrations"
 
 # Optional free Cloudflare R2 bucket (10 GB/month free) for payment receipt screenshots.
@@ -14,3 +14,10 @@ migrations_dir = "db/migrations"
 # [[r2_buckets]]
 # binding = "RECEIPTS_BUCKET"
 # bucket_name = "theforts-receipts"
+
+# Pages preview deployments (non-main branches) use the separate preview database.
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "theforts-db-preview"
+database_id = "220f93f7-aa97-48ea-9dd5-b9bc8c9c9ab8"
+migrations_dir = "db/migrations"
