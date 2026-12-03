@@ -339,7 +339,7 @@ test('Brevo failure -> 503 EMAIL_FAILED, no session; recovery code completes log
   assert.ok(token);
   assert.equal(await count(db, 'SELECT COUNT(*) n FROM auth_challenges'), 1);
   assert.equal(await count(db, 'SELECT COUNT(*) n FROM sessions'), 0);
-  assert.deepEqual(await events(db), []); // no 2FA_SENT
+  assert.deepEqual(await events(db), ['2FA_SEND_FAIL']); // no 2FA_SENT
   const code = (await db.prepare('SELECT code_hash FROM auth_challenges').first()).code_hash;
   assert.ok(!logged.join('\n').includes(code));
 
@@ -363,7 +363,7 @@ test('Brevo failure -> 503 EMAIL_FAILED, no session; recovery code completes log
   assert.equal(s.id, await sha256Hex(ck[SESSION_COOKIE].value));
   assert.notEqual((await db.prepare('SELECT used_at FROM recovery_codes').first()).used_at, null);
   assert.notEqual((await db.prepare('SELECT consumed_at FROM auth_challenges').first()).consumed_at, null);
-  assert.deepEqual(await events(db), ['2FA_FAIL', 'RECOVERY_CODE_USED', '2FA_OK']);
+  assert.deepEqual(await events(db), ['2FA_SEND_FAIL', '2FA_FAIL', 'RECOVERY_CODE_USED', '2FA_OK']);
 
   // reuse on a fresh challenge -> INVALID_CODE
   useFetch(() => { throw new TypeError('network down'); });
@@ -411,6 +411,58 @@ test('5 failures lock the username from that IP only', async () => {
   const ok = await doLogin(env, 'clerk1', CLERK_PW, { ip: '2.2.2.2' });
   assert.equal(ok.status, 200);
   assert.equal((await ok.json()).step, 'done');
+});
+
+test('wrong 2FA codes count toward the username+IP lockout', async () => {
+  const db = createTestDb();
+  const env = makeEnv(db);
+  const id = await seedUser(db, { username: 'owner', password: ADMIN_PW });
+  const { code, token } = await adminPasswordStep(env, { ip: '1.1.1.1' });
+  for (let i = 0; i < 3; i++) assert.equal((await doVerify(env, token, wrongCode(code), { ip: '1.1.1.1' })).status, 401);
+  const rows = (await db.prepare("SELECT user_id, username_tried, ip FROM auth_events WHERE event = '2FA_FAIL'").all()).results;
+  assert.deepEqual(rows, Array(3).fill({ user_id: id, username_tried: 'owner', ip: '1.1.1.1' }));
+  for (let i = 0; i < 2; i++) assert.equal((await doLogin(env, 'owner', 'wrong-password-q', { ip: '1.1.1.1' })).status, 401);
+  // 3 wrong codes + 2 wrong passwords = 5 failures -> locked, no email
+  const stub = brevoOk();
+  const res = await doLogin(env, 'owner', ADMIN_PW, { ip: '1.1.1.1' });
+  assert.equal(res.status, 429);
+  assert.equal((await errorOf(res)).code, 'LOCKED');
+  assert.equal(stub.calls.length, 0);
+  // other IPs are unaffected
+  assert.equal((await adminPasswordStep(env, { ip: '2.2.2.2' })).res.status, 200);
+});
+
+test('a 4th login while 3 challenges are live is 429 with no email sent', async () => {
+  const db = createTestDb();
+  const env = makeEnv(db);
+  await seedUser(db, { username: 'owner', password: ADMIN_PW });
+  for (let i = 0; i < 3; i++) await adminPasswordStep(env, { ip: `5.5.5.${i}` });
+  const stub = brevoOk();
+  let res = await doLogin(env, 'owner', ADMIN_PW, { ip: '6.6.6.6' });
+  assert.equal(res.status, 429);
+  assert.equal((await errorOf(res)).code, 'LOCKED');
+  assert.equal(res.headers.get('Set-Cookie'), null);
+  assert.equal(stub.calls.length, 0);
+  assert.equal(await count(db, 'SELECT COUNT(*) n FROM auth_challenges'), 3);
+  assert.equal((await events(db)).at(-1), 'LOCKED');
+  // the cap is only revealed to someone who knows the password
+  res = await doLogin(env, 'owner', 'wrong-password-r', { ip: '6.6.6.6' });
+  assert.equal(res.status, 401);
+  // also applies on the Brevo-down (503) path; consumed or expired challenges do not count
+  await db.prepare('UPDATE auth_challenges SET consumed_at = ? WHERE id = (SELECT MIN(id) FROM auth_challenges)').bind(NOW).run();
+  useFetch(() => new Response('', { status: 500 }));
+  const origErr = console.error;
+  console.error = () => {};
+  try {
+    res = await doLogin(env, 'owner', ADMIN_PW, { ip: '6.6.6.6' });
+    assert.equal(res.status, 503); // 2 live -> allowed, now 3 live
+    res = await doLogin(env, 'owner', ADMIN_PW, { ip: '6.6.6.6' });
+    assert.equal(res.status, 429);
+  } finally {
+    console.error = origErr;
+  }
+  await db.prepare("UPDATE auth_challenges SET expires_at = '2020-01-01T00:00:00.000Z'").run();
+  assert.equal((await adminPasswordStep(env, { ip: '6.6.6.6' })).res.status, 200);
 });
 
 test('malformed JSON body -> 400, overlong username -> 422/401 not 500', async () => {

@@ -14,11 +14,12 @@ export async function hit(db, bucket, windowSeconds, limit) {
 }
 
 // username must already be normalized (lowercase, trimmed) by the caller. 1 query.
+// Wrong passwords (LOGIN_FAIL) and wrong 2FA/recovery codes (2FA_FAIL) both count.
 export async function loginLocked(db, username, ip) {
   const since = new Date(Date.now() - LOCK_WINDOW_MS).toISOString();
   const row = await db.prepare(
     `SELECT COALESCE(SUM(CASE WHEN username_tried = ? THEN 1 ELSE 0 END), 0) AS pair_count, COUNT(*) AS ip_count
-       FROM auth_events WHERE event = 'LOGIN_FAIL' AND ip = ? AND created_at >= ?`
+       FROM auth_events WHERE event IN ('LOGIN_FAIL','2FA_FAIL') AND ip = ? AND created_at >= ?`
   ).bind(username, ip, since).first();
   return row.pair_count >= PAIR_LIMIT || row.ip_count >= IP_LIMIT;
 }

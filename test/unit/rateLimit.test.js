@@ -23,6 +23,17 @@ test('old failures and other events do not count', async () => {
   for (let i = 0; i < 5; i++) await fail(db, 'owner', '1.1.1.1', undefined, 'LOGIN_OK');
   assert.equal(await loginLocked(db, 'owner', '1.1.1.1'), false);
 });
+test('wrong 2FA codes count; LOCKED and 2FA_SEND_FAIL do not', async () => {
+  const db = createTestDb();
+  for (let i = 0; i < 3; i++) await fail(db, 'owner', '1.1.1.1');
+  for (let i = 0; i < 5; i++) await fail(db, 'owner', '1.1.1.1', undefined, 'LOCKED');
+  for (let i = 0; i < 5; i++) await fail(db, 'owner', '1.1.1.1', undefined, '2FA_SEND_FAIL');
+  await fail(db, 'owner', '1.1.1.1', undefined, '2FA_FAIL');
+  assert.equal(await loginLocked(db, 'owner', '1.1.1.1'), false);
+  await fail(db, 'owner', '1.1.1.1', undefined, '2FA_FAIL');
+  assert.equal(await loginLocked(db, 'owner', '1.1.1.1'), true);
+  assert.equal(await loginLocked(db, 'owner', '2.2.2.2'), false);
+});
 test('ip lockout at 30 failures across usernames', async () => {
   const db = createTestDb();
   for (let i = 0; i < 29; i++) await fail(db, `user${i}`, '9.9.9.9');

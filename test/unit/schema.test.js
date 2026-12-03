@@ -174,3 +174,13 @@ test('column defaults are UTC ISO-8601 (T ... Z)', async () => {
     assert.match((await db.prepare(`SELECT ${c} AS v FROM ${t}`).first()).v, iso, t);
   }
 });
+
+test('auth_events accepts 2FA_SEND_FAIL and rejects unknown events', async () => {
+  const db = createTestDb();
+  await db.prepare("INSERT INTO auth_events (username_tried, event, created_at) VALUES ('owner','2FA_SEND_FAIL',?)").bind(NOW).run();
+  assert.equal(await count(db, 'auth_events'), 1);
+  await assert.rejects(
+    db.prepare("INSERT INTO auth_events (username_tried, event, created_at) VALUES ('owner','NOPE',?)").bind(NOW).run(),
+    /CHECK/
+  );
+});
