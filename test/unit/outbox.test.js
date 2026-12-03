@@ -193,3 +193,27 @@ test('render failure is recorded without sending', async () => {
   assert.equal(r.status, 'FAILED');
   assert.equal(r.last_error, 'RENDER_FAILED');
 });
+
+test('a row at 6 attempts is never re-claimed', async () => {
+  const db = createTestDb();
+  const id = await seed(db);
+  await db.batch([enqueueStmt(db, { kind: KINDS.GUEST_RECEIVED, recipient: 'guest', whereSql: 'b.id = ?', params: [id], now: T0.toISOString() })]);
+  await db.prepare(`UPDATE email_outbox SET status = 'FAILED', attempts = 6, next_attempt_at = '2026-01-01T00:00:00.000Z'`).run();
+  stub = stubFetch(brevoOk);
+  assert.deepEqual(await deliverDue({ ...env, DB: db }, {}), { sent: 0, failed: 0 });
+  assert.equal(stub.calls.length, 0);
+  assert.equal((await rows(db))[0].attempts, 6);
+});
+
+test('corrupt gatepass only fails kinds that render it', async () => {
+  const db = createTestDb();
+  const id = await seed(db, { enc: 'AAAAAAAAAAAAAAAAAAAAAAAA' });
+  await enqueueBoth(db, id);
+  stub = stubFetch(brevoOk);
+  assert.deepEqual(await deliverDue({ ...env, DB: db }, {}), { sent: 1, failed: 1 });
+  const r = await rows(db);
+  assert.equal(r.find((x) => x.kind === 'OWNER_NEW_BOOKING').status, 'SENT');
+  const g = r.find((x) => x.kind === 'GUEST_RECEIVED');
+  assert.equal(g.status, 'FAILED');
+  assert.equal(g.last_error, 'RENDER_FAILED');
+});

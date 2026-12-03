@@ -8,6 +8,8 @@ import { renderEmail } from './emailTemplates.js';
 const LEASE_MS = 10 * 60 * 1000;
 const HOUR_MS = 3600 * 1000;
 const MAX_ATTEMPTS = 6;
+// Only these kinds render the gatepass, so only they decrypt it.
+const GATEPASS_KINDS = new Set(['GUEST_RECEIVED', 'GUEST_TRACKER_LINK']);
 // SQL fragment (String.raw keeps the backslashes): owner kinds, with an explicit escape for '_'.
 const OWNER_LIKE = String.raw`'OWNER\_%' ESCAPE '\'`;
 
@@ -34,7 +36,7 @@ export async function deliverDue(env, { bookingId = null, limit = 15 } = {}) {
 
   const claim = await db.prepare(`UPDATE email_outbox SET attempts = attempts + 1, next_attempt_at = ?
     WHERE id IN (SELECT id FROM email_outbox
-      WHERE status IN ('PENDING','FAILED') AND next_attempt_at <= ?${bookingId == null ? '' : ' AND booking_id = ?'}
+      WHERE status IN ('PENDING','FAILED') AND attempts < ${MAX_ATTEMPTS} AND next_attempt_at <= ?${bookingId == null ? '' : ' AND booking_id = ?'}
         AND (SELECT COUNT(*) FROM email_outbox WHERE status = 'SENT' AND sent_at >= ?)
             < CASE WHEN kind LIKE ${OWNER_LIKE} THEN 240 ELSE 270 END
       ORDER BY (kind LIKE ${OWNER_LIKE}), id LIMIT ?)
@@ -73,7 +75,7 @@ export async function deliverDue(env, { bookingId = null, limit = 15 } = {}) {
     let msg;
     try {
       if (!row || row.reference == null) throw new Error('missing booking');
-      const gatepassCode = row.gatepass_enc ? await decryptGatepass(env, row.gatepass_enc) : null;
+      const gatepassCode = row.gatepass_enc && GATEPASS_KINDS.has(row.outbox_kind) ? await decryptGatepass(env, row.gatepass_enc) : null;
       msg = renderEmail(row.outbox_kind, row, { siteUrl, gatepassCode });
     } catch {
       fail(id, attempts, 'RENDER_FAILED', null);
