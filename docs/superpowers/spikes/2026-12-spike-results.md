@@ -58,3 +58,21 @@ Options for Plan 4, cheapest first:
 
 - The spike Worker is to be deleted after these results, with approval.
 - Deploying registered the free `workers.dev` subdomain `theforts-spike` on the collaborator's account. Wrangler chose this name automatically. It costs nothing and can be renamed under Workers & Pages → Subdomain.
+
+## Plan 2 preview CPU (Task 15 step 6)
+
+Date: 2026-12-04. Preview deployment `b94af733` (branch `v2-backend` @ `d136bb7`) on the resort account, backed by D1 `theforts-db-preview`. Method: `wrangler pages deployment tail --format json` while sending 20 bootstrap GETs, 20 quote POSTs and two runs of `scripts/smoke-booking.mjs` from Manila. CPU in ms, nearest-rank percentiles. Every outcome was `ok`.
+
+| Route | n | CPU p50 | CPU p95 | CPU max |
+|---|---:|---:|---:|---:|
+| `GET /api/public/bootstrap` | 22 | 2 | 7 | 10 |
+| `POST /api/public/quote` | 22 | 5 | 12 | 15 |
+| `GET /api/public/track` | 2 | 2 | 3 | 3 |
+| `POST /api/public/bookings` (201 created) | 2 | 7 | 11 | 11 |
+| `POST /api/public/bookings` (409 slot taken) | 2 | 3 | 5 | 5 |
+
+The highest quote values came from the first requests of the run, when the isolate was still warming up (11, 10, 9 ms); later quotes were mostly 2–6 ms, with one 15 ms outlier. Booking create is capped by its own rate limit (5 per IP per hour), so only two successful creates were measured; both were the first create in their run.
+
+**Verdict: create's p95 is 11 ms, above the 10 ms rule in the plan.** The sample is too small to separate warm-up from steady state. As in the Plan 1 spike, Cloudflare did not reject any request (all `ok`). Stop and decide before Plan 3 (see the Plan 2 follow-ups).
+
+The cron Worker run was not measured in this pass (it runs on the hour; measure with `wrangler tail theforts-cron-preview --env preview`).
