@@ -1,12 +1,14 @@
 name = "theforts-cron"
 main = "index.js"
 compatibility_date = "2026-01-01"
+# Cron only: no public HTTP route.
+workers_dev = false
 
 [triggers]
 crons = ["0 * * * *"]
 
 # Secrets (wrangler secret put): BREVO_API_KEY, GATEPASS_KEY
-# Vars (set in the dashboard): SENDER_EMAIL, SENDER_NAME, OWNER_EMAIL, PUBLIC_SITE_URL
+# Vars: SENDER_NAME, PUBLIC_SITE_URL below; personal emails (SENDER_EMAIL, OWNER_EMAIL) as secrets so they stay out of git
 
 [[d1_databases]]
 binding = "DB"
@@ -19,3 +21,7 @@ database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
 binding = "DB"
 database_name = "theforts-db-preview"
 database_id = "220f93f7-aa97-48ea-9dd5-b9bc8c9c9ab8"
+
+[env.preview.vars]
+PUBLIC_SITE_URL = "https://v2-backend.theforts.pages.dev"
+SENDER_NAME = "The Forts Riverside"
