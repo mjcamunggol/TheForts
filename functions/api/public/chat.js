@@ -1,4 +1,11 @@
+import { clientIp } from '../../lib/guard.js';
+import { ApiError } from '../../lib/http.js';
+import { hit } from '../../lib/rateLimit.js';
+
 export async function onRequestPost({ request, env }) {
+  if (!(await hit(env.DB, `pub-chat:${clientIp(request)}`, 3600, 30)).allowed) {
+    throw new ApiError(429, 'RATE_LIMITED', 'Too many messages. Please try again later.');
+  }
   try {
     const { messages = [], fallbackSystemPrompt = '' } = await request.json();
     const apiKey = env.GEMINI_API_KEY;
@@ -53,12 +60,12 @@ export async function onRequestPost({ request, env }) {
 
     const data = await res.json();
     if (!res.ok) {
-      return Response.json({ status: 'error', message: data?.error?.message || 'AI error' }, { status: 502 });
+      return Response.json({ status: 'error', message: 'AI error' }, { status: 502 });
     }
 
     const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     return Response.json({ status: 'success', reply });
   } catch (err) {
-    return Response.json({ status: 'error', message: err.message }, { status: 500 });
+    return Response.json({ status: 'error', message: 'AI error' }, { status: 500 });
   }
 }

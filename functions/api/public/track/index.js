@@ -1,0 +1,44 @@
+// GET /api/public/track?code=XXXX-XXXX-XXXX: a guest views their booking by gatepass code (1 statement).
+import { clock } from '../../../lib/clock.js';
+import { decryptGatepass, gatepassHash, normalizeGatepassCode } from '../../../lib/gatepass.js';
+import { ApiError, json } from '../../../lib/http.js';
+
+export async function onRequestGet({ request, env }) {
+  const code = normalizeGatepassCode(new URL(request.url).searchParams.get('code') || '');
+  const row = code && await env.DB.prepare(
+    `SELECT b.*, p.name AS package_name FROM bookings b JOIN packages p ON p.id = b.package_id WHERE b.gatepass_hash = ?`
+  ).bind(await gatepassHash(code)).first();
+  if (!row) throw new ApiError(404, 'NOT_FOUND', 'Booking not found');
+
+  const overdue = row.status === 'PENDING' && row.expires_at && row.expires_at <= clock.now().toISOString();
+  return json({
+    reference: row.reference,
+    status: overdue ? 'EXPIRED' : row.status,
+    packageName: row.package_name,
+    category: row.category,
+    timeSlot: row.time_slot,
+    checkInDate: row.check_in_date,
+    checkOutDate: row.check_out_date,
+    checkInTime: row.check_in_time,
+    checkOutTime: row.check_out_time,
+    nights: row.nights,
+    guestName: row.guest_name,
+    guestCount: row.guest_count,
+    roomTierName: row.room_tier_name,
+    breakdown: {
+      baseAmount: row.base_amount,
+      upgradeAmount: row.upgrade_amount,
+      extrasAmount: row.extras_amount,
+      originalPrice: row.original_price,
+      discountAmount: row.discount_amount,
+      finalPrice: row.final_price,
+      requiredDeposit: row.required_deposit,
+    },
+    promoCode: row.promo_code,
+    amountPaid: row.amount_paid,
+    balance: row.final_price + row.onsite_addons_total - row.amount_paid,
+    paymentStatus: row.payment_status,
+    expiresAt: row.expires_at,
+    gatepassCode: row.gatepass_enc ? await decryptGatepass(env, row.gatepass_enc) : code,
+  });
+}
