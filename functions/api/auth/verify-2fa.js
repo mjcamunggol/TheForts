@@ -1,5 +1,6 @@
 // POST /api/auth/verify-2fa { code } + __Host-forts_2fa cookie
-// D1: challenge read (1) + one batch (1) = 2 queries (+ middleware loadAuth, 0 without a session cookie).
+// D1 statements: challenge read 1 + batch 0-3 (expired 0-1, wrong code 2, success 3) = at most 4,
+// + middleware loadAuth 0-3 (only with a session cookie) = max 7.
 import { ApiError, readJson } from '../../lib/http.js';
 import { sha256Hex, timingSafeEqual } from '../../lib/crypto.js';
 import { clientIp } from '../../lib/guard.js';

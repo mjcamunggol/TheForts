@@ -1,5 +1,5 @@
 // POST /api/users/:id/reset-password { password, requireChange = true }
-// D1: read user (1) + one batch (1) = 2.
+// D1 statements: read user 1 + batch 3 + middleware loadAuth 1-3 = max 7.
 import { ApiError, json, readJson } from '../../../lib/http.js';
 import { v } from '../../../lib/validate.js';
 import { hashPassword, iterationsFrom } from '../../../lib/crypto.js';

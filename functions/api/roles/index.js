@@ -1,5 +1,5 @@
-// GET  /api/roles -> roles with permissions and user counts. D1: 2 queries.
-// POST /api/roles -> create. D1: name pre-check (1) + one batch (1) = 2.
+// GET  /api/roles -> roles with permissions and user counts. D1 statements: 2 + middleware loadAuth 1-3 = max 5.
+// POST /api/roles -> create. D1 statements: name pre-check 1 + batch 2-3 + middleware 1-3 = max 7.
 import { ApiError, json, readJson } from '../../lib/http.js';
 import { v } from '../../lib/validate.js';
 import { clientIp, requirePermission } from '../../lib/guard.js';

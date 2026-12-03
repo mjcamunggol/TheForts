@@ -1,4 +1,4 @@
-// GET /api/auth/me — no queries beyond the middleware's loadAuth.
+// GET /api/auth/me — D1 statements: none beyond the middleware's loadAuth (1-3) = max 3.
 import { json } from '../../lib/http.js';
 import { requireAuth } from '../../lib/guard.js';
 import { userView } from '../../lib/authFlow.js';

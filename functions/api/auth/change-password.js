@@ -1,5 +1,5 @@
 // POST /api/auth/change-password { currentPassword, newPassword }
-// D1: lock check (1) + password read (1) + one batch (1) = 3 (+ middleware loadAuth, ≤3).
+// D1 statements: lock check 1 + password read 1 + batch 1-3 = at most 5, + middleware loadAuth 1-3 = max 8.
 import { ApiError, json, readJson } from '../../lib/http.js';
 import { hashPassword, iterationsFrom, verifyPassword } from '../../lib/crypto.js';
 import { clientIp, requireAuth } from '../../lib/guard.js';

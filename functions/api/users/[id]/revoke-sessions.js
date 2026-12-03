@@ -1,5 +1,5 @@
 // POST /api/users/:id/revoke-sessions
-// D1: read user (1) + one batch (1) = 2.
+// D1 statements: read user 1 + batch 2 + middleware loadAuth 1-3 = max 6.
 import { ApiError, json } from '../../../lib/http.js';
 import { clientIp, requirePermission } from '../../../lib/guard.js';
 import { logStmt } from '../../../lib/activity.js';

@@ -1,4 +1,5 @@
-// GET /api/activity?entityType=&entityId=&bookingId=&page=  D1: 2 queries (rows + COUNT).
+// GET /api/activity?entityType=&entityId=&bookingId=&page=
+// D1 statements: 2 (rows + COUNT) + middleware loadAuth 1-3 = max 5.
 import { ApiError, json } from '../lib/http.js';
 import { requirePermission } from '../lib/guard.js';
 

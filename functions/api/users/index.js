@@ -1,5 +1,5 @@
-// GET  /api/users  -> list with role and last login. D1: 1 query.
-// POST /api/users  -> create. D1: role check (1) + one batch (1) = 2.
+// GET  /api/users  -> list with role and last login. D1 statements: 1 + middleware loadAuth 1-3 = max 4.
+// POST /api/users  -> create. D1 statements: role check 1 + batch 2 + middleware 1-3 = max 6.
 import { ApiError, json, readJson } from '../../lib/http.js';
 import { v } from '../../lib/validate.js';
 import { hashPassword, iterationsFrom } from '../../lib/crypto.js';

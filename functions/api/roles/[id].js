@@ -1,7 +1,9 @@
 // PATCH  /api/roles/:id { name?, requires2fa?, permissions? }
-//   D1: read role (1) + name pre-check (0-1) + read permissions (0-1) + one batch (1) = 2-4.
+//   D1 statements: read role 1 + read permissions 0-1 + batch 2-5 (UPDATE role, DELETE + INSERT
+//   permissions, revoke unverified sessions, log) + middleware loadAuth 1-3 = max 10
+//   (test/api/queryCount.test.js). A name clash is caught by UNIQUE COLLATE NOCASE -> 409.
 // DELETE /api/roles/:id
-//   D1: read role (1) + user count (1) + one batch (1) = 3.
+//   D1 statements: read role 1 + user count 1 + batch 2 (+ user count 1 when refused) + middleware 1-3 = max 8.
 import { ApiError, json, readJson } from '../../lib/http.js';
 import { v } from '../../lib/validate.js';
 import { clientIp, requirePermission } from '../../lib/guard.js';
@@ -30,9 +32,6 @@ export async function onRequestPatch(context) {
   const requires2fa = present.includes('requires2fa') ? v.bool(body.requires2fa, 'requires2fa') : !!role.requires_2fa;
   const keys = present.includes('permissions') ? parsePermissionKeys(body.permissions) : null;
 
-  if (name.toLowerCase() !== role.name.toLowerCase()) {
-    if (await db.prepare('SELECT 1 AS x FROM roles WHERE name = ? AND id != ?').bind(name, id).first()) throw nameTaken();
-  }
   const beforePerms = keys
     ? (await db.prepare('SELECT permission_key FROM role_permissions WHERE role_id = ? ORDER BY permission_key').bind(id).all()).results.map((r) => r.permission_key)
     : null;
@@ -62,6 +61,7 @@ export async function onRequestPatch(context) {
   try {
     results = await db.batch(stmts);
   } catch (err) {
+    // A rename onto an existing name (UNIQUE COLLATE NOCASE) rolls the whole batch back.
     if (isUniqueViolation(err)) throw nameTaken();
     throw err;
   }

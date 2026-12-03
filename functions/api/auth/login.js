@@ -1,6 +1,7 @@
 // POST /api/auth/login { username, password }
-// D1: lock check (1) + user lookup (1) + one batch (1) = 3 queries on every path
-// (2 when locked). 2FA path adds one Brevo subrequest.
+// D1 statements (each batch statement counts): lock check 1 + user lookup 1 + batch 1-2
+// (locked: 1 + 1) = at most 4, + middleware loadAuth 0-3 (only with a session cookie) = max 7.
+// The 2FA path adds one Brevo subrequest.
 import { ApiError, json, readJson } from '../../lib/http.js';
 import { v } from '../../lib/validate.js';
 import { iterationsFrom, randomToken, sha256Hex, sixDigitCode, verifyPassword } from '../../lib/crypto.js';

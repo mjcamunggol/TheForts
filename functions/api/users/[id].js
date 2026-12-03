@@ -1,5 +1,6 @@
 // PATCH /api/users/:id { displayName?, email?, roleId?, isActive? }
-// D1: read user (1) + role check (0-1) + one batch (1) = 2-3.
+// D1 statements: read user 1 + role check 0-1 + batch 2-3 + middleware loadAuth 1-3 = max 8
+// (test/api/queryCount.test.js).
 // The batch is [conditional UPDATE, revoke sessions, activity]. The revoke and activity statements
 // only act when the user's row now holds the requested role/active values, which is false when the
 // UPDATE was refused by the last-Admin rule - so a refused change revokes and logs nothing.

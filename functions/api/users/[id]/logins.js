@@ -1,5 +1,5 @@
 // GET /api/users/:id/logins?page=
-// D1: one batch of 3 reads (user exists, count, page) = 1 round trip.
+// D1 statements: one batch of 3 reads (user exists, count, page) + middleware loadAuth 1-3 = max 6.
 import { ApiError, json } from '../../../lib/http.js';
 import { requirePermission } from '../../../lib/guard.js';
 import { parseUserId } from '../../../lib/users.js';
