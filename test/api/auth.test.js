@@ -1,6 +1,5 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { onRequest as middleware } from '../../functions/api/_middleware.js';
 import { onRequestPost as login } from '../../functions/api/auth/login.js';
 import { onRequestPost as verify2fa } from '../../functions/api/auth/verify-2fa.js';
 import { onRequestPost as recoveryCode } from '../../functions/api/auth/recovery-code.js';
@@ -9,15 +8,13 @@ import { onRequestGet as me } from '../../functions/api/auth/me.js';
 import { onRequestPost as changePassword } from '../../functions/api/auth/change-password.js';
 import { sendNow } from '../../functions/lib/mailer.js';
 import { createTestDb } from '../helpers/d1.js';
-import { runChain } from '../helpers/ctx.js';
+import { BASE, NOW, makeEnv, seedUser, call } from '../helpers/api.js';
 import { stubFetch } from '../helpers/fetchStub.js';
-import { hashPassword, sha256Hex, verifyPassword } from '../../functions/lib/crypto.js';
+import { sha256Hex, verifyPassword } from '../../functions/lib/crypto.js';
 import { PERMISSIONS } from '../../functions/lib/permissions.js';
 import { SESSION_COOKIE } from '../../functions/lib/session.js';
 
 const TWOFA_COOKIE = '__Host-forts_2fa';
-const BASE = 'https://theforts.pages.dev';
-const NOW = '2026-01-01T00:00:00.000Z';
 const ADMIN_PW = 'correct-horse-battery';
 const CLERK_PW = 'clerk-password-1';
 const RECOVERY = 'ABCD-EFGH';
@@ -36,44 +33,8 @@ afterEach(() => { fetchStub?.restore(); fetchStub = undefined; });
 
 const brevoOk = () => useFetch(() => new Response('{"messageId":"m1"}', { status: 201 }));
 
-function makeEnv(db, extra = {}) {
-  return {
-    DB: db,
-    PBKDF2_ITERATIONS: '1000',
-    ENVIRONMENT: 'test',
-    BREVO_API_KEY: 'test-brevo-key',
-    SENDER_EMAIL: 'sender@example.com',
-    SENDER_NAME: 'The Forts Riverside',
-    ADMIN_2FA_EMAIL: 'owner@gmail.com',
-    ...extra,
-  };
-}
-
-async function seedUser(db, { username, password, roleName = 'Admin', requires2fa = false, active = true, email = null, mustChange = false }) {
-  let role = await db.prepare('SELECT id FROM roles WHERE name = ?').bind(roleName).first();
-  if (!role) {
-    const r = await db.prepare('INSERT INTO roles (name, is_system, requires_2fa, created_at, updated_at) VALUES (?,0,?,?,?)')
-      .bind(roleName, requires2fa ? 1 : 0, NOW, NOW).run();
-    role = { id: r.meta.last_row_id };
-  }
-  const h = await hashPassword(password, 1000);
-  const r = await db.prepare(
-    `INSERT INTO users (username, display_name, email, role_id, password_hash, password_salt, password_iterations, is_active, must_change_password, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?)`
-  ).bind(username, `Name of ${username}`, email, role.id, h.hash, h.salt, h.iterations, active ? 1 : 0, mustChange ? 1 : 0, NOW, NOW).run();
-  return r.meta.last_row_id;
-}
-
 async function seedRecoveryCode(db, userId, code = RECOVERY) {
   await db.prepare('INSERT INTO recovery_codes (user_id, code_hash) VALUES (?,?)').bind(userId, await sha256Hex(code)).run();
-}
-
-function call(handler, { path, method = 'POST', body, env, cookies = {}, ip = '1.1.1.1', headers = {} }) {
-  return runChain(middleware, {
-    method, url: BASE + path, body, env, cookies,
-    headers: { 'CF-Connecting-IP': ip, 'User-Agent': 'test-agent', ...headers },
-    handler,
-  }).then((r) => r.res);
 }
 
 const doLogin = (env, username, password, opts = {}) => call(login, { path: '/api/auth/login', body: { username, password }, env, ...opts });

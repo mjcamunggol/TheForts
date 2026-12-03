@@ -5,6 +5,7 @@ import { hashPassword, iterationsFrom, verifyPassword } from '../../lib/crypto.j
 import { clientIp, requireAuth } from '../../lib/guard.js';
 import { loginLocked } from '../../lib/rateLimit.js';
 import { logStmt } from '../../lib/activity.js';
+import { checkPasswordRules } from '../../lib/users.js';
 import { authEventStmt } from '../../lib/authFlow.js';
 
 const invalid = (field, message) => new ApiError(422, 'VALIDATION', message, { field });
@@ -18,14 +19,8 @@ export async function onRequestPost(context) {
   if (typeof currentPassword !== 'string' || !currentPassword || currentPassword.length > 1024) {
     throw invalid('currentPassword', 'currentPassword is required');
   }
-  if (typeof newPassword !== 'string' || newPassword.length < 10) {
-    throw invalid('newPassword', 'newPassword must be at least 10 characters');
-  }
-  if (newPassword.length > 1024) throw invalid('newPassword', 'newPassword must be at most 1024 characters');
+  checkPasswordRules(newPassword, auth.user.username, 'newPassword');
   const username = auth.user.username;
-  if (newPassword.toLowerCase().includes(username.toLowerCase())) {
-    throw invalid('newPassword', 'newPassword must not contain your username');
-  }
   const ip = clientIp(request);
 
   // A wrong current password counts as a failed login, so a stolen session cannot be
