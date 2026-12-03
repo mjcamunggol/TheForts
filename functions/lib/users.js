@@ -2,6 +2,8 @@
 import { ApiError } from './http.js';
 
 const invalid = (field, message) => new ApiError(422, 'VALIDATION', message, { field });
+export const adminOnly = () => new ApiError(403, 'FORBIDDEN', 'Only an Admin can manage Admin accounts');
+
 const USERNAME_RE = /^[a-z0-9._]{3,32}$/;
 
 export function normalizeUsername(raw, field = 'username') {

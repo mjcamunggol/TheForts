@@ -6,7 +6,7 @@ import { hashPassword, iterationsFrom } from '../../../lib/crypto.js';
 import { clientIp, requirePermission } from '../../../lib/guard.js';
 import { logStmt } from '../../../lib/activity.js';
 import { revokeUserSessionsStmt } from '../../../lib/session.js';
-import { checkPasswordRules, parseUserId } from '../../../lib/users.js';
+import { adminOnly, checkPasswordRules, parseUserId } from '../../../lib/users.js';
 
 export async function onRequestPost(context) {
   const auth = requirePermission(context, 'users.manage');
@@ -15,8 +15,9 @@ export async function onRequestPost(context) {
   const id = parseUserId(context.params);
   const body = await readJson(request, { maxBytes: 4096 });
   const requireChange = body.requireChange === undefined ? true : v.bool(body.requireChange, 'requireChange');
-  const user = await db.prepare('SELECT username FROM users WHERE id = ?').bind(id).first();
+  const user = await db.prepare('SELECT u.username, r.is_system FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ?').bind(id).first();
   if (!user) throw new ApiError(404, 'NOT_FOUND', 'User not found');
+  if (user.is_system && !auth.role.is_system) throw adminOnly();
   checkPasswordRules(body.password, user.username);
 
   const h = await hashPassword(body.password, iterationsFrom(env));

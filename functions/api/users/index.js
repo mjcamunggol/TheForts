@@ -5,7 +5,7 @@ import { v } from '../../lib/validate.js';
 import { hashPassword, iterationsFrom } from '../../lib/crypto.js';
 import { clientIp, requirePermission } from '../../lib/guard.js';
 import { logStmt } from '../../lib/activity.js';
-import { checkPasswordRules, normalizeUsername } from '../../lib/users.js';
+import { adminOnly, checkPasswordRules, normalizeUsername } from '../../lib/users.js';
 
 export async function onRequestGet(context) {
   requirePermission(context, 'users.manage');
@@ -43,8 +43,9 @@ export async function onRequestPost(context) {
   const requireChange = body.requireChange === undefined ? true : v.bool(body.requireChange, 'requireChange');
   checkPasswordRules(body.password, username);
 
-  const role = await db.prepare('SELECT id FROM roles WHERE id = ?').bind(roleId).first();
+  const role = await db.prepare('SELECT id, is_system FROM roles WHERE id = ?').bind(roleId).first();
   if (!role) throw new ApiError(422, 'VALIDATION', 'roleId does not exist', { field: 'roleId' });
+  if (role.is_system && !auth.role.is_system) throw adminOnly();
 
   const h = await hashPassword(body.password, iterationsFrom(env));
   const at = new Date().toISOString();

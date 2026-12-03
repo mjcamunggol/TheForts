@@ -325,6 +325,7 @@ CREATE INDEX idx_payments_booking ON payments(booking_id);
 CREATE INDEX idx_payments_paid_on ON payments(paid_on);
 CREATE INDEX idx_activity_booking ON activity_log(booking_id, created_at);
 CREATE INDEX idx_auth_events_user ON auth_events(username_tried, created_at);
+CREATE INDEX idx_auth_events_user_id ON auth_events(user_id, created_at);
 CREATE INDEX idx_auth_events_ip ON auth_events(ip, created_at);
 CREATE INDEX idx_outbox_status ON email_outbox(status, next_attempt_at);
 

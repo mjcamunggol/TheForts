@@ -140,33 +140,28 @@ test('last active Admin cannot be deactivated; two back-to-back removals leave o
   assert.equal(await activeSystemCount(db), 1);
 });
 
-test('PATCH answers 409 LAST_ADMIN, logs nothing and keeps sessions when the change is refused', async () => {
-  const { db, env, adminId: a } = await setup();
+test('PATCH answers 409 LAST_ADMIN, logs nothing and keeps sessions when a concurrent removal wins the race', async () => {
+  const { db, adminId: a } = await setup();
   const b = await seedUser(db, { username: 'admin_b', password: PW });
-  const tb = await sessionFor(db, b);
   const ta = await sessionFor(db, a);
-  assert.equal((await patch(env, tb, a, { isActive: false })).status, 200); // B removes A, leaving B alone
   const custom = (await db.prepare("INSERT INTO roles (name, is_system, requires_2fa, created_at, updated_at) VALUES ('Custom',0,0,'x','x')").run()).meta.last_row_id;
-  // A is inactive now; re-activate by hand, then make B the last admin and have a non-self actor try.
-  const c = await seedUser(db, { username: 'admin_c', password: PW });
-  const tc = await sessionFor(db, c);
-  assert.equal((await patch(env, tc, b, { isActive: false })).status, 200); // C removes B; only C left
-  const before = await db.prepare("SELECT COUNT(*) AS n FROM activity_log WHERE action = 'USER_UPDATED'").first('n');
-  // D (custom role with users.manage) tries to remove the last Admin C.
-  const mrole = (await db.prepare("INSERT INTO roles (name, is_system, requires_2fa, created_at, updated_at) VALUES ('Mgr',0,0,'x','x')").run()).meta.last_row_id;
-  await db.prepare('INSERT INTO role_permissions (role_id, permission_key) VALUES (?,?)').bind(mrole, 'users.manage').run();
-  const d = await seedUser(db, { username: 'mgr', password: PW, roleName: 'Mgr' });
-  const td = await sessionFor(db, d);
-  const tc2 = await sessionFor(db, c);
+  // Admin A removes Admin B; between A's checks and the write, B (a concurrent request) removes... A.
+  // Simulated by deactivating A directly right before the batch runs, so B is the only one left and A's change targets B.
+  const racing = { ...db, prepare: db.prepare, async batch(stmts) {
+    await db.prepare('UPDATE users SET is_active = 0 WHERE id = ?').bind(a).run();
+    return db.batch(stmts);
+  } };
+  const env = makeEnv(racing);
   for (const body of [{ isActive: false }, { roleId: custom }]) {
-    const res = await patch(env, td, c, body);
+    const res = await patch(env, ta, b, body);
     assert.equal(res.status, 409);
     assert.equal((await errorOf(res)).code, 'LAST_ADMIN');
+    await db.prepare('UPDATE users SET is_active = 1 WHERE id = ?').bind(a).run();
   }
-  assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM activity_log WHERE action = 'USER_UPDATED'").first('n'), before);
-  assert.equal((await doMe(env, tc2)).status, 200, 'refused change must not revoke sessions');
-  assert.equal(await activeSystemCount(db), 1);
-  assert.ok(ta && tb);
+  assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM activity_log WHERE action = 'USER_UPDATED'").first('n'), 0);
+  const tb = await sessionFor(db, b);
+  assert.equal((await doMe(makeEnv(db), tb)).status, 200, 'refused change must not revoke sessions');
+  assert.equal(await db.prepare('SELECT is_active AS x FROM users WHERE id = ?').bind(b).first('x'), 1);
 });
 
 test('deactivation revokes sessions immediately; role change too', async () => {
@@ -274,4 +269,32 @@ test('activity log never contains passwords', async () => {
   for (const s of [secret1, secret2, 'password_hash', 'password_salt']) assert.ok(!dump.includes(s), s);
   const list = JSON.stringify(await (await call(listUsers, { path: '/api/users', method: 'GET', env, cookies: cookieOf(token) })).json());
   assert.ok(!/hash|salt|password"/i.test(list.replace(/mustChangePassword/g, '')));
+});
+
+test('users.manage without an Admin role cannot touch Admin accounts, but manages others', async () => {
+  const { db, env, adminId } = await setup();
+  const mrole = (await db.prepare("INSERT INTO roles (name, is_system, requires_2fa, created_at, updated_at) VALUES ('Mgr',0,0,'x','x')").run()).meta.last_row_id;
+  await db.prepare('INSERT INTO role_permissions (role_id, permission_key) VALUES (?,?)').bind(mrole, 'users.manage').run();
+  const mgr = await seedUser(db, { username: 'mgr', password: PW, roleName: 'Mgr' });
+  const t = await sessionFor(db, mgr);
+  const adminRole = await roleId(db, 'Admin');
+  const staff = await seedUser(db, { username: 'staff1', password: PW, roleName: 'Mgr' });
+  const forbid = async (res) => {
+    assert.equal(res.status, 403);
+    const e = await errorOf(res);
+    assert.equal(e.code, 'FORBIDDEN');
+    assert.equal(e.message, 'Only an Admin can manage Admin accounts');
+  };
+  await forbid(await post(env, t, { username: 'newadmin', displayName: 'A', roleId: adminRole, password: 'clerk-password-1' }));
+  await forbid(await patch(env, t, staff, { roleId: adminRole }));
+  await forbid(await call(resetPassword, { path: `/api/users/${adminId}/reset-password`, env, body: { password: 'brand-new-pass-1' }, cookies: cookieOf(t), params: { id: String(adminId) } }));
+  await forbid(await patch(env, t, adminId, { isActive: false }));
+  await forbid(await call(revokeSessions, { path: `/api/users/${adminId}/revoke-sessions`, env, cookies: cookieOf(t), params: { id: String(adminId) } }));
+  assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM users').first('n'), 3);
+  // non-Admin accounts remain manageable
+  const ok = await post(env, t, { username: 'clerk9', displayName: 'C', roleId: mrole, password: 'clerk-password-1' });
+  assert.equal(ok.status, 201);
+  assert.equal((await patch(env, t, staff, { displayName: 'Renamed' })).status, 200);
+  assert.equal((await call(resetPassword, { path: `/api/users/${staff}/reset-password`, env, body: { password: 'brand-new-pass-1' }, cookies: cookieOf(t), params: { id: String(staff) } })).status, 200);
+  assert.equal((await call(listUsers, { path: '/api/users', method: 'GET', env, cookies: cookieOf(t) })).status, 200);
 });

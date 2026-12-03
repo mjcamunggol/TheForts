@@ -7,7 +7,7 @@ import { ApiError, json, readJson } from '../../lib/http.js';
 import { v } from '../../lib/validate.js';
 import { clientIp, requirePermission } from '../../lib/guard.js';
 import { logStmt } from '../../lib/activity.js';
-import { deactivateOrDemoteStmt, parseUserId } from '../../lib/users.js';
+import { adminOnly, deactivateOrDemoteStmt, parseUserId } from '../../lib/users.js';
 
 const KNOWN = ['displayName', 'email', 'roleId', 'isActive'];
 
@@ -29,11 +29,13 @@ export async function onRequestPatch(context) {
   if (present.includes('roleId')) set.role_id = v.int(body.roleId, 'roleId', { min: 1 });
   if (present.includes('isActive')) set.is_active = v.bool(body.isActive, 'isActive') ? 1 : 0;
 
-  const before = await db.prepare('SELECT display_name, email, role_id, is_active FROM users WHERE id = ?').bind(id).first();
+  const before = await db.prepare('SELECT u.display_name, u.email, u.role_id, u.is_active, r.is_system FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ?').bind(id).first();
   if (!before) throw new ApiError(404, 'NOT_FOUND', 'User not found');
+  if (before.is_system && !auth.role.is_system) throw adminOnly();
   if ('role_id' in set) {
-    const role = await db.prepare('SELECT id FROM roles WHERE id = ?').bind(set.role_id).first();
+    const role = await db.prepare('SELECT id, is_system FROM roles WHERE id = ?').bind(set.role_id).first();
     if (!role) throw new ApiError(422, 'VALIDATION', 'roleId does not exist', { field: 'roleId' });
+    if (role.is_system && !auth.role.is_system) throw adminOnly();
   }
 
   const beforeOut = { displayName: before.display_name, email: before.email, roleId: before.role_id, isActive: !!before.is_active };

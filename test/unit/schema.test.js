@@ -184,3 +184,12 @@ test('auth_events accepts 2FA_SEND_FAIL and rejects unknown events', async () =>
     /CHECK/
   );
 });
+
+test('auth_events has an index on (user_id, created_at)', () => {
+  const db = createTestDb();
+  const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'idx_auth_events_user_id'").first();
+  return row.then((r) => {
+    assert.ok(r, 'index missing');
+    assert.match(r.sql, /auth_events\(user_id, created_at\)/);
+  });
+});
