@@ -3,6 +3,8 @@
 import { ApiError } from './http.js';
 
 const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
+// A hung Brevo call becomes EMAIL_FAILED instead of stalling the login (recovery codes stay usable).
+const SEND_TIMEOUT_MS = 5000;
 const failed = () => new ApiError(503, 'EMAIL_FAILED', 'Could not send email');
 
 export async function sendNow(env, { to, toName, subject, html }) {
@@ -26,9 +28,10 @@ export async function sendNow(env, { to, toName, subject, html }) {
         subject,
         htmlContent: html,
       }),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
   } catch {
-    console.error('Email not sent: network error');
+    console.error('Email not sent: network error or timeout');
     throw failed();
   }
   if (!res.ok) {

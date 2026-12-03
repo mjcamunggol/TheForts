@@ -1,8 +1,9 @@
 // POST /api/auth/recovery-code { code } + __Host-forts_2fa cookie
 // Using an unused recovery code counts as passing 2FA (spec §9 lockout recovery).
-// D1: challenge read (1) + recovery codes read (1) + one batch (1) = 3 queries.
+// D1 statements: challenge read 1 + recovery codes read 1 + batch 2-5 (wrong code 2, success 5)
+// = at most 7, + middleware loadAuth 0-3 (only with a session cookie) = max 10 (test/api/queryCount.test.js).
 import { ApiError, readJson } from '../../lib/http.js';
-import { sha256Hex, timingSafeEqual } from '../../lib/crypto.js';
+import { normalizeRecoveryCode, sha256Hex, timingSafeEqual } from '../../lib/crypto.js';
 import { clientIp } from '../../lib/guard.js';
 import {
   challengeExpired, challengeUsable, completeChallenge, errorWithCookies, loadChallenge, loggedIn, userAgentOf, wrongCode,
@@ -12,10 +13,10 @@ export async function onRequestPost(context) {
   const { request, env } = context;
   const db = env.DB;
   const body = await readJson(request, { maxBytes: 1024 });
-  if (typeof body.code !== 'string' || !body.code.trim() || body.code.length > 64) {
-    throw new ApiError(422, 'VALIDATION', 'code is required', { field: 'code' });
-  }
-  const hash = await sha256Hex(body.code.trim().toUpperCase());
+  // Checked before the challenge is read, so a malformed code costs no attempt.
+  const code = typeof body.code === 'string' && body.code.length <= 64 ? normalizeRecoveryCode(body.code) : null;
+  if (!code) throw new ApiError(422, 'VALIDATION', 'code must be a 16-character recovery code', { field: 'code' });
+  const hash = await sha256Hex(code);
   const ip = clientIp(request);
 
   const ch = await loadChallenge(db, request);

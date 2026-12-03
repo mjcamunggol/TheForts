@@ -17,7 +17,7 @@ import { SESSION_COOKIE } from '../../functions/lib/session.js';
 const TWOFA_COOKIE = '__Host-forts_2fa';
 const ADMIN_PW = 'correct-horse-battery';
 const CLERK_PW = 'clerk-password-1';
-const RECOVERY = 'ABCD-EFGH';
+const RECOVERY = 'ABCD-EFGH-JKMN-PQRS';
 
 // ---------- helpers ----------
 
@@ -305,13 +305,21 @@ test('Brevo failure -> 503 EMAIL_FAILED, no session; recovery code completes log
   assert.ok(!logged.join('\n').includes(code));
 
   // a wrong recovery code costs an attempt
-  res = await doRecovery(env, token, 'ZZZZ-ZZZZ');
+  res = await doRecovery(env, token, 'ZZZZ-ZZZZ-ZZZZ-ZZZZ');
   assert.equal(res.status, 401);
   assert.equal((await errorOf(res)).code, 'INVALID_CODE');
   assert.equal(await count(db, 'SELECT attempts n FROM auth_challenges'), 1);
 
-  // the right one, typed in lowercase with spaces
-  res = await doRecovery(env, token, '  abcd-efgh ');
+  // a malformed code (wrong length / not in the alphabet) is a 422 and costs no attempt
+  for (const bad of ['ABCD-EFGH', 'ABCD-EFGH-JKMN-PQRS-T', 'ABCD-EFGH-JKMN-PQRU']) {
+    res = await doRecovery(env, token, bad);
+    assert.equal(res.status, 422, bad);
+    assert.equal((await errorOf(res)).code, 'VALIDATION');
+  }
+  assert.equal(await count(db, 'SELECT attempts n FROM auth_challenges'), 1);
+
+  // the right one, typed in lowercase with spaces instead of hyphens
+  res = await doRecovery(env, token, '  abcd efgh jkmn pqrs ');
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), {
     step: 'done',
@@ -620,6 +628,68 @@ test('mailer: local without key logs instead of sending; other environments neve
     console.log = origLog;
     console.error = origErr;
   }
+});
+
+test('mailer: a Brevo call that hangs is aborted after 5 s and becomes EMAIL_FAILED', async () => {
+  // Fetch stub that never settles unless its signal aborts.
+  const stub = useFetch((url, init) => new Promise((resolve, reject) => {
+    if (!init.signal) return; // no signal: hangs forever (the test then times out)
+    init.signal.addEventListener('abort', () => reject(init.signal.reason), { once: true });
+  }));
+  // Fast-forward: AbortSignal.timeout(ms) records ms and aborts after 10 ms.
+  const origTimeout = AbortSignal.timeout;
+  const asked = [];
+  AbortSignal.timeout = (ms) => {
+    asked.push(ms);
+    const c = new AbortController();
+    setTimeout(() => c.abort(new DOMException('The operation timed out.', 'TimeoutError')), 10);
+    return c.signal;
+  };
+  const origErr = console.error;
+  console.error = () => {};
+  try {
+    const env = { ENVIRONMENT: 'production', BREVO_API_KEY: 'k', SENDER_EMAIL: 's@x.co', SENDER_NAME: 'N' };
+    await assert.rejects(
+      sendNow(env, { to: 'a@b.co', toName: 'A', subject: 'S', html: '<p>x</p>' }),
+      (e) => e.status === 503 && e.code === 'EMAIL_FAILED'
+    );
+  } finally {
+    AbortSignal.timeout = origTimeout;
+    console.error = origErr;
+  }
+  assert.deepEqual(asked, [5000]);
+  assert.equal(stub.calls.length, 1);
+  assert.ok(stub.calls[0].init.signal instanceof AbortSignal);
+});
+
+test('login: a hanging Brevo call still sets the 2FA cookie so a recovery code can finish', async () => {
+  const db = createTestDb();
+  const env = makeEnv(db);
+  const id = await seedUser(db, { username: 'owner', password: ADMIN_PW });
+  await seedRecoveryCode(db, id);
+  useFetch((url, init) => new Promise((resolve, reject) => {
+    init.signal?.addEventListener('abort', () => reject(init.signal.reason), { once: true });
+  }));
+  const origTimeout = AbortSignal.timeout;
+  AbortSignal.timeout = () => {
+    const c = new AbortController();
+    setTimeout(() => c.abort(new DOMException('timed out', 'TimeoutError')), 10);
+    return c.signal;
+  };
+  const origErr = console.error;
+  console.error = () => {};
+  let res;
+  try {
+    res = await doLogin(env, 'owner', ADMIN_PW);
+  } finally {
+    AbortSignal.timeout = origTimeout;
+    console.error = origErr;
+  }
+  assert.equal(res.status, 503);
+  assert.equal((await errorOf(res)).code, 'EMAIL_FAILED');
+  res = await doRecovery(env, setCookies(res)[TWOFA_COOKIE].value, RECOVERY);
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).step, 'done');
 });
 
 // ---------- race guards ----------
