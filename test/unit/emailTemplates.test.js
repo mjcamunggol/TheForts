@@ -1,0 +1,72 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { KINDS, escapeHtml, renderEmail } from '../../functions/lib/emailTemplates.js';
+
+const accounts = JSON.stringify({
+  gcashNumber: '0917-111-2222', gcashAccountName: 'Juan Forts', bdoNumber: '0012-3456-7890',
+  bdoAccountName: 'Forts Resort', contactPhone: '0999-888-7777', facebookUrl: 'https://facebook.com/forts',
+});
+const row = (over = {}) => ({
+  reference: 'FORTS-123456', status: 'PENDING', category: 'resort', package_name: '22-Hour Stay (Up to 8 Guests)',
+  check_in_date: '2026-12-10', check_out_date: '2026-12-12', check_in_time: '14:00', check_out_time: '12:00', nights: 2,
+  guest_name: '<script>alert(1)</script>', guest_email: 'g@example.com', guest_phone: '0917-000-0000', guest_count: 8,
+  customer_remarks: '<a href="x">hi</a>', internal_notes: 'SECRET-NOTE',
+  original_price: 20000, discount_amount: 2000, final_price: 17998, required_deposit: 8499,
+  expires_at: '2026-12-05T06:00:00.000Z', payment_accounts_json: accounts, ...over,
+});
+const opts = { siteUrl: 'https://theforts.pages.dev', gatepassCode: 'K7QM-3XRP-9DTA' };
+const ALL = Object.values(KINDS);
+
+test('KINDS and escapeHtml', () => {
+  assert.deepEqual(Object.keys(KINDS).sort(), ['GUEST_EXPIRED', 'GUEST_INQUIRY', 'GUEST_RECEIVED', 'GUEST_TRACKER_LINK', 'OWNER_EXPIRED', 'OWNER_NEW_BOOKING']);
+  assert.equal(escapeHtml(`&<>"'`), '&amp;&lt;&gt;&quot;&#39;');
+  assert.equal(escapeHtml(null), '');
+});
+
+test('guest text escaped and internal notes never appear in any kind', () => {
+  for (const kind of ALL) {
+    const { html } = renderEmail(kind, row(), opts);
+    assert.ok(!html.includes('<script>alert(1)'), kind);
+    assert.ok(!html.includes('<a href="x">'), kind);
+    assert.ok(!html.includes('SECRET-NOTE'), kind);
+    assert.ok(html.includes('FORTS-123456') && html.includes('22-Hour Stay') && html.includes('Dec 10, 2026')
+      && html.includes('2:00 PM') && html.includes('12:00 NN'), kind);
+    assert.match(html, /\b8\b/, kind);
+  }
+  assert.ok(renderEmail(KINDS.GUEST_RECEIVED, row(), opts).html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+  assert.ok(renderEmail(KINDS.OWNER_NEW_BOOKING, row(), opts).html.includes('&lt;a href=&quot;x&quot;&gt;'));
+});
+
+test('GUEST_RECEIVED content', () => {
+  const { html } = renderEmail(KINDS.GUEST_RECEIVED, row(), opts);
+  assert.ok(html.includes('K7QM-3XRP-9DTA'));
+  assert.ok(html.includes('https://theforts.pages.dev/track?code=K7QM3XRP9DTA'));
+  assert.ok(html.includes('₱8,499'));
+  assert.ok(/not yet confirmed/i.test(html));
+  assert.ok(html.includes('Dec 5, 2026 2:00 PM'));
+  assert.ok(html.includes('0917-111-2222') && html.includes('0012-3456-7890'));
+});
+
+test('no code means no track link', () => {
+  const { html } = renderEmail(KINDS.GUEST_RECEIVED, row(), { ...opts, gatepassCode: null });
+  assert.ok(!html.includes('/track'));
+  assert.ok(!html.includes('K7QM'));
+});
+
+test('owner emails carry contact, prices and portal link', () => {
+  const { html } = renderEmail(KINDS.OWNER_NEW_BOOKING, row(), opts);
+  assert.ok(html.includes('0917-000-0000') && html.includes('g@example.com'));
+  assert.ok(html.includes('₱17,998') && html.includes('₱2,000'));
+  assert.ok(html.includes('https://theforts.pages.dev/portal'));
+});
+
+test('subjects are exact', () => {
+  const s = (k, r = row()) => renderEmail(k, r, opts).subject;
+  assert.equal(s(KINDS.GUEST_RECEIVED), 'Booking received – not yet confirmed [FORTS-123456]');
+  assert.equal(s(KINDS.GUEST_INQUIRY), 'Event inquiry received [FORTS-123456]');
+  assert.equal(s(KINDS.GUEST_EXPIRED), 'Your booking hold has expired [FORTS-123456]');
+  assert.equal(s(KINDS.GUEST_TRACKER_LINK), 'Your booking link [FORTS-123456]');
+  assert.equal(s(KINDS.OWNER_NEW_BOOKING), 'New booking FORTS-123456 – 22-Hour Stay (Up to 8 Guests)');
+  assert.equal(s(KINDS.OWNER_NEW_BOOKING, row({ category: 'events', package_name: 'Events' })), 'New event inquiry FORTS-123456 – Events');
+  assert.equal(s(KINDS.OWNER_EXPIRED), 'Expired: FORTS-123456');
+});
