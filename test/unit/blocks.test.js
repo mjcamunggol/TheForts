@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { slotKeysFor, takenBlocksMap } from '../../functions/lib/blocks.js';
+import { slotKeysFor } from '../../functions/lib/blocks.js';
 
 const intersects = (a, b) => a.some((k) => b.includes(k));
 const D = '2026-12-05', D1 = '2026-12-06';
@@ -27,12 +27,4 @@ test('flow C conflicts', () => {
   assert.equal(intersects(event(D), day(D)), true);
   assert.equal(intersects(event(D), night(D)), true);
   assert.equal(intersects(event(D), over(D)), true);
-});
-test('takenBlocksMap groups and sorts', () => {
-  const m = takenBlocksMap([
-    { slot_date: D, block: 'NT' }, { slot_date: D1, block: 'PM' },
-    { slot_date: D, block: 'AM' }, { slot_date: D1, block: 'AM' }, { slot_date: D, block: 'PM' }
-  ]);
-  assert.deepEqual(m, { [D]: ['AM', 'PM', 'NT'], [D1]: ['AM', 'PM'] });
-  assert.deepEqual(takenBlocksMap([]), {});
 });

@@ -2,6 +2,8 @@ import { loadPricingContext, loadTakenBlocks } from '../../lib/catalog.js';
 import { clock } from '../../lib/clock.js';
 import { isDateKey, manilaToday } from '../../lib/dates.js';
 import { ApiError, json, readJson } from '../../lib/http.js';
+import { clientIp } from '../../lib/guard.js';
+import { hit } from '../../lib/rateLimit.js';
 import { slotKeysFor } from '../../lib/blocks.js';
 import { priceBooking } from '../../lib/pricing.js';
 import { normalizePromoCode } from '../../lib/promos.js';
@@ -45,6 +47,10 @@ export function parseBookingInput(body) {
 }
 
 export async function onRequestPost({ request, env }) {
+  // Caps promo-code probing; one D1 statement.
+  if (!(await hit(env.DB, `pub-quote:${clientIp(request)}`, 3600, 120)).allowed) {
+    throw new ApiError(429, 'RATE_LIMITED', 'Too many requests. Please try again later.');
+  }
   const input = parseBookingInput(await readJson(request));
   const ctx = await loadPricingContext(env.DB, input);
   const quote = priceBooking({

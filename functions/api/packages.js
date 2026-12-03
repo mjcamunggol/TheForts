@@ -14,13 +14,16 @@ const FIELDS = {
   excessFeePerHead: ['excess_fee_per_head', 'money'],
   extendedHourRate: ['extended_hour_rate', 'money'],
   maxExtendedHours: ['max_extended_hours', 'money'],
-  gasFee: ['gas_fee', 'money'],
+  gasFeeOption: ['gas_fee', 'money'],
   sortOrder: ['sort_order', 'money'],
   minPax: ['min_pax', 'pax'],
   maxPax: ['max_pax', 'pax'],
   name: ['name', 'name'],
   isActive: ['is_active', 'bool'],
 };
+
+// Keys GET returns that are read-only/derived: accepted (so a GET object can be PUT back) and ignored.
+const READ_ONLY = ['id', 'category', 'timeSlot', 'isOvernightMultiDay', 'isEvent', 'defaultRoomTier', 'allowRoomUpgrade', 'allowExtraMattress'];
 
 const bad = (message, field) => new ApiError(422, 'VALIDATION', message, { field });
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -73,6 +76,15 @@ export async function onRequestPut(context) {
     if (seen.has(id)) throw bad(`duplicate package ${id}`, 'id');
     seen.add(id);
 
+    // Fold top-level display keys (what GET returns) into display; anything else unknown is a 422.
+    let rawDisplay = entry.display;
+    for (const key of Object.keys(entry)) {
+      if (key === 'display' || key in FIELDS || READ_ONLY.includes(key)) continue;
+      if (!PACKAGE_DISPLAY_KEYS.includes(key)) throw bad(`${key} is not an editable package field`, key);
+      if (isObject(rawDisplay) && key in rawDisplay) throw bad(`${key} given both at top level and in display`, key);
+      rawDisplay = { ...(isObject(rawDisplay) ? rawDisplay : {}), [key]: entry[key] };
+    }
+
     const before = {};
     const after = {};
     const sets = [];
@@ -93,10 +105,11 @@ export async function onRequestPut(context) {
     }
     if ((next.min_pax ?? row.min_pax) > (next.max_pax ?? row.max_pax)) throw bad('minPax must not exceed maxPax', 'minPax');
 
-    if (entry.display !== undefined) {
-      const display = parseDisplay(entry.display);
+    if (rawDisplay !== undefined) {
+      const display = parseDisplay(rawDisplay);
       const stored = JSON.parse(row.display_json || '{}');
-      const changed = Object.keys(display).filter((k) => stored[k] !== display[k]);
+      const current = serializePackage(row); // keys absent from display_json fall back to the DB-derived value GET shows
+      const changed = Object.keys(display).filter((k) => (stored[k] ?? current[k]) !== display[k]);
       if (changed.length) {
         for (const k of changed) { before[k] = stored[k] ?? null; after[k] = display[k]; }
         sets.push('display_json = ?');

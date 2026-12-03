@@ -129,7 +129,7 @@ export async function onRequestPost(context) {
     if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
       context.waitUntil(sendTelegramOwnerAlert(env, {
         reference, guest_name: input.guestName, package_name: ctx.pkg.name, check_in_date: quote.checkInDate,
-      }, 'New booking'));
+      }, quote.category === 'events' ? 'New event inquiry' : 'New booking'));
     }
     return json(responseBody(siteUrl, {
       reference, status: 'PENDING', code, finalPrice: quote.finalPrice, requiredDeposit: quote.requiredDeposit, expiresAt,

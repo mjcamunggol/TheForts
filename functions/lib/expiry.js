@@ -7,7 +7,7 @@ export function expireStmts(db, { now, ownerEmail, slotKeys = null }) {
   let due = `b.status = 'PENDING' AND b.expires_at IS NOT NULL AND b.expires_at <= ?`;
   const dueParams = [now];
   if (slotKeys) {
-    due += ` AND b.id IN (SELECT booking_id FROM booking_slots WHERE slot_date || ':' || block IN (SELECT value FROM json_each(?)))`;
+    due += ` AND b.id IN (SELECT booking_id FROM booking_slots WHERE (slot_date, block) IN (SELECT substr(value, 1, 10), substr(value, 12) FROM json_each(?)))`;
     dueParams.push(JSON.stringify(slotKeys));
   }
 
@@ -24,5 +24,6 @@ export function expireStmts(db, { now, ownerEmail, slotKeys = null }) {
       .bind(now, ...dueParams),
     db.prepare(`DELETE FROM booking_slots WHERE booking_id IN (SELECT id FROM bookings WHERE status IN ('EXPIRED','CANCELLED'))`),
   );
+  stmts.updateIndex = stmts.length - 2; // the booking UPDATE; the slot DELETE follows it
   return stmts;
 }

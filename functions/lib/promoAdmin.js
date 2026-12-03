@@ -76,7 +76,9 @@ export const insertSql = (table, spec) => {
 export const insertParams = (spec, next) => Object.keys(spec).map((k) => dbValue(next[k]));
 export const updateSql = (table, spec, keys) => `UPDATE ${table} SET ${keys.map((k) => `${spec[k][0]} = ?`).join(', ')} WHERE id = ?`;
 
-export const REDEEMED_SQL = 'EXISTS (SELECT 1 FROM promo_redemptions r WHERE r.promo_code_id = promo_codes.id)';
+// In use = redeemed, or held by a PENDING booking (redeems only on confirm, spec 8).
+export const REDEEMED_SQL = `(EXISTS (SELECT 1 FROM promo_redemptions r WHERE r.promo_code_id = promo_codes.id)
+  OR EXISTS (SELECT 1 FROM bookings b WHERE b.promo_code = promo_codes.code AND b.status = 'PENDING'))`;
 
 export const promoOut = (r) => ({
   id: r.id, code: r.code, description: r.description ?? '', discountType: r.discount_type, discountValue: r.discount_value,

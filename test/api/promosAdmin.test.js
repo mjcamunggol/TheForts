@@ -151,6 +151,27 @@ test('redeemed code: DELETE 409, code change 422, deactivate 200; unredeemed del
   assert.deepEqual([row.redeemed, row.isActive], [true, false]);
 });
 
+test('a PENDING booking holding the code blocks rename and delete; CANCELLED/EXPIRED do not', async () => {
+  restore = fixedClock('2026-12-04T02:00:00.000Z');
+  const { db, token } = await setup();
+  const { id } = await (await create(db, token, SUMMER)).json();
+  await db.prepare(
+    `INSERT INTO bookings (reference, status, category, package_id, time_slot, check_in_date, check_out_date, check_in_time, check_out_time, guest_name, guest_phone, guest_count, promo_code, created_at, updated_at)
+     VALUES ('FORTS-000002','PENDING','resort','overnight-family','overnight','2026-12-10','2026-12-11','14:00','12:00','G','09170000000',2,'SUMMER20','2026-12-04T00:00:00.000Z','2026-12-04T00:00:00.000Z')`
+  ).run();
+  const c = await patch(db, token, { code: 'RENAMED' }, id);
+  assert.equal(c.status, 422);
+  assert.equal((await errOf(c)).code, 'PROMO_REDEEMED');
+  const d = await del(db, token, undefined, id);
+  assert.equal(d.status, 409);
+  assert.equal((await errOf(d)).code, 'PROMO_REDEEMED');
+  assert.equal((await patch(db, token, { isActive: false }, id)).status, 200);
+  await db.prepare("UPDATE bookings SET status = 'CANCELLED'").run();
+  assert.equal((await patch(db, token, { code: 'RENAMED' }, id)).status, 200);
+  await db.prepare("UPDATE bookings SET status = 'EXPIRED', promo_code = 'RENAMED'").run();
+  assert.equal((await del(db, token, undefined, id)).status, 200);
+});
+
 test('system switch: quote says codes are off, bootstrap flag follows, repeat is a no-op, log has before/after', async () => {
   restore = fixedClock('2026-12-04T02:00:00.000Z');
   const { db, token } = await setup();

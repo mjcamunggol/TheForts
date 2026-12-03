@@ -159,12 +159,12 @@ test('Manila midnight: 2026-12-05 is today at 16:30Z on 12-04', async () => {
   assert.equal(res2.status, 422);
 });
 
-test('statement count is 4', async () => {
+test('statement count is 5', async () => {
   restore = fixedClock(NOW);
   const { db, counter } = countStatements(createTestDb());
   const res = await call(quote, { path: '/api/public/quote', body: bookingBody({ promoCode: 'RIVERSIDE500' }), env: bookingEnv(db) });
   assert.equal(res.status, 200);
-  assert.equal(counter.n, 4);
+  assert.equal(counter.n, 5);
 });
 
 test('missing X-Forts-Request -> 403 CSRF_FAILED', async () => {
@@ -182,4 +182,13 @@ test('unknown promo code is rejected even when promos are disabled', async () =>
   const res = await post(db, bookingBody({ promoCode: 'NOSUCHCODE' }));
   assert.equal(res.status, 422);
   assert.equal((await errOf(res)).code, 'PROMO_INVALID');
+});
+
+test('121st quote from one IP in an hour -> 429 RATE_LIMITED before pricing', async () => {
+  restore = fixedClock(NOW);
+  const db = createTestDb();
+  await db.prepare("INSERT INTO rate_limits (bucket, window_start, count) VALUES ('pub-quote:1.1.1.1', ?, 120)").bind(Math.floor(Date.now() / 3600000) * 3600).run();
+  const res = await post(db, bookingBody());
+  assert.equal(res.status, 429);
+  assert.equal((await errOf(res)).code, 'RATE_LIMITED');
 });

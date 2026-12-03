@@ -1,3 +1,5 @@
+import { clock } from './clock.js';
+
 // Append-only activity log. Returns a bound (unexecuted) statement so callers
 // can put it in the same db.batch() as the change it records.
 //   when:        { sql, params } -> insert only if the condition holds (e.g. the change applied)
@@ -10,7 +12,7 @@ export function logStmt(db, { bookingId = null, entityType, entityId = null, ent
     actor ? actor.username : 'system',
     JSON.stringify(details ?? {}),
     ip,
-    new Date().toISOString(),
+    clock.now().toISOString(),
   ];
   if (!when && !entityIdSql) {
     return db

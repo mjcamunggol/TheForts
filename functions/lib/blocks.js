@@ -1,6 +1,5 @@
 import { addDays } from './dates.js';
 
-const ORDER = ['AM', 'PM', 'NT'];
 
 // Slot keys ('YYYY-MM-DD:BLOCK') a booking occupies. Overnight: per night i, Di:PM, Di:NT, Di+1:AM.
 export function slotKeysFor(timeSlot, checkInDate, nights) {
@@ -14,11 +13,4 @@ export function slotKeysFor(timeSlot, checkInDate, nights) {
     keys.push(`${di}:PM`, `${di}:NT`, `${addDays(d, i + 1)}:AM`);
   }
   return keys;
-}
-
-export function takenBlocksMap(rows) {
-  const map = {};
-  for (const { slot_date, block } of rows) (map[slot_date] ||= []).push(block);
-  for (const date of Object.keys(map)) map[date].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
-  return map;
 }

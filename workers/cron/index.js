@@ -10,9 +10,9 @@ export async function runCron(env) {
   const now = clock.now();
   const nowIso = now.toISOString();
 
-  // The UPDATE is the second-to-last statement (the last is the slot DELETE).
-  const results = await db.batch(expireStmts(db, { now: nowIso, ownerEmail: env.OWNER_EMAIL }));
-  const expired = results[results.length - 2].meta.changes;
+  const stmts = expireStmts(db, { now: nowIso, ownerEmail: env.OWNER_EMAIL });
+  const results = await db.batch(stmts);
+  const expired = results[stmts.updateIndex].meta.changes;
 
   const { sent, failed } = await deliverDue(env, { limit: 15 });
 

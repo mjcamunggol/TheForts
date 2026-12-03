@@ -21,7 +21,7 @@ export async function verifyTurnstile(env, token, ip) {
   form.append('secret', secret);
   form.append('response', String(token ?? ''));
   if (ip) form.append('remoteip', ip);
-  let ok = false;
+  let ok;
   try {
     const res = await fetch(SITEVERIFY_URL, { method: 'POST', body: form, signal: AbortSignal.timeout(TIMEOUT_MS) });
     ok = (await res.json())?.success === true;

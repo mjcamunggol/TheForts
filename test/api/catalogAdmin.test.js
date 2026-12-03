@@ -158,3 +158,27 @@ test('statement counts stay within budget', async () => {
   };
   for (const [k, n] of Object.entries(counts)) assert.ok(n <= 10, `${k}: ${n}`);
 });
+
+test('PUT accepts what GET returns: round-trip changes only the edited price; unknown keys 422', async () => {
+  const { db, token } = await setup();
+  const item = (await (await getPk(db, token)).json()).items.find((x) => x.id === 'day-tour');
+  const res = await putPk(db, token, [{ ...item, weekdayRate: item.weekdayRate + 100 }]);
+  assert.equal(res.status, 200);
+  const rows = await logs(db, 'PACKAGE_UPDATED');
+  assert.equal(rows.length, 1);
+  const d = JSON.parse(rows[0].details_json);
+  assert.deepEqual(d, { before: { weekdayRate: item.weekdayRate }, after: { weekdayRate: item.weekdayRate + 100 } });
+  const after = (await (await res.json()).items.find((x) => x.id === 'day-tour'));
+  assert.deepEqual(after, { ...item, weekdayRate: item.weekdayRate + 100 });
+
+  // top-level display key is folded into display; gasFeeOption is editable
+  assert.equal((await putPk(db, token, [{ id: 'day-tour', includedRooms: 'Two rooms', gasFeeOption: 77 }])).status, 200);
+  const p = (await (await getPk(db, token)).json()).items.find((x) => x.id === 'day-tour');
+  assert.deepEqual([p.includedRooms, p.gasFeeOption], ['Two rooms', 77]);
+
+  for (const entry of [{ id: 'day-tour', bogus: 1 }, { id: 'day-tour', badge: 'a', display: { badge: 'b' } }]) {
+    const r = await putPk(db, token, [entry]);
+    assert.equal(r.status, 422);
+    assert.equal((await errOf(r)).code, 'VALIDATION');
+  }
+});

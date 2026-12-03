@@ -187,7 +187,15 @@ test('render failure is recorded without sending', async () => {
   const id = await seed(db, { enc: 'AAAAAAAAAAAAAAAAAAAAAAAA' });
   await db.batch([enqueueStmt(db, { kind: KINDS.GUEST_RECEIVED, recipient: 'guest', whereSql: 'b.id = ?', params: [id], now: T0.toISOString() })]);
   stub = stubFetch(brevoOk);
-  assert.deepEqual(await deliverDue({ ...env, DB: db }, {}), { sent: 0, failed: 1 });
+  const logged = [];
+  const origErr = console.error;
+  console.error = (...a) => logged.push(a);
+  try {
+    assert.deepEqual(await deliverDue({ ...env, DB: db }, {}), { sent: 0, failed: 1 });
+  } finally {
+    console.error = origErr;
+  }
+  assert.deepEqual(logged.map((a) => a.slice(0, 3)), [['[outbox] render failed', 1, 'GUEST_RECEIVED']]);
   assert.equal(stub.calls.length, 0);
   const r = (await rows(db))[0];
   assert.equal(r.status, 'FAILED');
@@ -210,7 +218,13 @@ test('corrupt gatepass only fails kinds that render it', async () => {
   const id = await seed(db, { enc: 'AAAAAAAAAAAAAAAAAAAAAAAA' });
   await enqueueBoth(db, id);
   stub = stubFetch(brevoOk);
-  assert.deepEqual(await deliverDue({ ...env, DB: db }, {}), { sent: 1, failed: 1 });
+  const origErr = console.error;
+  console.error = () => {};
+  try {
+    assert.deepEqual(await deliverDue({ ...env, DB: db }, {}), { sent: 1, failed: 1 });
+  } finally {
+    console.error = origErr;
+  }
   const r = await rows(db);
   assert.equal(r.find((x) => x.kind === 'OWNER_NEW_BOOKING').status, 'SENT');
   const g = r.find((x) => x.kind === 'GUEST_RECEIVED');

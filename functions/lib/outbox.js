@@ -18,9 +18,10 @@ export function enqueueStmt(db, { kind, recipient, ownerEmail, whereSql, params 
   if (!guest && !ownerEmail) return null;
   const toEmail = guest ? 'b.guest_email' : '?';
   const toName = guest ? 'b.guest_name' : `'The Forts Riverside'`;
-  const sql = `INSERT OR IGNORE INTO email_outbox (dedupe_key, kind, booking_id, to_email, to_name, created_at, next_attempt_at)
+  const sql = `INSERT INTO email_outbox (dedupe_key, kind, booking_id, to_email, to_name, created_at, next_attempt_at)
     SELECT 'booking:' || b.id || ':' || ? || ?, ?, b.id, ${toEmail}, ${toName}, ?, ?
-    FROM bookings b WHERE (${whereSql})${guest ? ' AND b.guest_email IS NOT NULL' : ''}`;
+    FROM bookings b WHERE (${whereSql})${guest ? ' AND b.guest_email IS NOT NULL' : ''}
+    ON CONFLICT(dedupe_key) DO NOTHING`;
   const binds = [kind, dedupeSuffix, kind];
   if (!guest) binds.push(ownerEmail);
   binds.push(now, now, ...params);
@@ -77,7 +78,8 @@ export async function deliverDue(env, { bookingId = null, limit = 15 } = {}) {
       if (!row || row.reference == null) throw new Error('missing booking');
       const gatepassCode = row.gatepass_enc && GATEPASS_KINDS.has(row.outbox_kind) ? await decryptGatepass(env, row.gatepass_enc) : null;
       msg = renderEmail(row.outbox_kind, row, { siteUrl, gatepassCode });
-    } catch {
+    } catch (err) {
+      console.error('[outbox] render failed', id, row?.outbox_kind, err?.message);
       fail(id, attempts, 'RENDER_FAILED', null);
       continue;
     }

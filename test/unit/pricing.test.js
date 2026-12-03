@@ -94,7 +94,6 @@ test('matches v2 calculator across the grid', () => {
     }
   }
   assert.ok(cases > 1000, `ran ${cases} cases`);
-  console.log(`golden grid cases: ${cases}`);
 });
 
 test('pinned: overnight-family 2 nights', () => {

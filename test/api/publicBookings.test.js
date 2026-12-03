@@ -369,3 +369,19 @@ test('constraintOf matches node:sqlite and D1 messages', () => {
   assert.equal(constraintOf(e('something else')), null);
   assert.equal(constraintOf(null), null);
 });
+
+test('create with a promo code stores the quote promo snapshot; redemption waits for confirm', async () => {
+  setup();
+  const db = createTestDb();
+  const body = bookingBody({ promoCode: 'RIVERSIDE500' });
+  const { res, out } = await post(bookingEnv(db), body);
+  assert.equal(res.status, 201);
+  const quote = await quoteFor(db, body);
+  assert.ok(quote.promo && quote.discountAmount > 0);
+  const row = await one(db, 'SELECT * FROM bookings WHERE reference = ?', out.reference);
+  assert.deepEqual(
+    [row.promo_code, row.promo_type, row.promo_value, row.discount_amount, row.final_price],
+    [quote.promo.code, quote.promo.type, quote.promo.value, quote.discountAmount, quote.finalPrice],
+  );
+  assert.equal((await one(db, 'SELECT COUNT(*) AS n FROM promo_redemptions')).n, 0);
+});

@@ -65,7 +65,7 @@ export async function onRequestPost({ request, env }) {
 
     const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     return Response.json({ status: 'success', reply });
-  } catch (err) {
+  } catch {
     return Response.json({ status: 'error', message: 'AI error' }, { status: 500 });
   }
 }
