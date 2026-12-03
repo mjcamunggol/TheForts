@@ -41,7 +41,7 @@ export async function onRequestPatch(context) {
   const stmts = [db.prepare('UPDATE roles SET name = ?, requires_2fa = ?, updated_at = ? WHERE id = ?').bind(name, requires2fa ? 1 : 0, now, id)];
   if (keys) {
     stmts.push(db.prepare('DELETE FROM role_permissions WHERE role_id = ?').bind(id));
-    for (const k of keys) stmts.push(db.prepare('INSERT INTO role_permissions (role_id, permission_key) VALUES (?, ?)').bind(id, k));
+    if (keys.length) stmts.push(db.prepare('INSERT INTO role_permissions (role_id, permission_key) SELECT ?, value FROM json_each(?)').bind(id, JSON.stringify(keys)));
   }
   if (requires2fa && !role.requires_2fa) {
     stmts.push(db.prepare(

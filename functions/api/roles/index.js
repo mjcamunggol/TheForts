@@ -52,7 +52,7 @@ export async function onRequestPost(context) {
   const stmts = [
     db.prepare('INSERT INTO roles (name, is_system, requires_2fa, created_at, updated_at) VALUES (?, 0, ?, ?, ?)')
       .bind(name, requires2fa ? 1 : 0, now, now),
-    ...keys.map((k) => db.prepare(`INSERT INTO role_permissions (role_id, permission_key) VALUES (${idOf}, ?)`).bind(name, k)),
+    ...(keys.length ? [db.prepare(`INSERT INTO role_permissions (role_id, permission_key) SELECT ${idOf}, value FROM json_each(?)`).bind(name, JSON.stringify(keys))] : []),
     logStmt(db, {
       entityType: 'role', entityIdSql: { sql: idOf, params: [name] }, action: 'ROLE_CREATED', actor: auth.user,
       details: { name, requires2fa, permissions: keys }, ip: clientIp(request),

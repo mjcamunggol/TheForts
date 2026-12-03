@@ -168,3 +168,19 @@ test('activity endpoint lists role changes newest first and needs audit.view', a
   const perms = await (await get(permissions, env, token, '/api/permissions')).json();
   assert.deepEqual(perms.items, PERMISSIONS);
 });
+
+test('full-catalog role is stored with one insert statement and a small batch', async () => {
+  const { db, env, token } = await setup();
+  const all = PERMISSIONS.map((p) => p.key);
+  const { id } = await (await post(env, token, { name: 'Everything', permissions: all })).json();
+  const count = () => db.prepare('SELECT COUNT(*) AS n FROM role_permissions WHERE role_id = ?').bind(id).first('n');
+  assert.equal(await count(), PERMISSIONS.length);
+  await patch(env, token, id, { permissions: ['calendar.view'] });
+  assert.equal(await count(), 1);
+  let sizes = [];
+  const counting = { ...db, prepare: db.prepare.bind(db), async batch(stmts) { sizes.push(stmts.length); return db.batch(stmts); } };
+  const res = await patch({ ...env, DB: counting }, token, id, { permissions: all });
+  assert.equal(res.status, 200);
+  assert.equal(await count(), PERMISSIONS.length);
+  assert.ok(sizes.length === 1 && sizes[0] <= 6, `batch sizes: ${sizes}`);
+});
