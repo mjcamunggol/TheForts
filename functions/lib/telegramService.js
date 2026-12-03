@@ -5,7 +5,7 @@ export async function sendTelegramOwnerAlert(env, booking, title) {
     const b = booking || {};
     const text = [
       title,
-      `Booking: ${b.booking_id ?? ''}`,
+      `Booking: ${b.reference ?? b.booking_id ?? ''}`,
       `Guest: ${b.guest_name ?? ''}`,
       `Package: ${b.package_name ?? ''}`,
       `Check-in: ${b.check_in_date ?? ''}`

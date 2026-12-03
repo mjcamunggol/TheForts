@@ -3,13 +3,13 @@ const LOCK_WINDOW_MS = 15 * 60 * 1000;
 const PAIR_LIMIT = 5;
 const IP_LIMIT = 30;
 
-// 1 atomic UPSERT + 1 read.
+// 1 atomic UPSERT that returns the new count.
 export async function hit(db, bucket, windowSeconds, limit) {
   const windowStart = Math.floor(Date.now() / 1000 / windowSeconds) * windowSeconds;
-  await db.prepare(
-    'INSERT INTO rate_limits (bucket, window_start, count) VALUES (?, ?, 1) ON CONFLICT(bucket, window_start) DO UPDATE SET count = count + 1'
-  ).bind(bucket, windowStart).run();
-  const count = await db.prepare('SELECT count FROM rate_limits WHERE bucket = ? AND window_start = ?').bind(bucket, windowStart).first('count');
+  const count = await db.prepare(
+    `INSERT INTO rate_limits (bucket, window_start, count) VALUES (?, ?, 1)
+     ON CONFLICT(bucket, window_start) DO UPDATE SET count = count + 1 RETURNING count`
+  ).bind(bucket, windowStart).first('count');
   return { allowed: count <= limit, count };
 }
 

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestDb } from '../helpers/d1.js';
+import { countStatements } from '../helpers/countDb.js';
 import { hit, loginLocked } from '../../functions/lib/rateLimit.js';
 
 async function fail(db, username, ip, at = new Date().toISOString(), event = 'LOGIN_FAIL') {
@@ -49,4 +50,11 @@ test('hit() allows up to limit within a window', async () => {
   assert.deepEqual(r.map((x) => x.allowed), [true, true, false]);
   assert.deepEqual(r.map((x) => x.count), [1, 2, 3]);
   assert.equal((await hit(db, 'b2', 3600, 2)).allowed, true);
+});
+test('hit() is a single statement', async () => {
+  const { db, counter } = countStatements(createTestDb());
+  assert.deepEqual(await hit(db, 'b3', 60, 5), { allowed: true, count: 1 });
+  assert.equal(counter.n, 1);
+  assert.deepEqual(await hit(db, 'b3', 60, 1), { allowed: false, count: 2 });
+  assert.equal(counter.n, 2);
 });

@@ -25,11 +25,14 @@ export function makeContext({ method = 'GET', url = 'https://theforts.pages.dev/
   return context;
 }
 
-// Runs a middleware array then `handler`, like Pages does. Returns the Response.
+// Runs a middleware array then `handler`, like Pages does. Returns { res, context, settle }:
+// settle() awaits every promise the request passed to context.waitUntil.
 export function runChain(chain, options = {}) {
   const context = makeContext(options);
+  const tasks = [];
+  context.waitUntil = (p) => { tasks.push(p); };
   const final = options.handler || (async () => json({ ok: true }));
   let i = 0;
   context.next = async () => (i < chain.length ? chain[i++](context) : final(context));
-  return context.next().then((res) => ({ res, context }));
+  return context.next().then((res) => ({ res, context, settle: () => Promise.all(tasks) }));
 }

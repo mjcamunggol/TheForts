@@ -35,12 +35,17 @@ export async function seedUser(db, { username, password, roleName = 'Admin', req
   return r.meta.last_row_id;
 }
 
-export function call(handler, { path, method = 'POST', body, env, cookies = {}, ip = '1.1.1.1', headers = {}, params = {} }) {
+// Like call(), but also returns settle() to await the request's context.waitUntil tasks.
+export function callWithTasks(handler, { path, method = 'POST', body, env, cookies = {}, ip = '1.1.1.1', headers = {}, params = {} }) {
   return runChain(middleware, {
     method, url: BASE + path, body, env, cookies, params,
     headers: { 'CF-Connecting-IP': ip, 'User-Agent': 'test-agent', ...headers },
     handler,
-  }).then((r) => r.res);
+  }).then(({ res, settle }) => ({ res, settle }));
+}
+
+export function call(handler, opts) {
+  return callWithTasks(handler, opts).then((r) => r.res);
 }
 
 // Creates a live, 2FA-verified session directly (skips the login flow) and returns its cookie token.
