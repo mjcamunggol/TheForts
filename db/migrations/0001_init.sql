@@ -47,7 +47,8 @@ CREATE TABLE sessions (
 CREATE TABLE auth_challenges (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL REFERENCES users(id),
-  code_hash TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE, -- SHA-256(__Host-forts_2fa cookie token), hex
+  code_hash TEXT NOT NULL,         -- SHA-256(6-digit code), hex
   expires_at TEXT NOT NULL,
   attempts INTEGER NOT NULL DEFAULT 0,
   consumed_at TEXT
