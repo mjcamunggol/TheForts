@@ -206,41 +206,6 @@ export async function onRequestPost(context) {
       )
       .run();
 
-    // Optional PayMongo Payment Link (ONLY runs if Owner turns PayMongo ON in Admin Builder + sets PAYMONGO_SECRET_KEY)
-    let paymongoCheckoutUrl = null;
-    if (!isEvent && env.PAYMONGO_SECRET_KEY) {
-      const pmRow = await env.DB.prepare(
-        `SELECT config_json FROM site_config WHERE config_key = 'paymongo_enabled'`
-      ).first();
-      if (pmRow && JSON.parse(pmRow.config_json) === true && downPayment50 >= 100) {
-        try {
-          const pmRes = await fetch('https://api.paymongo.com/v1/links', {
-            method: 'POST',
-            headers: {
-              accept: 'application/json',
-              'content-type': 'application/json',
-              authorization: `Basic ${btoa(`${env.PAYMONGO_SECRET_KEY}:`)}`
-            },
-            body: JSON.stringify({
-              data: {
-                attributes: {
-                  amount: downPayment50 * 100,
-                  description: `50% Deposit [${bookingId}] — ${record.package_name}`,
-                  remarks: bookingId
-                }
-              }
-            })
-          });
-          if (pmRes.ok) {
-            const pmJson = await pmRes.json();
-            paymongoCheckoutUrl = pmJson?.data?.attributes?.checkout_url || null;
-          }
-        } catch {
-          // Fallback gracefully to free manual QR / receipt upload
-        }
-      }
-    }
-
     // Dispatch automated emails & Telegram owner push non-blocking via waitUntil
     context.waitUntil(
       Promise.all([
@@ -259,7 +224,7 @@ export async function onRequestPost(context) {
       totalRate,
       downPayment50,
       discountAmount,
-      paymongoCheckoutUrl
+      paymongoCheckoutUrl: null
     });
   } catch (err) {
     return Response.json({ status: 'error', message: err.message }, { status: 500 });
