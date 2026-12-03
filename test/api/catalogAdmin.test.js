@@ -1,0 +1,160 @@
+import { test, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { onRequestGet as getPackages, onRequestPut as putPackages } from '../../functions/api/packages.js';
+import { onRequestGet as getSettings, onRequestPut as putSettings } from '../../functions/api/settings.js';
+import { onRequestPost as quote } from '../../functions/api/public/quote.js';
+import { createTestDb } from '../helpers/d1.js';
+import { countStatements } from '../helpers/countDb.js';
+import { call, makeEnv, seedUser, sessionFor, cookieOf } from '../helpers/api.js';
+import { bookingEnv, bookingBody, fixedClock } from '../helpers/booking.js';
+
+let restore = () => {};
+afterEach(() => restore());
+const PW = 'a-long-password-1';
+
+async function setup() {
+  const db = createTestDb();
+  const token = await sessionFor(db, await seedUser(db, { username: 'owner', password: PW }));
+  return { db, token };
+}
+const opts = (db, token, path, method, body) => ({ path, method, body, env: makeEnv(db), cookies: token ? cookieOf(token) : {} });
+const getPk = (db, token) => call(getPackages, opts(db, token, '/api/packages', 'GET'));
+const putPk = (db, token, packages) => call(putPackages, opts(db, token, '/api/packages', 'PUT', { packages }));
+const getSet = (db, token) => call(getSettings, opts(db, token, '/api/settings', 'GET'));
+const putSet = (db, token, key, value) => call(putSettings, opts(db, token, '/api/settings', 'PUT', { key, value }));
+const errOf = async (res) => (await res.json()).error;
+const logs = (db, action) => db.prepare('SELECT * FROM activity_log WHERE action = ?').bind(action).all().then((r) => r.results);
+const quoteOf = (db, body) => call(quote, { path: '/api/public/quote', body, env: bookingEnv(db) }).then((r) => r.json());
+
+test('permissions: 401 without session, 403 without site.manage, 200 for Admin', async () => {
+  const { db, token } = await setup();
+  const staff = await sessionFor(db, await seedUser(db, { username: 'gate', password: PW, roleName: 'Gate' }));
+  for (const [h, p] of [[getPackages, '/api/packages'], [getSettings, '/api/settings']]) {
+    assert.equal((await call(h, opts(db, null, p, 'GET'))).status, 401);
+    assert.equal((await call(h, opts(db, staff, p, 'GET'))).status, 403);
+    assert.equal((await call(h, opts(db, token, p, 'GET'))).status, 200);
+  }
+  assert.equal((await putPk(db, staff, [{ id: 'day-tour', weekdayRate: 1 }])).status, 403);
+  assert.equal((await putSet(db, staff, 'room_upgrade_rate', 5)).status, 403);
+});
+
+test('package edit changes the next quote, logs before/after, repeat is a no-op', async () => {
+  restore = fixedClock('2026-12-04T02:00:00.000Z');
+  const { db, token } = await setup();
+  const body = bookingBody({ packageId: 'day-tour', nights: 1, guestCount: 4, checkInDate: '2026-12-07' }); // Monday
+  assert.equal((await quoteOf(db, body)).quote.nightly[0].rate, 4500);
+  const res = await putPk(db, token, [{ id: 'day-tour', weekdayRate: 4800, isActive: true }]);
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).items.find((p) => p.id === 'day-tour').weekdayRate, 4800);
+  assert.equal((await quoteOf(db, body)).quote.nightly[0].rate, 4800);
+  const [log] = await logs(db, 'PACKAGE_UPDATED');
+  assert.equal(log.entity_type, 'package');
+  assert.equal(log.entity_id, 'day-tour');
+  assert.deepEqual(JSON.parse(log.details_json), { before: { weekdayRate: 4500 }, after: { weekdayRate: 4800 } });
+  assert.equal((await putPk(db, token, [{ id: 'day-tour', weekdayRate: 4800 }])).status, 200);
+  assert.equal((await logs(db, 'PACKAGE_UPDATED')).length, 1);
+});
+
+test('display merges key by key; GET lists inactive packages', async () => {
+  const { db, token } = await setup();
+  await putPk(db, token, [{ id: 'day-tour', isActive: false, display: { badge: 'New badge', gasIncluded: true } }]);
+  const items = (await (await getPk(db, token)).json()).items;
+  const p = items.find((x) => x.id === 'day-tour');
+  assert.equal(p.isActive, false);
+  assert.equal(p.badge, 'New badge');
+  assert.equal(p.gasIncluded, true);
+  assert.equal(p.shortName, 'Day Tour (8AM–5PM)');
+  assert.equal(items.length, 9);
+});
+
+test('package validation', async () => {
+  const { db, token } = await setup();
+  const cases = [
+    [{ id: 'day-tour', minPax: 40, maxPax: 30 }, 'VALIDATION'],
+    [{ id: 'day-tour', minPax: 40 }, 'VALIDATION'], // merged with stored maxPax 30
+    [{ id: 'day-tour', display: { foo: 'x' } }, 'VALIDATION'],
+    [{ id: 'day-tour', display: { badge: 'x'.repeat(501) } }, 'VALIDATION'],
+    [{ id: 'day-tour', weekdayRate: -1 }, 'VALIDATION'],
+    [{ id: 'day-tour', weekdayRate: 1_000_001 }, 'VALIDATION'],
+    [{ id: 'day-tour', weekdayRate: 1.5 }, 'VALIDATION'],
+    [{ id: 'day-tour', name: '' }, 'VALIDATION'],
+    [{ id: 'day-tour', maxPax: 501 }, 'VALIDATION'],
+    [{ id: 'nope', weekdayRate: 1 }, 'UNKNOWN_PACKAGE'],
+  ];
+  for (const [entry, code] of cases) {
+    const res = await putPk(db, token, [entry]);
+    assert.equal(res.status, 422, JSON.stringify(entry));
+    assert.equal((await errOf(res)).code, code);
+  }
+  assert.equal((await putPk(db, token, Array(21).fill({ id: 'day-tour' }))).status, 422);
+  assert.equal((await logs(db, 'PACKAGE_UPDATED')).length, 0);
+});
+
+test('holiday setting makes that Wednesday peak in the next quote', async () => {
+  restore = fixedClock('2026-12-04T02:00:00.000Z');
+  const { db, token } = await setup();
+  const body = bookingBody({ packageId: 'day-tour', nights: 1, guestCount: 4, checkInDate: '2027-02-10' });
+  assert.equal((await quoteOf(db, body)).quote.nightly[0].peak, false);
+  const res = await putSet(db, token, 'holidays', { '2027-02-10': 'Resort Anniversary' });
+  assert.equal(res.status, 200);
+  const n = (await quoteOf(db, body)).quote.nightly[0];
+  assert.equal(n.peak, true);
+  const [log] = await logs(db, 'SETTING_UPDATED');
+  assert.equal(log.entity_type, 'setting');
+  assert.equal(log.entity_id, 'holidays');
+  assert.deepEqual(JSON.parse(log.details_json), { before: {}, after: { '2027-02-10': 'Resort Anniversary' } });
+  const row = await db.prepare("SELECT is_public FROM site_config WHERE config_key = 'holidays'").first();
+  assert.equal(row.is_public, 1);
+  const items = (await (await getSet(db, token)).json()).items;
+  assert.deepEqual(items.holidays, { '2027-02-10': 'Resort Anniversary' });
+  assert.equal('promo_system_enabled' in items, false);
+});
+
+test('setting validation', async () => {
+  const { db, token } = await setup();
+  const tier = (o) => ({ tierLevel: 1, name: 'T', minPax: 1, maxPax: 4, ...o });
+  const bad = [
+    ['holidays', { '2027-02-30': 'x' }],
+    ['holidays', { '2027-02-10': '' }],
+    ['room_tiers', [tier({}), tier({ name: 'Dup' })]],
+    ['room_tiers', []],
+    ['room_tiers', [tier({ minPax: 5, maxPax: 4 })]],
+    ['room_upgrade_rate', 100001],
+    ['banner', { a: 1 }],
+    ['payment_accounts', 'x'],
+    ['faqs', {}],
+    ['rooms', [{ pad: 'x'.repeat(33000) }]],
+  ];
+  for (const [key, value] of bad) {
+    const res = await putSet(db, token, key, value);
+    assert.equal(res.status, 422, key);
+    assert.equal((await errOf(res)).code, 'VALIDATION');
+  }
+  let res = await putSet(db, token, 'promo_system_enabled', false);
+  assert.equal((await errOf(res)).code, 'USE_PROMOS_ENDPOINT');
+  res = await putSet(db, token, 'nope', 1);
+  assert.equal(res.status, 422);
+  assert.equal((await errOf(res)).code, 'UNKNOWN_SETTING');
+  assert.equal((await logs(db, 'SETTING_UPDATED')).length, 0);
+  assert.equal((await putSet(db, token, 'room_upgrade_rate', 1500)).status, 200);
+  assert.equal((await putSet(db, token, 'room_tiers', [tier({ id: 'x', extra: 5 })])).status, 200);
+  const stored = JSON.parse((await db.prepare("SELECT config_json FROM site_config WHERE config_key = 'room_tiers'").first()).config_json);
+  assert.deepEqual(stored, [{ id: 'x', tierLevel: 1, name: 'T', minPax: 1, maxPax: 4 }]);
+});
+
+test('statement counts stay within budget', async () => {
+  const { db, token } = await setup();
+  const run = async (h, path, method, body) => {
+    const { db: counted, counter } = countStatements(db);
+    const res = await call(h, { path, method, body, env: makeEnv(counted), cookies: cookieOf(token) });
+    assert.equal(res.status, 200);
+    return counter.n;
+  };
+  const counts = {
+    getPackages: await run(getPackages, '/api/packages', 'GET'),
+    putPackages: await run(putPackages, '/api/packages', 'PUT', { packages: [{ id: 'day-tour', weekdayRate: 4700 }] }),
+    getSettings: await run(getSettings, '/api/settings', 'GET'),
+    putSettings: await run(putSettings, '/api/settings', 'PUT', { key: 'room_upgrade_rate', value: 1200 }),
+  };
+  for (const [k, n] of Object.entries(counts)) assert.ok(n <= 10, `${k}: ${n}`);
+});
