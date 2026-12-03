@@ -1,7 +1,7 @@
 import { Users, Sparkles, Sun, Moon, Waves, BedDouble, PartyPopper } from 'lucide-react';
 
 export const SITE_IMAGES = {
-  logo: '',
+  logo: '/logo.png',
   heroBackground: '/herobg.jpg',
   swimmingPoolArea: '/swimming.jpg',
   riversideBalconyArea: '/balcony.jpg',
@@ -9,7 +9,6 @@ export const SITE_IMAGES = {
   kitchenArea: '/kitchen.jpg',
   recreationalArea: '/recreation.png',
   gardenArea: '/garden.jpg',
-  // 4 Official Staycation Rooms from PDF
   vistaRoom: '/overlooking.jpg',
   hideoutRoom: '/hideout.jpg',
   riverLoftRoom: '/barkada.jpg',
@@ -41,170 +40,106 @@ export const FALLBACK_IMAGES = {
     'https://images.unsplash.com/photo-1540518614846-7ede433c457?auto=format&fit=crop&w=900&q=80'
 };
 
+// ONLY 2 BOOKING TYPES REMAIN (Staycation Booking Removed)
 export const BOOKING_TYPES = [
-  {
-    id: 'staycation',
-    title: 'Staycation Booking',
-    shortLabel: 'Staycation',
-    subtitle: '22-Hr Room-Only Stay • Free Silog Breakfast, Pool & LPG',
-    badge: 'From ₱2,000 / Night',
-    icon: BedDouble,
-    shortDesc:
-      'Choose from our rooms. Available to book a week before the date only.',
-    selectionPrompt: 'Step 2: Select Your Staycation Room'
-  },
   {
     id: 'resort',
     title: 'Exclusive Resort Booking',
     shortLabel: 'Resort',
-    subtitle: 'Day Tour, Night Tour & 22-Hr Exclusive Packages',
+    subtitle: '22-Hr Overnight, Day Tour & Night Tour • 1–30 Guests',
     badge: 'Exclusive Use',
     icon: Waves,
     shortDesc:
-      'Private access to the swimming pools, riverside balcony, function space & rooms.',
-    selectionPrompt: 'Step 2: Select Your Exclusive Resort Package'
+      'Private access to the swimming pools, riverside balcony, pavilion & upgradeable air-conditioned rooms.',
+    selectionPrompt: 'Choose Your Preferred Resort Schedule'
   },
   {
     id: 'events',
-    title: 'Events Booking',
+    title: 'Events & Celebrations',
     shortLabel: 'Events',
-    subtitle: 'Birthdays, Reunions, Team Building & Celebrations',
+    subtitle: 'Birthdays, Reunions, Team Building • 31–100 Guests',
     badge: 'Custom Quote',
     icon: PartyPopper,
     shortDesc:
-      'Celebrate milestones by the scenic Angat River.',
-    selectionPrompt: 'Step 2: Select Your Event Type'
+      'Celebrate milestones by the scenic Angat River with pavilion, pool area & rest room access.',
+    selectionPrompt: 'Choose Your Event Celebration Type'
   }
 ];
 
-export const PACKAGES_DATA = [
-  // --- 1. ROOM-ONLY STAYCATION BOOKINGS (22 HRS: 2  PM – 12  NN) ---
-  {
-    id: 'staycation-cozy-den',
-    category: 'staycation',
-    bookingType: 'staycation',
-    timeSlot: 'overnight',
-    subGroup: '22-Hour Room-Only Staycation',
-    name: 'THE COZY DEN — Cozy Room',
-    shortName: 'The Cozy Den',
-    roomCode: 'Cozy Room',
-    timeLabel: '2PM–12NN (22 Hrs)',
-    duration: '22 Hours per Night (2  PM – 12  NN)',
-    checkInTime: '2 PM',
-    checkOutTime: '12 NN',
-    isOvernightMultiDay: true,
-    icon: BedDouble,
-    minPax: 2,
-    maxPax: 4,
-    paxLabel: '2–4 Guests',
-    weekdayRate: 2000,
-    weekendRate: 2500,
-    excessFeePerHead: 300,
-    allowExtraMattress: false,
-    gasIncluded: true,
-    gasFeeOption: 0,
-    maxExtendedHours: 2,
-    extendedHourRate: 500,
-    badge: '4 Single Floor Mattresses • Private CR',
-    includedRooms: 'Air-conditioned room • 4 single floor mattresses • Private bathroom',
-    description:
-      'Cozy air-conditioned staycation room for 2–4 guests featuring 4 single floor mattresses and a private bathroom. Includes Silog breakfast for each registered guest, swimming pool access, kitchen & LPG use, Wi-Fi, parking, and karaoke.'
-  },
-  {
-    id: 'staycation-vista',
-    category: 'staycation',
-    bookingType: 'staycation',
-    timeSlot: 'overnight',
-    subGroup: '22-Hour Room-Only Staycation',
-    name: 'THE VISTA — Overlooking Room',
-    shortName: 'The Vista',
-    roomCode: 'Overlooking Room',
-    timeLabel: '2PM–12NN (22 Hrs)',
-    duration: '22 Hours per Night (2  PM – 12  NN)',
-    checkInTime: '2 PM',
-    checkOutTime: '12 NN',
-    isOvernightMultiDay: true,
-    icon: Sun,
-    minPax: 2,
-    maxPax: 4,
-    paxLabel: '2–4 Guests',
-    weekdayRate: 2800,
-    weekendRate: 3300,
-    excessFeePerHead: 300,
-    allowExtraMattress: true,
-    gasIncluded: true,
-    gasFeeOption: 0,
-    maxExtendedHours: 2,
-    extendedHourRate: 500,
-    badge: '2 Double Beds + Sofa • Private CR',
-    includedRooms: 'Air-conditioned room • 2 double beds • Sofa • Private bathroom',
-    description:
-      'Scenic overlooking room for 2–4 guests with 2 double beds, a comfortable sofa, and a private bathroom. Includes Silog breakfast per registered guest, pool access, free LPG cooking use, Wi-Fi, parking, and karaoke.'
-  },
-  {
-    id: 'staycation-hideout',
-    category: 'staycation',
-    bookingType: 'staycation',
-    timeSlot: 'overnight',
-    subGroup: '22-Hour Room-Only Staycation',
-    name: 'THE HIDEOUT — Small Barkada Room',
-    shortName: 'The Hideout',
-    roomCode: 'Small Barkada Room',
-    timeLabel: '2PM–12NN (22 Hrs)',
-    duration: '22 Hours per Night (2  PM – 12  NN)',
-    checkInTime: '2 PM',
-    checkOutTime: '12 NN',
-    isOvernightMultiDay: true,
-    icon: Users,
-    minPax: 4,
-    maxPax: 6,
-    paxLabel: '4–6 Guests',
-    weekdayRate: 3000,
-    weekendRate: 3500,
-    excessFeePerHead: 300,
-    allowExtraMattress: false,
-    gasIncluded: true,
-    gasFeeOption: 0,
-    maxExtendedHours: 2,
-    extendedHourRate: 500,
-    badge: '2 Single Bunk Beds + 1 Double Bed',
-    includedRooms: 'Air-conditioned room • 2 single bunk beds • 1 double bed • Shared bathroom',
-    description:
-      'Designed for families and small barkadas of 4–6 guests! Equipped with 2 single bunk beds, 1 double bed, and shared bathroom access, plus Silog breakfast for each registered guest, pool access, and free LPG use.'
-  },
-  {
-    id: 'staycation-river-loft',
-    category: 'staycation',
-    bookingType: 'staycation',
-    timeSlot: 'overnight',
-    subGroup: '22-Hour Room-Only Staycation',
-    name: 'THE RIVER LOFT — Barkada Room',
-    shortName: 'The River Loft',
-    roomCode: 'Barkada Room',
-    timeLabel: '2PM–12NN (22 Hrs)',
-    duration: '22 Hours per Night (2  PM – 12  NN)',
-    checkInTime: '2 PM',
-    checkOutTime: '12 NN',
-    isOvernightMultiDay: true,
-    icon: Sparkles,
-    minPax: 10,
-    maxPax: 15,
-    paxLabel: '10–15 Guests',
-    weekdayRate: 5000,
-    weekendRate: 6000,
-    excessFeePerHead: 300,
-    allowExtraMattress: true,
-    gasIncluded: true,
-    gasFeeOption: 0,
-    maxExtendedHours: 2,
-    extendedHourRate: 500,
-    badge: '2 Double Bunks + 3 Single Bunks • Private CR',
-    includedRooms: 'Air-conditioned • 2 double bunk beds • 3 single bunk beds • Private bathroom',
-    description:
-      'Our largest staycation room for 10–15 guests! Features 2 double bunk beds, 3 single bunk beds, and a private bathroom. Includes Silog breakfast per registered guest, pool access, kitchen & LPG use, Wi-Fi, and karaoke.'
-  },
+// Room Upgrade Fee: +₱1,000 PER TIER UP PER NIGHT (No Downgrade Allowed!)
+export const ROOM_UPGRADE_RATE_PER_TIER = 1000;
 
-  // --- 2. EXCLUSIVE RESORT BOOKINGS (UPDATED FROM MEMO) ---
+export const ROOM_TIERS = [
+  {
+    id: 'tier-1-cozy',
+    tierLevel: 1,
+    name: 'Tier 1 • The Cozy Den',
+    shortName: 'The Cozy Den',
+    minPax: 1,
+    maxPax: 4,
+    paxLabel: 'Up to 4 Pax',
+    bedsSummary: '4 Single Floor Mattresses • Private CR',
+    roomIds: ['room-cozy-den']
+  },
+  {
+    id: 'tier-2-vista',
+    tierLevel: 2,
+    name: 'Tier 2 • The Vista (Overlooking)',
+    shortName: 'The Vista',
+    minPax: 1,
+    maxPax: 5,
+    paxLabel: 'Up to 5 Pax',
+    bedsSummary: '2 Double Beds + Sofa • Private CR',
+    roomIds: ['room-vista']
+  },
+  {
+    id: 'tier-3-hideout-family',
+    tierLevel: 3,
+    name: 'Tier 3 • Hideout + Family Room',
+    shortName: 'Hideout + Family Room',
+    minPax: 4,
+    maxPax: 8,
+    paxLabel: 'Up to 8 Pax',
+    bedsSummary: 'Small Barkada Room + 1 Family Room',
+    roomIds: ['room-hideout', 'room-cozy-den']
+  },
+  {
+    id: 'tier-4-river-loft',
+    tierLevel: 4,
+    name: 'Tier 4 • The River Loft (Barkada)',
+    shortName: 'The River Loft',
+    minPax: 9,
+    maxPax: 15,
+    paxLabel: '10–15 Pax',
+    bedsSummary: '2 Double Bunks + 3 Single Bunks • Private CR',
+    roomIds: ['room-river-loft']
+  },
+  {
+    id: 'tier-5-barkada-family',
+    tierLevel: 5,
+    name: 'Tier 5 • Barkada + Family Room',
+    shortName: 'Barkada + Family Room',
+    minPax: 16,
+    maxPax: 20,
+    paxLabel: '16–20 Pax',
+    bedsSummary: 'The River Loft + 1 Family Room',
+    roomIds: ['room-river-loft', 'room-vista']
+  },
+  {
+    id: 'tier-6-all-rooms',
+    tierLevel: 6,
+    name: 'Tier 6 • ALL 4 Resort Rooms',
+    shortName: 'All 4 Rooms',
+    minPax: 21,
+    maxPax: 30,
+    paxLabel: '21–30 Pax',
+    bedsSummary: '2 Family Rooms + Barkada Room + Small Barkada Room',
+    roomIds: ['room-cozy-den', 'room-vista', 'room-hideout', 'room-river-loft']
+  }
+];
+
+// Staycation Packages & Short Night Promo Removed
+export const PACKAGES_DATA = [
   {
     id: 'day-tour',
     category: 'resort',
@@ -212,12 +147,14 @@ export const PACKAGES_DATA = [
     timeSlot: 'day',
     subGroup: 'Day & Night Tours',
     name: 'Day Tour Package (Exclusive)',
-    shortName: 'Day Tour',
+    shortName: 'Day Tour (8AM–5PM)',
     timeLabel: '8AM–5PM (9 Hrs)',
-    duration: '9 Hours (8  AM – 5  PM)',
-    checkInTime: '8 AM',
-    checkOutTime: '5 PM',
+    duration: '9 Hours (8:00 AM – 5:00 PM)',
+    checkInTime: '8:00 AM',
+    checkOutTime: '5:00 PM',
     isOvernightMultiDay: false,
+    defaultRoomTier: 1,
+    allowRoomUpgrade: true,
     icon: Sun,
     minPax: 1,
     maxPax: 30,
@@ -230,10 +167,10 @@ export const PACKAGES_DATA = [
     gasFeeOption: 400,
     maxExtendedHours: 2,
     extendedHourRate: 500,
-    badge: '1 Room Included',
-    includedRooms: '1 Room Included (Weekday Promo ₱3,999 w/o room available Oct–Nov Mon–Thu)',
+    badge: '1 Room Included • Upgradeable',
+    includedRooms: 'Includes 1 Air-Conditioned Room (Upgradeable at +₱1,000/tier)',
     description:
-      'Exclusive daytime access (8  AM – 5  PM) to the swimming pool, riverside balcony, pavilion, and 1 included room for up to 30 guests.'
+      'Exclusive daytime access (8:00 AM – 5:00 PM) to the swimming pool, riverside balcony, pavilion, and included resting room.'
   },
   {
     id: 'night-tour',
@@ -241,13 +178,15 @@ export const PACKAGES_DATA = [
     bookingType: 'resort',
     timeSlot: 'night',
     subGroup: 'Day & Night Tours',
-    name: 'Night Tour — Regular Package',
-    shortName: 'Night Tour',
+    name: 'Night Tour Package (Exclusive)',
+    shortName: 'Night Tour (8PM–5AM)',
     timeLabel: '8PM–5AM (9 Hrs)',
-    duration: '9 Hours (8  PM – 5  AM)',
-    checkInTime: '8 PM',
-    checkOutTime: '5AM (Next Day)',
+    duration: '9 Hours (8:00 PM – 5:00 AM)',
+    checkInTime: '8:00 PM',
+    checkOutTime: '5:00 AM (Next Day)',
     isOvernightMultiDay: false,
+    defaultRoomTier: 2,
+    allowRoomUpgrade: true,
     icon: Moon,
     minPax: 1,
     maxPax: 30,
@@ -260,40 +199,10 @@ export const PACKAGES_DATA = [
     gasFeeOption: 400,
     maxExtendedHours: 2,
     extendedHourRate: 500,
-    badge: '1 Family Room Included',
-    includedRooms: 'Includes 1 Family Room (with Private CR, sleeps up to 5 guests)',
+    badge: 'Family Room Included • Upgradeable',
+    includedRooms: 'Includes 1 Family Room w/ Private CR (Upgradeable at +₱1,000/tier)',
     description:
-      'Exclusive night resort access from 8  PM to 5  AM for up to 30 guests, including 1 Family Room with private bathroom.'
-  },
-  {
-    id: 'night-tour-short',
-    category: 'resort',
-    bookingType: 'resort',
-    timeSlot: 'night',
-    subGroup: 'Day & Night Tours',
-    name: 'Short Stay — Night Tour Promo',
-    shortName: 'Short Night Promo',
-    timeLabel: '7PM–12MN (5 Hrs)',
-    duration: '5 Hours (7  PM – 12  Midnight)',
-    checkInTime: '7 PM',
-    checkOutTime: '12 MN',
-    isOvernightMultiDay: false,
-    icon: Moon,
-    minPax: 1,
-    maxPax: 30,
-    paxLabel: 'Up to 30 Guests',
-    weekdayRate: 4000,
-    weekendRate: 4500,
-    excessFeePerHead: 200,
-    allowExtraMattress: false,
-    gasIncluded: false,
-    gasFeeOption: 400,
-    maxExtendedHours: 2,
-    extendedHourRate: 500,
-    badge: 'Evening Promo',
-    includedRooms: 'No room included by default (+₱500 optional room add-on, subject to availability)',
-    description:
-      'Promotional 5-hour evening exclusive resort package (7  PM – 12  Midnight) for up to 30 guests. Optional room add-on (+₱500) subject to availability.'
+      'Exclusive evening resort access from 8:00 PM to 5:00 AM for up to 30 guests, including 1 Family Room with private CR.'
   },
   {
     id: 'overnight-family',
@@ -301,17 +210,19 @@ export const PACKAGES_DATA = [
     bookingType: 'resort',
     timeSlot: 'overnight',
     subGroup: 'Overnight Exclusive (22 Hrs)',
-    name: '22-Hour Stay (4–8 Guests)',
-    shortName: '22-Hr (4–8 Pax)',
+    name: '22-Hour Stay (Up to 8 Guests)',
+    shortName: '22-Hr (Up to 8 Pax)',
     timeLabel: '2PM–12NN (22 Hrs)',
-    duration: '22 Hours per Night (2  PM – 12  NN)',
-    checkInTime: '2 PM',
-    checkOutTime: '12 NN',
+    duration: '22 Hours per Night (2:00 PM – 12:00 NN)',
+    checkInTime: '2:00 PM',
+    checkOutTime: '12:00 NN',
     isOvernightMultiDay: true,
+    defaultRoomTier: 3,
+    allowRoomUpgrade: true,
     icon: BedDouble,
-    minPax: 4,
+    minPax: 1,
     maxPax: 8,
-    paxLabel: '4–8 Guests',
+    paxLabel: '1–8 Guests',
     weekdayRate: 7999,
     weekendRate: 8999,
     excessFeePerHead: 200,
@@ -323,7 +234,7 @@ export const PACKAGES_DATA = [
     badge: '2 Rooms Included',
     includedRooms: 'Includes Small Barkada Room + 1 Family Room + Exclusive Resort Grounds',
     description:
-      '22-hour exclusive resort stay for 4–8 guests, inclusive of the Small Barkada Room and 1 Family Room.'
+      '22-hour exclusive resort stay for up to 8 guests, inclusive of the Small Barkada Room and 1 Family Room.'
   },
   {
     id: 'overnight-barkada',
@@ -334,10 +245,12 @@ export const PACKAGES_DATA = [
     name: '22-Hour Stay (9–15 Guests)',
     shortName: '22-Hr (9–15 Pax)',
     timeLabel: '2PM–12NN (22 Hrs)',
-    duration: '22 Hours per Night (2  PM – 12  NN)',
-    checkInTime: '2  PM',
-    checkOutTime: '12  NN',
+    duration: '22 Hours per Night (2:00 PM – 12:00 NN)',
+    checkInTime: '2:00 PM',
+    checkOutTime: '12:00 NN',
     isOvernightMultiDay: true,
+    defaultRoomTier: 4,
+    allowRoomUpgrade: true,
     icon: Users,
     minPax: 9,
     maxPax: 15,
@@ -351,7 +264,7 @@ export const PACKAGES_DATA = [
     maxExtendedHours: 2,
     extendedHourRate: 500,
     badge: 'Barkada Room Included',
-    includedRooms: 'Includes Barkada Room (The River Loft, 10–15 pax, Private CR) + Exclusive Grounds',
+    includedRooms: 'Includes The River Loft (Barkada Room, 10–15 pax, Private CR) + Exclusive Grounds',
     description:
       '22-hour exclusive resort stay for 9–15 guests, inclusive of the spacious Barkada Room with private bathroom.'
   },
@@ -364,10 +277,12 @@ export const PACKAGES_DATA = [
     name: '22-Hour Stay (16–20 Guests)',
     shortName: '22-Hr (16–20 Pax)',
     timeLabel: '2PM–12NN (22 Hrs)',
-    duration: '22 Hours per Night (2  PM – 12  NN)',
-    checkInTime: '2 PM',
-    checkOutTime: '12 NN',
+    duration: '22 Hours per Night (2:00 PM – 12:00 NN)',
+    checkInTime: '2:00 PM',
+    checkOutTime: '12:00 NN',
     isOvernightMultiDay: true,
+    defaultRoomTier: 5,
+    allowRoomUpgrade: true,
     icon: Users,
     minPax: 16,
     maxPax: 20,
@@ -394,10 +309,12 @@ export const PACKAGES_DATA = [
     name: 'Whole Resort Package (21–30 Guests)',
     shortName: 'Whole Resort (21–30)',
     timeLabel: '2PM–12NN (22 Hrs)',
-    duration: '22 Hours per Night (2  PM – 12  NN)',
-    checkInTime: '2 PM',
-    checkOutTime: '12 NN',
+    duration: '22 Hours per Night (2:00 PM – 12:00 NN)',
+    checkInTime: '2:00 PM',
+    checkOutTime: '12:00 NN',
     isOvernightMultiDay: true,
+    defaultRoomTier: 6,
+    allowRoomUpgrade: false,
     icon: Sparkles,
     minPax: 21,
     maxPax: 30,
@@ -413,10 +330,10 @@ export const PACKAGES_DATA = [
     badge: 'ALL 4 Resort Rooms',
     includedRooms: 'Includes ALL 4 Rooms (2 Family Rooms, 1 Barkada Room, 1 Small Barkada Room)',
     description:
-      'The ultimate private resort takeover for 21–30 guests! Includes ALL 4 air-conditioned rooms plus complete exclusive access to every amenity.'
+      'The ultimate private resort takeover for 21–30 guests! Includes ALL 4 air-conditioned rooms plus complete exclusive access.'
   },
 
-  // --- 3. EVENT VENUE RENTAL (6, 8, OR 12 HOURS — REQUEST QUOTATION) ---
+  // --- EVENT VENUE RENTAL (6, 8, OR 12 HOURS — REQUEST QUOTATION) ---
   {
     id: 'event-birthday',
     category: 'events',
@@ -427,8 +344,8 @@ export const PACKAGES_DATA = [
     shortName: 'Birthday / Milestone',
     timeLabel: '6, 8, or 12 Hours',
     duration: '6 Hrs (9AM–3PM) • 8 Hrs (9AM–5PM) • 12 Hrs (8AM–8PM)',
-    checkInTime: '9 AM',
-    checkOutTime: '5 PM',
+    checkInTime: '9:00 AM',
+    checkOutTime: '5:00 PM',
     isOvernightMultiDay: false,
     icon: PartyPopper,
     minPax: 31,
@@ -445,7 +362,7 @@ export const PACKAGES_DATA = [
     badge: 'Request Quotation',
     includedRooms: 'Pavilion, Designated Pool Area & 1 Changing/Rest Room (No overnight sleeping)',
     description:
-      'Celebrate birthdays, debuts, or milestones! Includes pavilion, designated pool area, and 1 changing/rest room (setup & cleanup included in booked hours; terrace is for viewing only).'
+      'Celebrate birthdays, debuts, or milestones! Includes pavilion, designated pool area, and 1 changing/rest room.'
   },
   {
     id: 'event-reunion',
@@ -457,8 +374,8 @@ export const PACKAGES_DATA = [
     shortName: 'Family Reunion',
     timeLabel: '6, 8, or 12 Hours',
     duration: '6 Hrs (9AM–3PM) • 8 Hrs (9AM–5PM) • 12 Hrs (8AM–8PM)',
-    checkInTime: '9 AM',
-    checkOutTime: '5 PM',
+    checkInTime: '9:00 AM',
+    checkOutTime: '5:00 PM',
     isOvernightMultiDay: false,
     icon: Users,
     minPax: 31,
@@ -487,8 +404,8 @@ export const PACKAGES_DATA = [
     shortName: 'Corporate / Team Event',
     timeLabel: '6, 8, or 12 Hours',
     duration: '6 Hrs (9AM–3PM) • 8 Hrs (9AM–5PM) • 12 Hrs (8AM–8PM)',
-    checkInTime: '9 AM',
-    checkOutTime: '5 PM',
+    checkInTime: '9:00 AM',
+    checkOutTime: '5:00 PM',
     isOvernightMultiDay: false,
     icon: Sparkles,
     minPax: 31,
@@ -511,97 +428,112 @@ export const PACKAGES_DATA = [
 
 export const ROOMS_DATA = [
   {
+    id: 'room-cozy-den',
+    tierId: 'tier-1-cozy',
+    tierLevel: 1,
+    defaultResortPackageId: 'day-tour',
+    minPax: 1,
+    maxPax: 4,
+    name: 'THE COZY DEN',
+    subtitle: 'Cozy Room • Tier 1',
+    capacity: 'Up to 4 Guests',
+    tagline: 'Comfortable air-conditioned sanctuary with 4 single floor mattresses & private CR',
+    beds: ['4 Single Floor Mattresses'],
+    cr: 'Private Bathroom',
+    hasPrivateCR: true,
+    extraMattressNote: 'Included on Day Tour or combined in multi-room overnight tiers',
+    features: [
+      'Air-conditioned room',
+      '4 single floor mattresses',
+      'Private bathroom',
+      'Exclusive pool, riverside balcony, pavilion & karaoke access'
+    ],
+    localSrc: SITE_IMAGES.cozyDenRoom,
+    image: FALLBACK_IMAGES.cozyDenRoom
+  },
+  {
     id: 'room-vista',
-    packageId: 'staycation-vista',
+    tierId: 'tier-2-vista',
+    tierLevel: 2,
+    defaultResortPackageId: 'night-tour',
+    minPax: 1,
+    maxPax: 5,
     name: 'THE VISTA',
-    subtitle: 'Overlooking Room',
-    capacity: '2–4 Guests',
-    weekdayRate: 2800,
-    weekendRate: 3300,
+    subtitle: 'Overlooking Family Room • Tier 2',
+    capacity: 'Up to 5 Guests',
     tagline: 'Scenic overlooking sanctuary with 2 double beds, sofa, and private bathroom',
     beds: ['2 Double Beds', 'Sofa'],
     cr: 'Private Bathroom',
     hasPrivateCR: true,
-    extraMattressNote: 'Extra mattress available for an additional fee (₱150 single / ₱200 double)',
+    extraMattressNote: 'Extra mattress available (+₱150 single / +₱200 double per night)',
     features: [
       'Air-conditioned room',
-      '2 double beds & Sofa',
+      '2 double beds & comfortable sofa',
       'Private bathroom',
-      'Includes Silog breakfast for each registered guest',
-      'Swimming pool access, Kitchen & free LPG use, Wi-Fi & Karaoke'
+      'Included on Night Tour or available as +₱1,000/night tier upgrade'
     ],
     localSrc: SITE_IMAGES.vistaRoom,
     image: FALLBACK_IMAGES.vistaRoom
   },
   {
     id: 'room-hideout',
-    packageId: 'staycation-hideout',
+    tierId: 'tier-3-hideout-family',
+    tierLevel: 3,
+    defaultResortPackageId: 'overnight-family',
+    minPax: 4,
+    maxPax: 8,
     name: 'THE HIDEOUT',
-    subtitle: 'Small Barkada Room',
-    capacity: '4–6 Guests',
-    weekdayRate: 3000,
-    weekendRate: 3500,
-    tagline: 'Comfortable group room with bunk beds and a double bed for small barkadas & families',
+    subtitle: 'Small Barkada Room • Tier 3 (Paired w/ Family Room)',
+    capacity: '4–8 Guests (w/ Family Room)',
+    tagline: 'Group-ready room with bunk beds and a double bed for families & small barkadas',
     beds: ['2 Single Bunk Beds', '1 Double Bed'],
     cr: 'Shared Bathroom',
     hasPrivateCR: false,
-    extraMattressNote: 'Ideal layout for 4–6 registered guests',
+    extraMattressNote: 'Paired with 1 Family Room on 22-Hour Stays (up to 8 guests)',
     features: [
       'Air-conditioned room',
       '2 single bunk beds & 1 double bed',
       'Shared bathroom access',
-      'Includes Silog breakfast for each registered guest',
-      'Swimming pool access, Kitchen & free LPG use, Wi-Fi & Karaoke'
+      'Upgradeable to higher barkada tiers at +₱1,000/night per tier'
     ],
     localSrc: SITE_IMAGES.hideoutRoom,
     image: FALLBACK_IMAGES.hideoutRoom
   },
   {
     id: 'room-river-loft',
-    packageId: 'staycation-river-loft',
+    tierId: 'tier-4-river-loft',
+    tierLevel: 4,
+    defaultResortPackageId: 'overnight-barkada',
+    minPax: 9,
+    maxPax: 15,
     name: 'THE RIVER LOFT',
-    subtitle: 'Barkada Room',
+    subtitle: 'Barkada Room • Tier 4',
     capacity: '10–15 Guests',
-    weekdayRate: 5000,
-    weekendRate: 6000,
     tagline: 'Spacious barkada headquarters with 2 double bunk beds, 3 single bunk beds & private CR',
     beds: ['2 Double Bunk Beds', '3 Single Bunk Beds'],
     cr: 'Private Bathroom',
     hasPrivateCR: true,
-    extraMattressNote: 'Extra mattress available for an additional fee (₱150 single / ₱200 double)',
+    extraMattressNote: 'Extra mattress available (+₱150 single / +₱200 double per night)',
     features: [
       'Air-conditioned room',
       '2 double bunk beds & 3 single bunk beds',
       'Private bathroom',
-      'Includes Silog breakfast for each registered guest',
-      'Swimming pool access, Kitchen & free LPG use, Wi-Fi & Karaoke'
+      'Base room for 9–15 pax stays (upgradeable to +Family Room or All 4 Rooms)'
     ],
     localSrc: SITE_IMAGES.riverLoftRoom,
     image: FALLBACK_IMAGES.riverLoftRoom
-  },
-  {
-    id: 'room-cozy-den',
-    packageId: 'staycation-cozy-den',
-    name: 'THE COZY DEN',
-    subtitle: 'Cozy Room',
-    capacity: '2–4 Guests',
-    weekdayRate: 2000,
-    weekendRate: 2500,
-    tagline: 'Budget-friendly air-conditioned room with 4 single floor mattresses & private CR',
-    beds: ['4 Single Floor Mattresses'],
-    cr: 'Private Bathroom',
-    hasPrivateCR: true,
-    extraMattressNote: 'Most affordable 22-hour staycation room with private bathroom',
-    features: [
-      'Air-conditioned room',
-      '4 single floor mattresses',
-      'Private bathroom',
-      'Includes Silog breakfast for each registered guest',
-      'Swimming pool access, Kitchen & free LPG use, Wi-Fi & Karaoke'
-    ],
-    localSrc: SITE_IMAGES.cozyDenRoom,
-    image: FALLBACK_IMAGES.cozyDenRoom
   }
+];
+
+export const ON_SITE_ADDONS_CATALOG = [
+  { itemKey: 'ice-box', label: 'Ice Box (6 Packs)', unitPrice: 210, inventoryKey: 'ice-box' },
+  { itemKey: 'ice-pack', label: 'Ice Pack (5kg)', unitPrice: 35, inventoryKey: 'ice-pack' },
+  { itemKey: 'charcoal', label: 'Charcoal (Uling)', unitPrice: 20, inventoryKey: 'charcoal' },
+  { itemKey: 'pool-floater', label: 'Pool Floater Rental', unitPrice: 75, inventoryKey: 'pool-floater' },
+  { itemKey: 'lpg-cooking', label: 'Kitchen LPG Use', unitPrice: 400, inventoryKey: 'lpg-tank' },
+  { itemKey: 'extra-guest-day', label: 'Walk-In Extra Guest (Day)', unitPrice: 150, inventoryKey: null },
+  { itemKey: 'extra-guest-night', label: 'Walk-In Extra Guest (Night/22Hr)', unitPrice: 200, inventoryKey: null },
+  { itemKey: 'extended-hour', label: 'Extended Stay (1 Hr)', unitPrice: 500, inventoryKey: null }
 ];
 
 export const DEFAULT_PH_HOLIDAYS = {

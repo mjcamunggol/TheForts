@@ -1,11 +1,40 @@
-import { Clock, Users, Sun, Utensils, Car, Waves, ShieldCheck, AlertCircle, Trees, Mic2, Coffee } from 'lucide-react';
+import {
+  Clock,
+  Users,
+  Sun,
+  Utensils,
+  Car,
+  Waves,
+  ShieldCheck,
+  AlertCircle,
+  Trees,
+  Mic2,
+  BedDouble
+} from 'lucide-react';
 import { FALLBACK_IMAGES, SITE_IMAGES } from './bookingData.js';
+
+export const DEFAULT_ANNOUNCEMENT_BANNER = {
+  highlight: 'Now Open for Exclusive Resort & Event Bookings!',
+  subtext1: '100% Private Pool, Pavilion & Riverside Access',
+  subtext2: 'Flexible Room Tier Upgrades (+₱1,000/night per tier)'
+};
+
+export const DEFAULT_PAYMENT_ACCOUNTS = {
+  gcashNumber: '0960 503 8082',
+  gcashCopyValue: '09605038082',
+  gcashAccountName: 'Therese Fortin',
+  bdoNumber: '0012 3456 7890',
+  bdoCopyValue: '001234567890',
+  bdoAccountName: 'Therese Fortin',
+  contactPhone: '0960 503 8082',
+  facebookUrl: 'https://www.facebook.com/theforts.ph/'
+};
 
 export const AMENITIES_GALLERY = [
   {
     id: 'amenity-pool',
     title: 'Swimming Pool Area',
-    tag: 'Included in All Bookings',
+    tag: 'Private Resort Access',
     localSrc: SITE_IMAGES.swimmingPoolArea,
     fallbackSrc: FALLBACK_IMAGES.swimmingPoolArea,
     icon: Waves,
@@ -21,8 +50,8 @@ export const AMENITIES_GALLERY = [
     fallbackSrc: FALLBACK_IMAGES.riversideBalconyArea,
     icon: Sun,
     description:
-      'Our signature elevated deck overlooking the tranquil Angat River. The best spot at the resort for morning Silog breakfast, golden-hour sunset photos, and cool breezes.',
-    highlights: ['Unobstructed River View', 'Morning Silog Breakfast Spot', 'Breezy Open-Air Deck']
+      'Our signature elevated deck overlooking the tranquil Angat River. The best spot at the resort for morning coffee, golden-hour sunset photos, and cool breezes.',
+    highlights: ['Unobstructed River View', 'Golden-Hour Photo Spot', 'Breezy Open-Air Deck']
   },
   {
     id: 'amenity-function',
@@ -38,13 +67,13 @@ export const AMENITIES_GALLERY = [
   {
     id: 'amenity-kitchen',
     title: 'Kitchen & LPG Cooking Area',
-    tag: 'Free LPG on Staycations',
+    tag: 'Optional LPG Add-On (+₱400/night)',
     localSrc: SITE_IMAGES.kitchenArea,
     fallbackSrc: FALLBACK_IMAGES.kitchenArea,
     icon: Utensils,
     description:
-      'Prepare hot meals with ease. Kitchen access and use of LPG for cooking are included free on all Room-Only Staycations (and optional +₱400 on Exclusive Resort Packages).',
-    highlights: ['Free LPG on Staycations', 'Prep Counter & Sink', 'No Corkage on Food']
+      'Prepare hot meals with ease. Includes prep counter, sink, and zero corkage on outside food and drinks (optional +₱400/night LPG cooking use).',
+    highlights: ['Optional LPG (+₱400/night)', 'Prep Counter & Sink', 'No Corkage on Food']
   },
   {
     id: 'amenity-recreation',
@@ -73,81 +102,75 @@ export const AMENITIES_GALLERY = [
 export const STAYCATION_POLICIES_PDF = [
   {
     num: '01',
-    title: 'Check-in & Check-out',
+    title: 'Check-in & Check-out Schedules',
     icon: Clock,
     items: [
-      'Check-in: 2:00 PM | Check-out: 12:00 NN the following day (22-hour stay).',
-      'Early check-in or late check-out is subject to availability and additional charges.'
+      '22-Hour Overnight Exclusive: Check-in 2:00 PM | Check-out 12:00 NN next day.',
+      'Day Tour: 8:00 AM – 5:00 PM (9 hrs) | Night Tour: 8:00 PM – 5:00 AM (9 hrs).',
+      'Extended stay is subject to availability at ₱500/hour (max 2 hours).'
     ]
   },
   {
     num: '02',
-    title: 'Guest Capacity & Registration',
+    title: 'Guest Capacity & Excess Head Fees',
     icon: Users,
     items: [
-      'Only registered guests are allowed. Extra guests must be declared and approved before arrival.',
-      'Additional guests are charged ₱300 per person per stay (inclusive of pool access and Silog breakfast), subject to room capacity.',
-      'Visitors are not allowed without management approval.'
+      'Only registered guests are allowed. Additional guests beyond package max capacity: ₱150/head (Day Tour) or ₱200/head per night (Night Tour & 22-Hr Overnight).',
+      'Events Venue Rental accommodates 31–100+ guests under a customized event quotation.'
     ]
   },
   {
     num: '03',
-    title: 'Swimming Pool Rules',
-    icon: Waves,
+    title: 'Room Selection & Tier Upgrades',
+    icon: BedDouble,
     items: [
-      'Pool use is included during the stay. Guests swim at their own risk; follow posted safety instructions.',
-      'No food, drinks, or glass containers in the pool.',
-      'Children must be supervised by a responsible adult at all times. No running, pushing, or rough play around the pool.'
+      'Guests may upgrade their included room tier for +₱1,000 per tier up per night.',
+      'Room downgrades below your registered guest count are not permitted (e.g., a 10-pax group may book rooms accommodating 10 pax and up, starting at The River Loft).'
     ]
   },
   {
     num: '04',
-    title: 'Karaoke & Quiet Hours',
-    icon: Mic2,
+    title: 'Swimming Pool Rules',
+    icon: Waves,
     items: [
-      'Karaoke is included, subject to availability and resort rules.',
-      'Karaoke use strictly ends at 10:00 PM.',
-      'Guests must keep noise at a reasonable level, especially in shared areas.'
+      'Guests swim at their own risk; children must be supervised by a responsible adult at all times.',
+      'Strictly no food, drinks, glass containers, or pets inside the swimming pool.'
     ]
   },
   {
     num: '05',
-    title: 'Kitchen & Cooking',
-    icon: Utensils,
+    title: 'Karaoke & Quiet Hours',
+    icon: Mic2,
     items: [
-      'Kitchen use and LPG are included for Staycation bookings (optional +₱400 add-on for Exclusive Resort packages).',
-      'Use cooking equipment responsibly, never leave cooking unattended, and turn off the LPG after use.',
-      'Guests must clean their cooking area, wash used utensils, and dispose of food waste properly.'
+      'Karaoke is included with Exclusive Resort bookings and strictly ends at 10:00 PM.',
+      'Please keep outdoor sound at a neighbor-friendly volume after 10:00 PM.'
     ]
   },
   {
     num: '06',
-    title: 'Room, Property Care & Cleanliness',
-    icon: ShieldCheck,
+    title: 'Kitchen, Cooking & Zero Corkage',
+    icon: Utensils,
     items: [
-      'Keep rooms, furniture, appliances, and linens in good condition. Do not move furniture or mattresses between rooms without permission.',
-      'Lost or damaged resort property may be charged at a reasonable replacement or repair cost, subject to verification.',
-      'Keep the room and shared areas tidy and place trash in designated bins. Excessive mess requiring special cleaning may incur a disclosed cleaning fee.'
+      'Outside food and drinks are welcome with ZERO corkage fee.',
+      'LPG cooking use is available for +₱400/night. Turn off LPG valves after cooking and keep kitchen counters tidy.'
     ]
   },
   {
     num: '07',
-    title: 'Safety & Prohibited Activities',
-    icon: AlertCircle,
+    title: 'Property Care & Cleanliness',
+    icon: ShieldCheck,
     items: [
-      'No illegal drugs, dangerous activities, or unauthorized parties.',
-      'No smoking inside air-conditioned rooms.',
-      'No pets in the swimming pool. Guests are responsible for their personal belongings and supervising children in their care.'
+      'Do not move mattresses or furniture between rooms without staff permission.',
+      'Pool floaters require a ₱100 refundable deposit returned upon damage-free check-out.'
     ]
   },
   {
     num: '08',
-    title: 'Breakfast & Shared Access Policy',
-    icon: Coffee,
+    title: 'Safety & Prohibited Activities',
+    icon: AlertCircle,
     items: [
-      'One Silog breakfast per registered guest is included on Staycation bookings (confirm meal choices and serving schedule before arrival).',
-      'Shared resort access: Room-only bookings do not grant exclusive use of the resort. Pool and common areas may be shared with other guests.',
-      'Weekday and non-holiday room-only bookings may be accepted in advance. Weekend and holiday room-only bookings open 7 days before the date if no whole-resort booking is confirmed.'
+      'Strictly no smoking or vaping inside air-conditioned rooms.',
+      'No illegal substances, firearms, or hazardous fireworks on resort premises.'
     ]
   }
 ];
@@ -156,32 +179,30 @@ export const PAYMENT_CANCELLATION_PDF = [
   {
     title: '1. Reservation Hold & 50% Down Payment',
     items: [
-      'Submitting a reservation on the website places a temporary 24-hour hold on your selected dates. Unpaid holds automatically expire after 24 hours.',
-      'A 50% down payment (DP) is required within 24 hours to officially lock in your booking (send proof of payment and your Reference ID to our official Facebook page).',
-      'For Events Bookings, custom quotations are finalized directly with management before settling the 50% down payment. The remaining 50% balance is payable upon arrival.'
+      'Submitting a reservation places a 24-hour hold on your dates. Unpaid holds automatically expire after 24 hours.',
+      'Settle the 50% down payment via GCash or BDO and upload your payment screenshot directly on your Booking Tracker / Gate Pass page.',
+      'The remaining 50% balance (plus any on-site add-ons) is settled upon arrival.'
     ]
   },
   {
     title: '2. Cancellation & No-Show Policy',
     items: [
-      'Guests must inform management as soon as possible if they need to cancel.',
-      'The down payment is generally non-refundable for guest-initiated cancellations, subject to applicable law.',
-      'Failure to arrive on the scheduled check-in date without prior notice is considered a no-show, and the down payment will be forfeited.'
+      'Down payments are non-refundable for guest-initiated cancellations or no-shows.',
+      'Please inform management as early as possible if your plans change.'
     ]
   },
   {
     title: '3. Rescheduling Policy (7-Day Rule)',
     items: [
-      'One reschedule is allowed if requested at least 7 days before check-in, subject to availability and management approval.',
-      'Any difference in room rates, seasonal rates, or applicable fees must be settled by the guest.',
-      'Rescheduling requests made less than 7 days before check-in may be declined or subject to additional conditions.'
+      'One reschedule is allowed if requested at least 7 days before check-in, subject to calendar availability.',
+      'Any rate difference (e.g., moving from Weekday to Weekend/Holiday) must be settled by the guest.'
     ]
   },
   {
-    title: '4. Cancellation by the Resort & Terms Agreement',
+    title: '4. Cancellation by the Resort & Agreement',
     items: [
-      'If The Forts must cancel a confirmed booking, the guest may choose either a full refund of payments made or rescheduling to another available date.',
-      'Payment of the 50% down payment confirms the guest’s acceptance of the resort’s booking, payment, cancellation, and rescheduling policies.'
+      'If The Forts must cancel due to force majeure, guests may choose a full refund or free reschedule.',
+      'Settling the 50% deposit confirms acceptance of all house rules and policies.'
     ]
   }
 ];
@@ -194,8 +215,7 @@ export const REVIEWS_DATA = [
     date: 'October 2025',
     rating: 5,
     highlight: 'Love the river view!',
-    comment:
-      'Recommended for family and friends events. Super fun!'
+    comment: 'Recommended for family and friends events. Super fun!'
   },
   {
     id: 'rev-2',
@@ -204,8 +224,7 @@ export const REVIEWS_DATA = [
     date: 'September 2025',
     rating: 5,
     highlight: 'Place is huge with good ambiance.',
-    comment:
-      'Nice Place to visit with your Family & Friends.'
+    comment: 'Nice Place to visit with your Family & Friends.'
   },
   {
     id: 'rev-3',
@@ -214,8 +233,7 @@ export const REVIEWS_DATA = [
     date: 'September 2026',
     rating: 5,
     highlight: 'Would definitely come back!',
-    comment:
-      'Clean place, nice staff, and a relaxing stay. '
+    comment: 'Clean place, nice staff, and a relaxing stay.'
   },
   {
     id: 'rev-4',
@@ -223,36 +241,100 @@ export const REVIEWS_DATA = [
     stayType: 'Facebook Review',
     date: 'July 2025',
     rating: 5,
-    highlight: 'Whether you’re looking to unwind, reconnect, or simply escape the noise of the city—this resort is worth every peso.',
+    highlight:
+      'Whether you’re looking to unwind, reconnect, or simply escape the noise of the city—this resort is worth every peso.',
     comment:
-      'Highly recommended 👌 Just had the most amazing stay with our SFC Family at this private resort! From the moment we arrived, we were welcomed with warmth. Ideal for family getaways, barkada trips, or even quiet solo retreats.'
+      'Highly recommended! Just had the most amazing stay with our SFC Family at this private resort! Ideal for family getaways and barkada trips.'
   }
 ];
 
 export const FAQS_DATA = [
   {
-    question: 'What is included in the Room-Only Staycation Bookings (₱2,000–₱6,000)?',
+    question: 'What are the two ways to book The Forts Riverside?',
     answer:
-      'Every 22-hour Room-Only Staycation (The Cozy Den, The Vista, The Hideout, and The River Loft) includes air-conditioned room accommodation from 2:00 PM to 12:00 NN, one Silog breakfast for each registered guest, swimming pool access, kitchen access and free use of LPG for cooking, riverside & common area access, Wi-Fi, parking space, and karaoke use until 10:00 PM.'
+      'We offer (1) Exclusive Resort Bookings for 1–30 guests (choose Day Tour 8AM–5PM, Night Tour 8PM–5AM, or 22-Hour Overnight 2PM–12NN with private access to pools, pavilion, riverside balcony & rooms) and (2) Events & Celebrations Venue Rental for 31–100 guests (6, 8, or 12 hours).'
   },
   {
-    question: 'Can we book a Staycation Room on Weekends or Holidays?',
+    question: 'How do Room Selection and Room Tier Upgrades (+₱1,000/night) work?',
     answer:
-      'Yes! Weekday (Mon–Thu) rates start at ₱2,000–₱5,000, while Weekend/Holiday rates are ₱2,500–₱6,000. Per resort policy, weekday and non-holiday room-only bookings may be accepted in advance, while weekend and holiday room-only bookings open 7 days before the target date if no whole-resort booking has been confirmed.'
+      'Every Exclusive Resort package comes with an included room tier matched to your group size. You can upgrade to a higher room tier for +₱1,000 per tier up per night! To ensure guest comfort, room downgrades below your registered headcount are disabled (e.g., a 10-guest booking can select rooms accommodating 10 guests and up, starting at The River Loft).'
   },
   {
-    question: 'How many days can we select on the calendar for Overnight / Staycation bookings?',
+    question: 'How do Promo Codes work?',
     answer:
-      'You can select multiple consecutive dates on our calendar up to a maximum of 3 Days & 2 Nights (2 nights total). Selecting 2 dates gives you a 2 Days & 1 Night (22-hour) stay, while selecting 3 dates gives you a 3 Days & 2 Nights stay. The Rate Calculator automatically computes each night’s weekday or weekend/holiday rate.'
+      'Check our Promos tab in the top navigation for active seasonal deals! Click "Apply Promo & Book" or enter a valid promo code inside Step 3 of the booking calculator to instantly deduct the discount from your total and 50% down payment.'
   },
   {
-    question: 'How much are extra guests and extra mattresses?',
+    question: 'How many nights can we book, and what are the add-on prices?',
     answer:
-      'For Room-Only Staycations, additional guests beyond the base capacity are charged ₱300 per person per stay (already inclusive of swimming pool access and Silog breakfast). Extra single mattresses are ₱150/night and extra double mattresses are ₱200/night, subject to availability.'
+      'Overnight exclusive stays can be booked for up to 3 Days & 2 Nights. Optional add-ons include Kitchen LPG cooking (+₱400/night), Extra Single Mattress (+₱150/night), Extra Double Mattress (+₱200/night), Pool Floater (+₱75 + ₱100 refundable deposit), Ice Box (₱210), Ice Pack (₱35), and Charcoal (₱20).'
   },
   {
-    question: 'What is your Down Payment, Cancellation, and Rescheduling policy?',
+    question: 'How do I confirm my 24-hour reservation hold?',
     answer:
-      'A 50% down payment (DP) is required to secure your reservation, and the remaining 50% balance is payable upon arrival before room use. Down payments are generally non-refundable for guest-initiated cancellations or no-shows. One reschedule is allowed if requested at least 7 days before check-in, subject to availability and management approval.'
+      'Once you submit your reservation, you receive a unique Reference ID (e.g., FORTS-482910) and Digital Gate Pass link where you can upload your 50% GCash/BDO payment screenshot directly online within 24 hours.'
   }
+];
+
+export const DEFAULT_PROMOS_TAB = [
+  {
+    id: 1,
+    title: 'Weekday Barkada & Family Escape',
+    badge_label: '₱500 OFF',
+    description:
+      'Enjoy ₱500 OFF on any Exclusive 22-Hour Overnight stay from Monday to Thursday! Automatically applies to your rate breakdown.',
+    promo_code: 'RIVERSIDE500',
+    target_package_id: 'overnight-family',
+    valid_until: '2027-03-31',
+    is_active: 1
+  },
+  {
+    id: 2,
+    title: 'Early Bird 10% Resort Saver',
+    badge_label: '10% OFF',
+    description:
+      'Planning a big family celebration or Whole Resort takeover? Apply code FORTSEARLY10 on bookings ₱10,000 and up!',
+    promo_code: 'FORTSEARLY10',
+    target_package_id: 'overnight-wholeresort',
+    valid_until: '2027-06-30',
+    is_active: 1
+  }
+];
+
+export const DEFAULT_PROMO_CODES = [
+  {
+    code: 'RIVERSIDE500',
+    description: '₱500 OFF Exclusive Resort Bookings (Min ₱7,000)',
+    discount_type: 'FIXED',
+    discount_value: 500,
+    min_spend: 7000,
+    applicable_category: 'resort',
+    valid_from: null,
+    valid_until: '2027-03-31',
+    max_uses: 100,
+    current_uses: 0,
+    is_active: 1
+  },
+  {
+    code: 'FORTSEARLY10',
+    description: '10% OFF Resort Stays ₱10,000+',
+    discount_type: 'PERCENT',
+    discount_value: 10,
+    min_spend: 10000,
+    applicable_category: 'resort',
+    valid_from: null,
+    valid_until: '2027-06-30',
+    max_uses: 50,
+    current_uses: 0,
+    is_active: 1
+  }
+];
+
+export const TURNOVER_CHECKLIST_ITEMS = [
+  { key: 'pool_skimmed', label: 'Swimming pool skimmed & water clarity checked' },
+  { key: 'rooms_ac_linens', label: 'Assigned rooms sanitized, fresh linens & AC pre-cooled' },
+  { key: 'cr_sanitized', label: 'Bathrooms / CR cleaned & tissue/soap restocked' },
+  { key: 'karaoke_wifi', label: 'Karaoke microphones & Wi-Fi router tested' },
+  { key: 'lpg_kitchen', label: 'Kitchen counter cleaned & LPG valve safety checked' },
+  { key: 'checkout_inspection', label: 'Post-stay room & floater inspection cleared' }
 ];

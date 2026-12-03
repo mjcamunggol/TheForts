@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Bot, MessageCircle, Send, X } from 'lucide-react';
 import { QUICK_CHAT_QUESTIONS, RESORT_SYSTEM_PROMPT } from '../data/chatbotData.js';
-import { GEMINI_API_KEY } from '../config.js';
+import { API_BASE_URL, GEMINI_API_KEY } from '../config.js';
 import { getLocalFallbackAnswer } from '../utils/chatbotUtils.js';
 
 export default function FortsAIChatbot() {
@@ -11,7 +11,7 @@ export default function FortsAIChatbot() {
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
-      text: 'Hello! 👋 Welcome to The Forts Riverside Private Resort. Ask me anything about our Staycation Rooms, Exclusive Packages, Event Rentals, or add-ons!'
+      text: 'Hello! 👋 Welcome to The Forts Riverside Private Resort. Ask me about our Exclusive Resort Packages, Room Upgrades (+₱1,000/night), Active Promos, or Event Venue Rentals!'
     }
   ]);
 
@@ -25,8 +25,31 @@ export default function FortsAIChatbot() {
     setIsLoading(true);
 
     try {
+      // 1. Try Server-Side Cloudflare Pages Function proxy first (keeps API key private + injects live D1 promos)
+      try {
+        const proxyRes = await fetch(`${API_BASE_URL}/public/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            messages: updatedMessages,
+            fallbackSystemPrompt: RESORT_SYSTEM_PROMPT
+          })
+        });
+        if (proxyRes.ok) {
+          const proxyJson = await proxyRes.json();
+          if (proxyJson.status === 'success' && proxyJson.reply) {
+            setMessages((prev) => [...prev, { role: 'assistant', text: proxyJson.reply }]);
+            setIsLoading(false);
+            return;
+          }
+        }
+      } catch {
+        // Fallback to direct/local mode below
+      }
+
+      // 2. Fallback to VITE_GEMINI_API_KEY if set in local dev, or built-in offline concierge
       if (!GEMINI_API_KEY) {
-        await new Promise((r) => setTimeout(r, 450));
+        await new Promise((r) => setTimeout(r, 350));
         setMessages((prev) => [
           ...prev,
           { role: 'assistant', text: getLocalFallbackAnswer(textToSend) }
@@ -35,54 +58,13 @@ export default function FortsAIChatbot() {
         return;
       }
 
-      let targetModel = 'models/gemini-flash-latest';
-      const listRes = await fetch(
-        'https://generativelanguage.googleapis.com/v1beta/models',
-        {
-          headers: { 'x-goog-api-key': GEMINI_API_KEY }
-        }
-      );
-
-      if (listRes.ok) {
-        const listData = await listRes.json();
-        const availableModels = (listData.models || [])
-          .filter(
-            (m) =>
-              m.supportedGenerationMethods?.includes('generateContent') &&
-              m.name.includes('gemini') &&
-              !m.name.includes('image') &&
-              !m.name.includes('tts') &&
-              !m.name.includes('live')
-          )
-          .map((m) => m.name);
-
-        const preferredOrder = [
-          'models/gemini-3.5-flash-lite',
-          'models/gemini-3.1-flash-lite',
-          'models/gemini-flash-lite-latest',
-          'models/gemini-flash-latest',
-          'models/gemini-3.6-flash',
-          'models/gemini-3.8-flash'
-        ];
-
-        const matched =
-          preferredOrder.find((p) => availableModels.includes(p)) ||
-          availableModels.find((m) => m.includes('flash')) ||
-          availableModels[0];
-
-        if (matched) targetModel = matched;
-      }
-
       const contents = updatedMessages.map((msg) => ({
         role: msg.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: msg.text }]
       }));
 
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 25000);
-
       const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/${targetModel}:generateContent`,
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
         {
           method: 'POST',
           headers: {
@@ -90,32 +72,17 @@ export default function FortsAIChatbot() {
             'x-goog-api-key': GEMINI_API_KEY
           },
           body: JSON.stringify({
-            systemInstruction: {
-              parts: [{ text: RESORT_SYSTEM_PROMPT }]
-            },
+            systemInstruction: { parts: [{ text: RESORT_SYSTEM_PROMPT }] },
             contents
-          }),
-          signal: controller.signal
+          })
         }
       );
 
-      clearTimeout(timeoutId);
-
       const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          `API Error ${response.status}: ${data?.error?.message || 'Unknown Error'}`
-        );
-      }
-
       const aiReply =
-        data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-        getLocalFallbackAnswer(textToSend);
-
+        data?.candidates?.[0]?.content?.parts?.[0]?.text || getLocalFallbackAnswer(textToSend);
       setMessages((prev) => [...prev, { role: 'assistant', text: aiReply }]);
-    } catch (error) {
-      console.error('Chatbot Failed:', error);
+    } catch {
       setMessages((prev) => [
         ...prev,
         { role: 'assistant', text: getLocalFallbackAnswer(textToSend) }
@@ -205,7 +172,7 @@ export default function FortsAIChatbot() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about rooms, rates, or rules..."
+              placeholder="Ask about packages, room upgrades, promos..."
               className="flex-1 text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-[#0B3553] transition-colors"
             />
             <button

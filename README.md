@@ -1,16 +1,35 @@
-# React + Vite
+# The Forts Riverside v2 — Upgraded Codebase (Cloudflare D1 + Friendly Booking UX + Admin/Staff Portals)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+All changed and newly added files for **The Forts Riverside Private Resort** have been generated in this folder (`/home/antigravity/theforts-v2`) without modifying your connected GitHub repository directly.
 
-Currently, two official plugins are available:
+## Quick Route Map
+- **`/`** — Redesigned Friendly 3-Step Booking Website, `#promos` Tab, `#rooms` Upgradeable Cards, AI Concierge
+- **`/track?ref=FORTS-XXXXXX`** — Self-Service Guest QR Gate Pass, Zero-Fee GCash/BDO Receipt Uploader & Pre-Arrival Digital Waiver
+- **`/staff`** *(Hidden • PIN-Protected)* — Caretaker Daily Operations, Turnover Checklists, Floater Deposit Tracker, On-Site Add-On Mini-POS & Consumables Stock Counter *(zero financial revenue totals exposed)*
+- **`/portal`** *(Hidden • Password-Protected)* — Owner Website Builder (Live CMS), Promo Code Master & Individual ON/OFF Switches, Reservations Manager & Monthly/Yearly Financial Analytics (CSV + Printable PDF)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## One-Time Cloudflare D1 & Free Automation Deployment
+1. **Create D1 Database:**
+   ```bash
+   npx wrangler d1 create theforts-db
+   ```
+   Paste the returned `database_id` into both `wrangler.toml` and `wrangler.cron.toml`.
 
-## React Compiler
+2. **Initialize D1 Tables & Seed Inventory:**
+   ```bash
+   npx wrangler d1 execute theforts-db --remote --file=./db/schema.sql
+   ```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+3. **Set Free Secrets in Cloudflare Pages (`theforts` -> Settings -> Environment Variables):**
+   - `ADMIN_PASSWORD` — Owner password for `/portal`
+   - `STAFF_PIN` — Caretaker PIN for `/staff`
+   - `ADMIN_JWT_SECRET` — Any 32+ character random secret string
+   - `BREVO_API_KEY` — Free Brevo API key (300 emails/day FREE; works immediately with verified `ptmjfortin@gmail.com` before buying a custom domain!)
+   - `ADMIN_EMAIL` & `SENDER_EMAIL` — `ptmjfortin@gmail.com` (swap `SENDER_EMAIL` to `bookings@theforts.ph` later if you purchase a domain)
+   - `GEMINI_API_KEY` — Server-side AI Concierge key
+   - *(Optional Free)* `TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID` — Instant 1-tap phone notifications when guests reserve or upload payment receipts
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+4. **Deploy Hourly Cron Worker (24h Unpaid Expiry + Pre-Arrival Reminder + 8 PM Review Email):**
+   ```bash
+   npx wrangler deploy -c wrangler.cron.toml
+   ```

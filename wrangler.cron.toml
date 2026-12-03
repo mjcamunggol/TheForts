@@ -1,0 +1,14 @@
+name = "theforts"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "theforts-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+# Optional free Cloudflare R2 bucket (10 GB/month free) for payment receipt screenshots.
+# If omitted, the API automatically stores compressed receipt Data URLs in D1 so setup works immediately.
+# [[r2_buckets]]
+# binding = "RECEIPTS_BUCKET"
+# bucket_name = "theforts-receipts"
