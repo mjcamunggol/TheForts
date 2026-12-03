@@ -12,11 +12,11 @@ const MESSAGE = "If the details match, we've emailed your link.";
 export async function onRequestPost(context) {
   const { request, env } = context;
   const db = env.DB;
-  const body = await readJson(request);
   const ip = clientIp(request);
   if (!(await hit(db, `pub-lookup:${ip}`, 3600, 10)).allowed) {
     throw new ApiError(429, 'RATE_LIMITED', 'Too many lookups. Please try again later.');
   }
+  const body = await readJson(request).catch(() => ({})); // any body problem falls through to the generic answer
   const ok = (x, max) => typeof x === 'string' && x.length > 0 && x.length <= max;
   const phone = ok(body.phone, 30) ? normalizePhone(body.phone) : null;
   if (!ok(body.reference, 20) || !phone) return json({ message: MESSAGE });

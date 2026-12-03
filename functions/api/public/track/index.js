@@ -1,6 +1,6 @@
 // GET /api/public/track?code=XXXX-XXXX-XXXX: a guest views their booking by gatepass code (1 statement).
 import { clock } from '../../../lib/clock.js';
-import { decryptGatepass, gatepassHash, normalizeGatepassCode } from '../../../lib/gatepass.js';
+import { gatepassHash, normalizeGatepassCode } from '../../../lib/gatepass.js';
 import { ApiError, json } from '../../../lib/http.js';
 
 export async function onRequestGet({ request, env }) {
@@ -39,6 +39,6 @@ export async function onRequestGet({ request, env }) {
     balance: row.final_price + row.onsite_addons_total - row.amount_paid,
     paymentStatus: row.payment_status,
     expiresAt: row.expires_at,
-    gatepassCode: row.gatepass_enc ? await decryptGatepass(env, row.gatepass_enc) : code,
+    gatepassCode: code,
   });
 }

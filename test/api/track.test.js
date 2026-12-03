@@ -117,3 +117,13 @@ test('lookup uses at most 10 statements on a match', async () => {
   await settle();
   assert.ok(counter.n <= 10, `statements: ${counter.n}`);
 });
+
+test('lookup: malformed body gets the generic 200 and counts toward the limit', async () => {
+  const { env } = await seed();
+  for (let i = 0; i < 10; i++) {
+    const { res } = await ask(env, 'not json{');
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), MSG);
+  }
+  assert.equal((await ask(env, {})).res.status, 429);
+});
