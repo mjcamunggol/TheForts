@@ -140,3 +140,37 @@ test('bookings.status rejects values outside PENDING/CONFIRMED/CANCELLED/EXPIRED
   await insertBooking(db, 'FORTS-000005', { status: 'CONFIRMED' });
   assert.equal(await count(db, 'bookings'), 1);
 });
+
+test('auth_events accepts RECOVERY_CODE_USED', async () => {
+  const db = createTestDb();
+  await db
+    .prepare("INSERT INTO auth_events (username_tried, event, created_at) VALUES ('owner','RECOVERY_CODE_USED',?)")
+    .bind(NOW)
+    .run();
+  assert.equal(await count(db, 'auth_events'), 1);
+});
+
+test('a booking without guest_email inserts (manual phone/walk-in)', async () => {
+  const db = createTestDb();
+  await insertPackage(db);
+  await db
+    .prepare(
+      `INSERT INTO bookings (reference,status,category,package_id,time_slot,check_in_date,check_out_date,check_in_time,check_out_time,guest_name,guest_phone,guest_count,created_at,updated_at)
+       VALUES ('FORTS-000010','CONFIRMED','resort','day-tour','day','2026-12-20','2026-12-20','08:00','17:00','Walk In','0917',2,?,?)`,
+    )
+    .bind(NOW, NOW)
+    .run();
+  assert.equal(await count(db, 'bookings'), 1);
+});
+
+test('column defaults are UTC ISO-8601 (T ... Z)', async () => {
+  const db = createTestDb();
+  await db.prepare("INSERT INTO promo_codes (code, discount_type, discount_value) VALUES ('X','FIXED',1)").run();
+  await db.prepare("INSERT INTO site_config (config_key, config_json) VALUES ('k','1')").run();
+  await db.prepare("INSERT INTO inventory_items (item_key, item_name) VALUES ('i','I')").run();
+  await db.prepare("INSERT INTO expenses (expense_date, category, amount) VALUES ('2026-12-01','Other',1)").run();
+  const iso = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
+  for (const [t, c] of [['promo_codes', 'created_at'], ['site_config', 'updated_at'], ['inventory_items', 'updated_at'], ['expenses', 'created_at']]) {
+    assert.match((await db.prepare(`SELECT ${c} AS v FROM ${t}`).first()).v, iso, t);
+  }
+});

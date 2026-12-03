@@ -65,7 +65,7 @@ CREATE TABLE auth_events (
   user_id INTEGER REFERENCES users(id),
   username_tried TEXT,
   ip TEXT,
-  event TEXT NOT NULL CHECK (event IN ('LOGIN_OK','LOGIN_FAIL','LOCKED','2FA_SENT','2FA_OK','2FA_FAIL','LOGOUT','REVOKED')),
+  event TEXT NOT NULL CHECK (event IN ('LOGIN_OK','LOGIN_FAIL','LOCKED','2FA_SENT','2FA_OK','2FA_FAIL','LOGOUT','REVOKED','RECOVERY_CODE_USED')),
   created_at TEXT NOT NULL
 );
 
@@ -103,7 +103,7 @@ CREATE TABLE packages (
 CREATE TABLE site_config (
   config_key TEXT PRIMARY KEY,
   config_json TEXT NOT NULL,
-  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   is_public INTEGER NOT NULL DEFAULT 0
 );
 
@@ -114,7 +114,7 @@ CREATE TABLE inventory_items (
   stock_count INTEGER NOT NULL DEFAULT 0,
   low_stock_threshold INTEGER NOT NULL DEFAULT 5,
   unit_price INTEGER NOT NULL DEFAULT 0,
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 
 -- 7.4 Promos (before bookings: promo_redemptions references both)
@@ -131,7 +131,7 @@ CREATE TABLE promo_codes (
   max_uses INTEGER,
   current_uses INTEGER NOT NULL DEFAULT 0,
   is_active INTEGER NOT NULL DEFAULT 1,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   CHECK (max_uses IS NULL OR current_uses <= max_uses)
 );
 
@@ -163,7 +163,7 @@ CREATE TABLE bookings (
   check_out_time TEXT NOT NULL,
   nights INTEGER NOT NULL DEFAULT 1,
   guest_name TEXT NOT NULL,
-  guest_email TEXT NOT NULL,
+  guest_email TEXT,
   guest_phone TEXT NOT NULL,
   guest_count INTEGER NOT NULL,
   customer_remarks TEXT,
@@ -263,7 +263,7 @@ CREATE TABLE expenses (
   category TEXT NOT NULL,
   description TEXT,
   amount INTEGER NOT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   is_recurring INTEGER NOT NULL DEFAULT 0,
   created_by_user_id INTEGER REFERENCES users(id)
 );
