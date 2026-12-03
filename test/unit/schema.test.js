@@ -104,8 +104,8 @@ test('email_outbox dedupe_key is unique (INSERT OR IGNORE changes=0)', async () 
   const ins = (verb) =>
     db
       .prepare(
-        `${verb} INTO email_outbox (dedupe_key, kind, to_email, subject, html, created_at)
-         VALUES ('k1','CONFIRMED','a@example.com','s','<p>x</p>',?)`,
+        `${verb} INTO email_outbox (dedupe_key, kind, to_email, subject, created_at)
+         VALUES ('k1','CONFIRMED','a@example.com','s',?)`,
       )
       .bind(NOW)
       .run();
@@ -115,6 +115,13 @@ test('email_outbox dedupe_key is unique (INSERT OR IGNORE changes=0)', async () 
   const dup = await ins('INSERT OR IGNORE');
   assert.equal(dup.meta.changes, 0);
   assert.equal(await count(db, 'email_outbox'), 1);
+});
+
+test('email_outbox has no html column and subject is nullable', async () => {
+  const db = createTestDb();
+  const cols = (await db.prepare('PRAGMA table_info(email_outbox)').all()).results;
+  assert.ok(!cols.some((c) => c.name === 'html'));
+  assert.equal(cols.find((c) => c.name === 'subject').notnull, 0);
 });
 
 test('usernames are unique case-insensitively', async () => {
