@@ -21,3 +21,10 @@ binding = "DB"
 database_name = "theforts-db-preview"
 database_id = "220f93f7-aa97-48ea-9dd5-b9bc8c9c9ab8"
 migrations_dir = "db/migrations"
+
+# Non-secret preview settings. Secrets (GATEPASS_KEY, TURNSTILE_SECRET_KEY, emails) are set with
+# `wrangler pages secret put <NAME> --project-name theforts --env preview`, never committed.
+[env.preview.vars]
+ENVIRONMENT = "preview"
+PUBLIC_SITE_URL = "https://v2-backend.theforts.pages.dev"
+SENDER_NAME = "The Forts Riverside"
