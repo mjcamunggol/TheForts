@@ -2,7 +2,7 @@
 const subtle = globalThis.crypto.subtle;
 const enc = new TextEncoder();
 
-// Provisional pending the Task 3 spike (docs/superpowers/spikes/2026-12-spike-results.md).
+// Chosen by the Task 3 CPU spike (docs/superpowers/spikes/2026-12-spike-results.md): p95 4-5 ms on Workers Free.
 export const DEFAULT_PBKDF2_ITERATIONS = 10000;
 
 // Workers' deriveBits refuses more than 100000 PBKDF2 iterations.

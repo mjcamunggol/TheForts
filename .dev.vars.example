@@ -3,5 +3,5 @@ ENVIRONMENT=local
 ADMIN_2FA_EMAIL=owner@example.com
 SENDER_EMAIL=owner@example.com
 SENDER_NAME=The Forts Riverside
-# Provisional pending the owner-present CPU spike (Task 3).
+# Chosen by the Task 3 CPU spike (docs/superpowers/spikes/2026-12-spike-results.md). Max 100000.
 PBKDF2_ITERATIONS=10000
