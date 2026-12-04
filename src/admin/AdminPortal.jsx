@@ -12,6 +12,7 @@ import { api } from '../api/client.js';
 import { SESSION_ENDED, needsSignIn, visibleTabs } from './lib/portal.js';
 import SignIn from './SignIn.jsx';
 import LegacyTabs from './tabs/LegacyTabs.jsx';
+import ReservationsTab from './tabs/ReservationsTab.jsx';
 
 const TAB_LABELS = {
   gatepass: 'Gatepass',
@@ -30,6 +31,10 @@ export default function AdminPortal() {
   const [notice, setNotice] = useState('');
   const [activeTab, setActiveTab] = useState('');
   const [saveBannerMsg, setSaveBannerMsg] = useState('');
+  const [total, setTotal] = useState(null);
+  // Task 6 renders the booking drawer from this reference.
+  // eslint-disable-next-line no-unused-vars
+  const [openRef, setOpenRef] = useState('');
 
   useEffect(() => {
     document.title = 'Staff Dashboard — The Forts Riverside';
@@ -91,7 +96,7 @@ export default function AdminPortal() {
 
   const tabs = visibleTabs(session.permissions).map((t) => ({
     ...t,
-    label: t.id === 'reservations' ? 'Reservations' : TAB_LABELS[t.id] || t.label,
+    label: t.id === 'reservations' ? (total === null ? 'Reservations' : `Reservations (${total})`) : TAB_LABELS[t.id] || t.label,
     icon: TAB_ICONS[t.id] || CalendarCheck2
   }));
   const current = tabs.find((t) => t.id === activeTab) || tabs[0];
@@ -99,6 +104,9 @@ export default function AdminPortal() {
 
   let body = null;
   switch (current && current.id) {
+    case 'reservations':
+      body = <ReservationsTab {...tabProps} onTotal={setTotal} onOpenBooking={setOpenRef} onCreate={() => {}} />;
+      break;
     case 'builder':
     case 'promos':
     case 'analytics':
