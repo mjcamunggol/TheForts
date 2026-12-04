@@ -1,4 +1,5 @@
 import { ApiError } from './http.js';
+import { overdueSql } from './expiry.js';
 import { BUILTIN_PH_HOLIDAYS } from './holidays.js';
 
 // Catalog row -> v2 camelCase shape. display_json (v2 labels) is spread last so it wins
@@ -59,7 +60,7 @@ function decodeConfig(rows) {
 
 export const TAKEN_SQL = `SELECT s.slot_date, s.block FROM booking_slots s JOIN bookings b ON b.id = s.booking_id
    WHERE s.slot_date BETWEEN ? AND ? AND b.status IN ('PENDING','CONFIRMED')
-   AND NOT (b.status = 'PENDING' AND b.expires_at IS NOT NULL AND b.expires_at <= ?)`;
+   AND NOT (${overdueSql('b')})`;
 
 function takenKeys(rows) {
   const keys = [...new Set(rows.map((r) => `${r.slot_date}:${r.block}`))];

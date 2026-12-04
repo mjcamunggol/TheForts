@@ -65,8 +65,8 @@ test('an expired PENDING booking does not block availability', async () => {
   const db = createTestDb();
   const r = await db.prepare(
     `INSERT INTO bookings (reference, status, category, package_id, time_slot, check_in_date, check_out_date,
-       check_in_time, check_out_time, guest_name, guest_phone, guest_count, expires_at, created_at, updated_at)
-     VALUES ('FORTS-100002','PENDING','resort','day-tour','day','2026-12-10','2026-12-10','08:00','17:00','X','0917',4,?,?,?)`
+       check_in_time, check_out_time, guest_name, guest_phone, guest_count, expires_at, created_at, updated_at, required_deposit)
+     VALUES ('FORTS-100002','PENDING','resort','day-tour','day','2026-12-10','2026-12-10','08:00','17:00','X','0917',4,?,?,?,100)`
   ).bind('2026-12-04T01:00:00.000Z', NOW, NOW).run();
   await db.prepare('INSERT INTO booking_slots (slot_date, block, booking_id) VALUES (?,?,?)').bind('2026-12-10', 'PM', r.meta.last_row_id).run();
   assert.equal((await (await post(db, bookingBody())).json()).available, true);

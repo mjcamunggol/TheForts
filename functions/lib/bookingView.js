@@ -2,6 +2,7 @@ import { ApiError } from './http.js';
 import { can } from './permissions.js';
 import { clock } from './clock.js';
 import { totals } from './money.js';
+import { isOverdue } from './expiry.js';
 
 export const BOOKING_SELECT = 'SELECT b.*, p.name AS package_name FROM bookings b JOIN packages p ON p.id = b.package_id';
 
@@ -25,7 +26,7 @@ export function bookingOut(row, auth, { now = clock.now().toISOString(), full = 
   const out = {
     reference: row.reference,
     status: row.status,
-    overdue: row.status === 'PENDING' && !!row.expires_at && row.expires_at <= now,
+    overdue: isOverdue(row, now),
     category: row.category,
     packageId: row.package_id,
     packageName: row.package_name,

@@ -9,7 +9,7 @@ const row = {
   reference: 'TF-1', status: 'PENDING', category: 'resort', package_id: 'p', package_name: 'P', time_slot: 'day',
   check_in_date: '2026-12-10', check_out_date: '2026-12-10', check_in_time: '08:00', check_out_time: '17:00', nights: 1,
   guest_name: 'A', guest_phone: '0917', guest_email: 'a@x.com', guest_count: 2, source: 'WEBSITE', expires_at: '2026-12-04T00:00:00.000Z',
-  internal_notes: 'secret', customer_remarks: 'hi', final_price: 4000, onsite_addons_total: 500, amount_paid: 1000, payment_status: 'PARTIALLY_PAID',
+  internal_notes: 'secret', customer_remarks: 'hi', final_price: 4000, onsite_addons_total: 500, amount_paid: 1000, required_deposit: 2000, payment_status: 'PARTIALLY_PAID',
   price_overridden: 1, base_amount: 3000, extras_json: '{"singleMattresses":2,"gasAmount":300,"excessAmount":7}',
 };
 const now = '2026-12-05T00:00:00.000Z';

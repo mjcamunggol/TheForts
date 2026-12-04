@@ -2,6 +2,7 @@
 import { clock } from '../../../lib/clock.js';
 import { gatepassHash, normalizeGatepassCode } from '../../../lib/gatepass.js';
 import { ApiError, json } from '../../../lib/http.js';
+import { isOverdue } from '../../../lib/expiry.js';
 
 export async function onRequestGet({ request, env }) {
   const code = normalizeGatepassCode(new URL(request.url).searchParams.get('code') || '');
@@ -11,7 +12,7 @@ export async function onRequestGet({ request, env }) {
   ).bind(await gatepassHash(code)).first();
   if (!row) throw new ApiError(404, 'NOT_FOUND', 'Booking not found');
 
-  const overdue = row.status === 'PENDING' && row.expires_at && row.expires_at <= clock.now().toISOString();
+  const overdue = isOverdue(row, clock.now().toISOString());
   return json({
     reference: row.reference,
     status: overdue ? 'EXPIRED' : row.status,

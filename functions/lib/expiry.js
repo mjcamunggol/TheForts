@@ -3,8 +3,13 @@
 import { enqueueStmt } from './outbox.js';
 import { KINDS } from './emailTemplates.js';
 
+// The one definition of an overdue hold (owner decision 2026-12-04): a recorded deposit (paid >= required, incl. zero) stops expiry.
+// The SQL takes one bind: now.
+export const overdueSql = (a) => `${a}.status = 'PENDING' AND ${a}.expires_at IS NOT NULL AND ${a}.expires_at <= ? AND ${a}.amount_paid < ${a}.required_deposit`;
+export const isOverdue = (r, nowIso) => r.status === 'PENDING' && !!r.expires_at && r.expires_at <= nowIso && r.amount_paid < r.required_deposit;
+
 export function expireStmts(db, { now, ownerEmail, slotKeys = null }) {
-  let due = `b.status = 'PENDING' AND b.expires_at IS NOT NULL AND b.expires_at <= ?`;
+  let due = overdueSql('b');
   const dueParams = [now];
   if (slotKeys) {
     due += ` AND b.id IN (SELECT booking_id FROM booking_slots WHERE (slot_date, block) IN (SELECT substr(value, 1, 10), substr(value, 12) FROM json_each(?)))`;
