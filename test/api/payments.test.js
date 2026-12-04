@@ -223,3 +223,101 @@ test('retry after cap or state would now fail still returns the original', async
   assert.equal(c.status, 409);
   assert.equal(await code(c), 'IDEMPOTENCY_CONFLICT');
 });
+
+test('void: no money in the response without payments.view; 403 without payments.void', async () => {
+  const { db, env, admin } = await setup();
+  const b = await seedBooking(db, env, { status: 'CONFIRMED' });
+  const ids = [];
+  for (const amount of [300, 400]) ids.push((await (await postPay(db, b.reference, admin, { amount, method: 'CASH' })).json()).payment.id);
+  const none = await staffCookie(db, ['bookings.view', 'payments.record'], 'nv');
+  assert.equal((await postVoid(db, ids[0], none)).status, 403);
+  const voider = await staffCookie(db, ['payments.void'], 'v1');
+  let res = await postVoid(db, ids[0], voider);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { reference: b.reference });
+  const gateVoider = await staffCookie(db, ['payments.void', 'operations.collectible'], 'v2');
+  res = await postVoid(db, ids[1], gateVoider);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { reference: b.reference, collectible: (await row(db, b.id)).final_price });
+});
+
+test('cap errors show money details only with the matching permission', async () => {
+  const { db, env } = await setup();
+  const b = await seedBooking(db, env, { status: 'CONFIRMED', amountPaid: 1000 });
+  const details = async (res) => (await res.json()).error.details;
+  const refunder = await staffCookie(db, ['payments.refund'], 'r1');
+  let res = await postPay(db, b.reference, refunder, { kind: 'REFUND', amount: 1001, method: 'CASH' });
+  assert.equal(res.status, 422);
+  assert.ok(!('amountPaid' in ((await details(res)) ?? {})));
+  const viewer = await staffCookie(db, ['payments.refund', 'payments.view'], 'r2');
+  res = await postPay(db, b.reference, viewer, { kind: 'REFUND', amount: 1001, method: 'CASH' });
+  assert.equal((await details(res)).amountPaid, 1000);
+  const outstanding = (await row(db, b.id)).final_price - 1000;
+  const gate = await staffCookie(db, ['payments.record_gate'], 'g1');
+  res = await postPay(db, b.reference, gate, { amount: outstanding + 1, method: 'CASH' });
+  assert.equal(await code(res.clone()), 'AMOUNT_EXCEEDS_BALANCE');
+  assert.ok(!('outstanding' in ((await details(res)) ?? {})));
+  const gate2 = await staffCookie(db, ['payments.record_gate', 'operations.collectible'], 'g2');
+  res = await postPay(db, b.reference, gate2, { amount: outstanding + 1, method: 'CASH' });
+  assert.equal((await details(res)).outstanding, outstanding);
+});
+
+test('gate GCASH payment succeeds', async () => {
+  const { db, env } = await setup();
+  const b = await seedBooking(db, env, { status: 'CONFIRMED' });
+  const gate = await staffCookie(db, ['payments.record_gate', 'operations.collectible']);
+  const res = await postPay(db, b.reference, gate, { amount: 500, method: 'GCASH' });
+  assert.equal(res.status, 201);
+  assert.equal((await res.json()).collectible, (await row(db, b.id)).final_price - 500);
+  assert.equal((await row(db, b.id)).amount_paid, 500);
+});
+
+// env whose DB runs `steps` ([sql, params]) just before the payment batch, as if another request committed first.
+const racing = (db, ...steps) => bookingEnv({
+  prepare: (s) => db.prepare(s),
+  batch: async (stmts) => {
+    if (/INSERT INTO payments/.test(stmts[0].sql)) for (const [sql, params] of steps) await db.prepare(sql).bind(...params).run();
+    return db.batch(stmts);
+  },
+});
+
+test('a booking cancelled during a payment request gets nothing', async () => {
+  const { db, env, admin } = await setup();
+  const b = await seedBooking(db, env);
+  const before = await row(db, b.id);
+  const logs = async () => (await db.prepare('SELECT COUNT(*) AS n FROM activity_log WHERE booking_id = ?').bind(b.id).first()).n;
+  const logsBefore = await logs();
+  const env2 = racing(db, ["UPDATE bookings SET status = 'CANCELLED' WHERE id = ?", [b.id]]);
+  const res = await postPay(db, b.reference, admin, { amount: 500, method: 'CASH' }, { env: env2 });
+  assert.equal(res.status, 409);
+  assert.equal(await code(res), 'CONFLICT');
+  const after = await row(db, b.id);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM payments WHERE booking_id = ?').bind(b.id).first()).n, 0);
+  assert.equal(after.amount_paid, 0);
+  assert.equal(after.updated_at, before.updated_at);
+  assert.equal(await logs(), logsBefore);
+  assert.equal((await outbox(db, b.id)).filter((o) => o.kind.endsWith('_PAYMENT')).length, 0);
+});
+
+test('a refund raced by a void is refused; a raced retry still replays', async () => {
+  const { db, env, admin } = await setup();
+  const b = await seedBooking(db, env, { amountPaid: 1000 });
+  const voided = racing(db,
+    ["UPDATE payments SET voided_at = '2026-12-04T01:00:00.000Z' WHERE booking_id = ?", [b.id]],
+    ['UPDATE bookings SET amount_paid = 0 WHERE id = ?', [b.id]]);
+  let res = await postPay(db, b.reference, admin, { kind: 'REFUND', amount: 1000, method: 'CASH' }, { env: voided });
+  assert.equal(res.status, 409);
+  assert.equal(await code(res), 'CONFLICT');
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM payments WHERE kind = 'REFUND'").first()).n, 0);
+
+  // A twin request with the same key committed and then the booking was cancelled: the retry returns that payment.
+  const c = await seedBooking(db, env, { body: { checkInDate: '2026-12-20' } });
+  const owner = (await db.prepare("SELECT id FROM users WHERE username = 'owner'").first()).id;
+  const twin = racing(db,
+    [`INSERT INTO payments (booking_id, idempotency_key, kind, amount, method, paid_on, recorded_by_user_id, created_at)
+      VALUES (?, 'twin-key-1234', 'PAYMENT', 500, 'CASH', '2026-12-04', ?, '2026-12-04T01:00:00.000Z')`, [c.id, owner]],
+    ["UPDATE bookings SET status = 'CANCELLED' WHERE id = ?", [c.id]]);
+  res = await postPay(db, c.reference, admin, { amount: 500, method: 'CASH' }, { env: twin, headers: { 'Idempotency-Key': 'twin-key-1234' } });
+  assert.equal(res.status, 200);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM payments WHERE booking_id = ?').bind(c.id).first()).n, 1);
+});

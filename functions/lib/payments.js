@@ -2,6 +2,7 @@
 import { ApiError } from './http.js';
 import { v } from './validate.js';
 import { addDays, isDateKey } from './dates.js';
+import { can } from './permissions.js';
 
 export const IDEMPOTENCY_RE = /^[A-Za-z0-9_-]{8,100}$/;
 const blank = (x) => x === undefined || x === null || (typeof x === 'string' && x.trim() === '');
@@ -19,8 +20,15 @@ export function parsePaymentInput(body, { today }) {
   return { kind, amount, method, reference, paidOn, notes };
 }
 
-export function paymentInsertStmt(db, { bookingIdSql, input, userId, idempotencyKey = null, now }) {
+// `when` ({ sql, params }) makes the insert conditional; 0 changes means it did not apply.
+export function paymentInsertStmt(db, { bookingIdSql, input, userId, idempotencyKey = null, now, when = null }) {
   return db.prepare(`INSERT INTO payments (booking_id, idempotency_key, kind, amount, method, reference, paid_on, notes, recorded_by_user_id, created_at)
-    SELECT (${bookingIdSql.sql}), ?, ?, ?, ?, ?, ?, ?, ?, ?`)
-    .bind(...bookingIdSql.params, idempotencyKey, input.kind, input.amount, input.method, input.reference, input.paidOn, input.notes, userId, now);
+    SELECT (${bookingIdSql.sql}), ?, ?, ?, ?, ?, ?, ?, ?, ?${when ? ` WHERE ${when.sql}` : ''}`)
+    .bind(...bookingIdSql.params, idempotencyKey, input.kind, input.amount, input.method, input.reference, input.paidOn, input.notes, userId, now, ...(when?.params ?? []));
+}
+
+// §9: booking totals for a response. Money only with payments.view; operations.collectible sees just the balance.
+export function totalsOut(auth, t) {
+  if (can(auth, 'payments.view')) return { amountPaid: t.amount_paid, paymentStatus: t.payment_status, outstanding: t.outstanding };
+  return can(auth, 'operations.collectible') ? { collectible: t.outstanding } : {};
 }

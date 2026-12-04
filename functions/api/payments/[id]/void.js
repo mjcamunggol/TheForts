@@ -5,6 +5,7 @@ import { requirePermission, clientIp } from '../../../lib/guard.js';
 import { clock } from '../../../lib/clock.js';
 import { logStmt } from '../../../lib/activity.js';
 import { recomputePaidStmts } from '../../../lib/money.js';
+import { totalsOut } from '../../../lib/payments.js';
 
 export async function onRequestPost(context) {
   const auth = requirePermission(context, 'payments.void');
@@ -37,5 +38,5 @@ export async function onRequestPost(context) {
   const results = await db.batch(stmts);
   if (results[0].meta.changes === 0) throw new ApiError(409, 'ALREADY_VOIDED', 'This payment was already voided.');
   const t = results.at(-1).results[0];
-  return json({ reference: p.reference, amountPaid: t.amount_paid, paymentStatus: t.payment_status, outstanding: t.outstanding });
+  return json({ reference: p.reference, ...totalsOut(auth, t) });
 }
