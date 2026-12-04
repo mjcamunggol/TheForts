@@ -1,5 +1,5 @@
 // PATCH /api/bookings/:ref: staff edit with re-pricing, block re-claim and price override.
-// D1 statements: read 1 + pricing 3 + batch (expiry 5 + update + slots 2 + payment status + log + select) 11 + middleware loadAuth 1-3 = max 18.
+// D1 statements: read 1 + pricing 3 + promo 1 + batch (expiry 5 + update + slots 2 + redeem 2 + payment status + log + select) 13 + middleware loadAuth 1-3 = max 21.
 // GET /api/bookings/:ref -> booking plus (with payments.view) payments, receipts and promo redemption.
 // D1 statements: booking 1 + batch 3 + middleware loadAuth 1-3 = max 7.
 import { ApiError, json, readJson } from '../../lib/http.js';
@@ -15,6 +15,7 @@ import { manilaToday } from '../../lib/dates.js';
 import { expireStmts } from '../../lib/expiry.js';
 import { logStmt } from '../../lib/activity.js';
 import { recomputePaidStmts } from '../../lib/money.js';
+import { redeemPromoStmts } from '../../lib/lifecycle.js';
 import { normalizePhone } from '../../lib/phone.js';
 import { priceBooking } from '../../lib/pricing.js';
 import { v, blank, invalid, parsePriceOverride } from '../../lib/validate.js';
@@ -50,6 +51,7 @@ export async function onRequestGet(context) {
 }
 
 const has = (body, k) => body[k] !== undefined;
+const NOTES = ['internalNotes', 'customerRemarks'];
 const STAY = ['packageId', 'checkInDate', 'nights', 'guestCount', 'roomTierLevel', 'extras'];
 const camel = (c) => c.replace(/_(\w)/g, (_, ch) => ch.toUpperCase());
 const jsonOr = (s) => { try { return JSON.parse(s) ?? {}; } catch { return {}; } };
@@ -70,7 +72,10 @@ export async function onRequestPatch(context) {
   for (const [used, key] of gates) if (used) requirePermission(context, key);
 
   const row = await bookingOr404(db, context.params.ref);
-  if (row.status !== 'PENDING' && row.status !== 'CONFIRMED') throw new ApiError(409, 'INVALID_STATE', `This booking is ${row.status}.`, { status: row.status });
+  // A cancelled or expired booking (both final) still takes notes and remarks, and nothing else.
+  const live = row.status === 'PENDING' || row.status === 'CONFIRMED';
+  if (!live && Object.keys(body).some((k) => !NOTES.includes(k))) throw new ApiError(409, 'INVALID_STATE', `This booking is ${row.status}.`, { status: row.status });
+  const statuses = live ? "'PENDING','CONFIRMED'" : "'CANCELLED','EXPIRED'";
 
   const nowDate = clock.now();
   const now = nowDate.toISOString();
@@ -125,13 +130,14 @@ export async function onRequestPatch(context) {
   const show = (src) => Object.fromEntries(changed.map((c) => [camel(c), c === 'extras_json' ? jsonOr(src[c]) : src[c]]));
   const details = { before: show(row), after: show(cols) };
   if (override) details.priceReason = override.reason;
+  if (overridden && quote) details.calculatedPrice = quote.finalPrice;
 
   const sets = [...changed.map((c) => `${c} = ?`), 'updated_at = ?'];
   // status check: this booking's own expiry (same batch, same updated_at) must not pass the guard
   const guard = "(SELECT updated_at FROM bookings WHERE id = ? AND status IN ('PENDING','CONFIRMED')) = ?";
   const stmts = moved ? expireStmts(db, { now, ownerEmail: env.OWNER_EMAIL || null, slotKeys: newKeys }) : [];
   const updateIdx = stmts.length;
-  stmts.push(db.prepare(`UPDATE bookings SET ${sets.join(', ')} WHERE id = ? AND status IN ('PENDING','CONFIRMED') AND updated_at = ?`)
+  stmts.push(db.prepare(`UPDATE bookings SET ${sets.join(', ')} WHERE id = ? AND status IN (${statuses}) AND updated_at = ?`)
     .bind(...changed.map((c) => cols[c]), now, row.id, row.updated_at));
   if (moved) {
     stmts.push(
@@ -140,11 +146,20 @@ export async function onRequestPatch(context) {
         SELECT substr(value, 1, 10), substr(value, 12), ? FROM json_each(?) WHERE ${guard}`).bind(row.id, JSON.stringify(newKeys), row.id, now),
     );
   }
+  // P13: back on the promo price, a confirmed booking that never redeemed (overridden at confirm) redeems now.
+  if (clear && row.status === 'CONFIRMED' && row.promo_code) {
+    const promoId = await db.prepare('SELECT id FROM promo_codes WHERE code = ?').bind(row.promo_code).first('id');
+    const cond = {
+      sql: "id = ? AND status = 'CONFIRMED' AND updated_at = ? AND NOT EXISTS (SELECT 1 FROM promo_redemptions WHERE booking_id = ? AND released_at IS NULL)",
+      params: [row.id, now, row.id],
+    };
+    if (promoId != null) stmts.push(...redeemPromoStmts(db, { cond, promoId, now }));
+  }
   stmts.push(
     recomputePaidStmts(db, { whereSql: 'id = ?', params: [row.id], now })[1],
     logStmt(db, {
       bookingId: row.id, entityType: 'booking', entityId: row.id, action: 'BOOKING_UPDATED', actor: auth.user, ip: clientIp(request), details,
-      when: { sql: "EXISTS (SELECT 1 FROM bookings WHERE id = ? AND updated_at = ? AND status IN ('PENDING','CONFIRMED'))", params: [row.id, now] },
+      when: { sql: `EXISTS (SELECT 1 FROM bookings WHERE id = ? AND updated_at = ? AND status IN (${statuses}))`, params: [row.id, now] },
     }),
     db.prepare(`${BOOKING_SELECT} WHERE b.id = ?`).bind(row.id),
   );
@@ -154,6 +169,7 @@ export async function onRequestPatch(context) {
     results = await db.batch(stmts);
   } catch (err) {
     if (constraintOf(err) === 'slot') throw new ApiError(409, 'SLOT_TAKEN', 'Those dates are no longer available.');
+    if (constraintOf(err) === 'promo_limit') throw new ApiError(409, 'PROMO_LIMIT', 'Promo limit reached');
     throw err;
   }
   if (results[updateIdx].meta.changes === 0) {
