@@ -27,6 +27,13 @@ export const v = {
     if (typeof value !== 'boolean') throw fail(field, 'must be true or false');
     return value;
   },
+  // Full ISO datetime with Z or an offset, strictly after `now` (a Date). Returns the UTC ISO string.
+  futureIso(value, field, now) {
+    const ok = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(value);
+    const t = ok ? Date.parse(value) : NaN;
+    if (!(t > now.getTime())) throw fail(field, 'must be a future ISO date-time with a Z or offset, or null');
+    return new Date(t).toISOString();
+  },
   oneOf(value, field, list) {
     if (!list.includes(value)) throw fail(field, `must be one of: ${list.join(', ')}`);
     return value;

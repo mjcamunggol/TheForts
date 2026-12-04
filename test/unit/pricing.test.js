@@ -207,3 +207,17 @@ test('rejections', () => {
   rejects(base('day-tour', { promo: promos.FORTSEARLY10 }), 'PROMO_INVALID');
 });
 
+
+test('fixedPromo applies stored terms even when the code is off', () => {
+  const input = base('overnight-family', { guestCount: 4, promoEnabled: false, promo: null });
+  const plain = priceBooking(input);
+  const q = priceBooking({ ...input, fixedPromo: { code: 'X', type: 'PERCENT', value: 10 } });
+  assert.equal(q.discountAmount, Math.round(plain.originalPrice * 0.1));
+  assert.deepEqual(q.promo, { code: 'X', type: 'PERCENT', value: 10 });
+  assert.equal(q.finalPrice, plain.originalPrice - q.discountAmount);
+});
+
+test('events ignore includeGas', () => {
+  const q = priceBooking(base('event-birthday', { guestCount: 40, extras: { includeGas: true } }));
+  assert.equal(q.extras.includeGas, false);
+});

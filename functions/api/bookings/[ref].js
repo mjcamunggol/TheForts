@@ -1,9 +1,23 @@
+// PATCH /api/bookings/:ref: staff edit with re-pricing, block re-claim and price override.
+// D1 statements: read 1 + pricing 3 + batch (expiry 5 + update + slots 2 + payment status + log + select) 11 + middleware loadAuth 1-3 = max 18.
 // GET /api/bookings/:ref -> booking plus (with payments.view) payments, receipts and promo redemption.
 // D1 statements: booking 1 + batch 3 + middleware loadAuth 1-3 = max 7.
-import { json } from '../../lib/http.js';
-import { requirePermission } from '../../lib/guard.js';
+import { ApiError, json, readJson } from '../../lib/http.js';
+import { requirePermission, clientIp } from '../../lib/guard.js';
 import { can } from '../../lib/permissions.js';
-import { bookingOr404, bookingOut } from '../../lib/bookingView.js';
+import { BOOKING_SELECT, bookingOr404, bookingOut } from '../../lib/bookingView.js';
+import { parseBookingInput } from '../public/quote.js';
+import { constraintOf, quoteColumns } from '../../lib/bookings.js';
+import { loadPricingContext } from '../../lib/catalog.js';
+import { slotKeysFor } from '../../lib/blocks.js';
+import { clock } from '../../lib/clock.js';
+import { manilaToday } from '../../lib/dates.js';
+import { expireStmts } from '../../lib/expiry.js';
+import { logStmt } from '../../lib/activity.js';
+import { recomputePaidStmts } from '../../lib/money.js';
+import { normalizePhone } from '../../lib/phone.js';
+import { priceBooking } from '../../lib/pricing.js';
+import { v } from '../../lib/validate.js';
 
 export async function onRequestGet(context) {
   const auth = requirePermission(context, 'bookings.view');
@@ -33,4 +47,124 @@ export async function onRequestGet(context) {
     })),
     redemption: r ? { promoCode: r.code, redeemedAt: r.redeemed_at, releasedAt: r.released_at } : null,
   });
+}
+
+const invalid = (field, msg) => new ApiError(422, 'VALIDATION', `${field} ${msg}`, { field });
+const has = (body, k) => body[k] !== undefined;
+const blank = (x) => x === null || (typeof x === 'string' && x.trim() === '');
+const STAY = ['packageId', 'checkInDate', 'nights', 'guestCount', 'roomTierLevel', 'extras'];
+const camel = (c) => c.replace(/_(\w)/g, (_, ch) => ch.toUpperCase());
+const jsonOr = (s) => { try { return JSON.parse(s) ?? {}; } catch { return {}; } };
+
+export async function onRequestPatch(context) {
+  const auth = requirePermission(context, 'bookings.edit');
+  const { env, request } = context;
+  const db = env.DB;
+  const body = await readJson(request);
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) throw invalid('body', 'must be an object');
+
+  // Gated fields first: a forbidden field is 403 whatever else is wrong.
+  const gates = [
+    [has(body, 'guestPhone') || has(body, 'guestEmail'), 'bookings.view_contact'],
+    [has(body, 'internalNotes'), 'bookings.view_internal_notes'],
+    [has(body, 'priceOverride') || has(body, 'clearPriceOverride'), 'bookings.override_price'],
+  ];
+  for (const [used, key] of gates) if (used) requirePermission(context, key);
+
+  const row = await bookingOr404(db, context.params.ref);
+  if (row.status !== 'PENDING' && row.status !== 'CONFIRMED') throw new ApiError(409, 'INVALID_STATE', `This booking is ${row.status}.`, { status: row.status });
+
+  const nowDate = clock.now();
+  const now = nowDate.toISOString();
+  const cols = {};
+  if (has(body, 'guestName')) cols.guest_name = v.string(body.guestName, 'guestName', { min: 2, max: 100 });
+  if (has(body, 'guestPhone')) {
+    cols.guest_phone = normalizePhone(body.guestPhone);
+    if (!cols.guest_phone) throw invalid('guestPhone', 'must be a Philippine mobile number (09XXXXXXXXX)');
+  }
+  if (has(body, 'guestEmail')) cols.guest_email = blank(body.guestEmail) ? null : v.email(body.guestEmail, 'guestEmail');
+  if (has(body, 'customerRemarks')) cols.customer_remarks = blank(body.customerRemarks) ? null : v.string(body.customerRemarks, 'customerRemarks', { max: 1000 });
+  if (has(body, 'internalNotes')) cols.internal_notes = blank(body.internalNotes) ? null : v.string(body.internalNotes, 'internalNotes', { max: 2000 });
+  if (has(body, 'expiresAt')) {
+    if (row.status !== 'PENDING') throw invalid('expiresAt', 'applies to pending bookings only');
+    cols.expires_at = body.expiresAt === null ? null : v.futureIso(body.expiresAt, 'expiresAt', nowDate);
+  }
+
+  let override = null;
+  if (has(body, 'priceOverride') && body.priceOverride !== null) {
+    const o = body.priceOverride;
+    if (typeof o !== 'object' || Array.isArray(o)) throw invalid('priceOverride', 'must be an object');
+    override = { finalPrice: v.int(o.finalPrice, 'priceOverride.finalPrice', { min: 0, max: 10_000_000 }), reason: v.string(o.reason, 'priceOverride.reason', { min: 3, max: 500 }) };
+  }
+  const clear = has(body, 'clearPriceOverride') && v.bool(body.clearPriceOverride, 'clearPriceOverride');
+  if (override && clear) throw invalid('clearPriceOverride', 'cannot be combined with priceOverride');
+
+  let quote = null;
+  if (clear || STAY.some((k) => has(body, k))) {
+    const stored = jsonOr(row.extras_json);
+    const input = parseBookingInput({
+      packageId: row.package_id, checkInDate: row.check_in_date, nights: row.nights, guestCount: row.guest_count,
+      roomTierLevel: row.room_tier_level,
+      extras: { singleMattresses: stored.singleMattresses, doubleMattresses: stored.doubleMattresses, includeGas: stored.includeGas, extendedHours: stored.extendedHours, eventDuration: stored.eventDuration },
+      ...Object.fromEntries(STAY.filter((k) => has(body, k)).map((k) => [k, body[k]])),
+    });
+    const ctx = await loadPricingContext(db, { packageId: input.packageId, promoCode: null });
+    quote = priceBooking({
+      ...ctx, today: manilaToday(nowDate), checkInDate: input.checkInDate, nights: input.nights, guestCount: input.guestCount,
+      roomTierLevel: input.roomTierLevel, extras: input.extras,
+      fixedPromo: row.promo_code ? { code: row.promo_code, type: row.promo_type, value: row.promo_value } : null,
+    });
+    Object.assign(cols, quoteColumns(quote), { guest_count: input.guestCount });
+  }
+  const overridden = override ? true : clear ? false : !!row.price_overridden;
+  if (overridden) {
+    const final = override ? override.finalPrice : row.final_price;
+    Object.assign(cols, { final_price: final, required_deposit: Math.round(final * 0.5), price_overridden: 1 });
+  } else if (clear) cols.price_overridden = 0;
+
+  const changed = Object.keys(cols).filter((c) => cols[c] !== row[c]);
+  if (changed.length === 0) throw new ApiError(422, 'NO_CHANGES', 'Nothing to change.');
+
+  const oldKeys = slotKeysFor(row.time_slot, row.check_in_date, row.nights);
+  const newKeys = quote ? slotKeysFor(quote.timeSlot, quote.checkInDate, quote.nights) : oldKeys;
+  const moved = newKeys.join() !== oldKeys.join();
+
+  const show = (src) => Object.fromEntries(changed.map((c) => [camel(c), c === 'extras_json' ? jsonOr(src[c]) : src[c]]));
+  const details = { before: show(row), after: show(cols) };
+  if (override) details.priceReason = override.reason;
+
+  const sets = [...changed.map((c) => `${c} = ?`), 'updated_at = ?'];
+  const fresh = { sql: 'SELECT updated_at FROM bookings WHERE id = ?', params: [row.id] };
+  const guard = `(${fresh.sql}) = ?`;
+  const stmts = moved ? expireStmts(db, { now, ownerEmail: env.OWNER_EMAIL || null, slotKeys: newKeys }) : [];
+  const updateIdx = stmts.length;
+  stmts.push(db.prepare(`UPDATE bookings SET ${sets.join(', ')} WHERE id = ? AND status IN ('PENDING','CONFIRMED') AND updated_at = ?`)
+    .bind(...changed.map((c) => cols[c]), now, row.id, row.updated_at));
+  if (moved) {
+    stmts.push(
+      db.prepare(`DELETE FROM booking_slots WHERE booking_id = ? AND ${guard}`).bind(row.id, row.id, now),
+      db.prepare(`INSERT INTO booking_slots (slot_date, block, booking_id)
+        SELECT substr(value, 1, 10), substr(value, 12), ? FROM json_each(?) WHERE ${guard}`).bind(row.id, JSON.stringify(newKeys), row.id, now),
+    );
+  }
+  stmts.push(
+    recomputePaidStmts(db, { whereSql: 'id = ?', params: [row.id], now })[1],
+    logStmt(db, {
+      bookingId: row.id, entityType: 'booking', entityId: row.id, action: 'BOOKING_UPDATED', actor: auth.user, ip: clientIp(request), details,
+      when: { sql: 'EXISTS (SELECT 1 FROM bookings WHERE id = ? AND updated_at = ?)', params: [row.id, now] },
+    }),
+    db.prepare(`${BOOKING_SELECT} WHERE b.id = ?`).bind(row.id),
+  );
+
+  let results;
+  try {
+    results = await db.batch(stmts);
+  } catch (err) {
+    if (constraintOf(err) === 'slot') throw new ApiError(409, 'SLOT_TAKEN', 'Those dates are no longer available.');
+    throw err;
+  }
+  if (results[updateIdx].meta.changes === 0) {
+    throw new ApiError(409, 'CONFLICT', 'This booking was changed by someone else. Reload and try again.');
+  }
+  return json({ booking: bookingOut(results[results.length - 1].results[0], auth) });
 }

@@ -155,11 +155,7 @@ export async function onRequestPost(context) {
   let expiresInput;
   if (body.expiresAt !== undefined) {
     if (confirmed) throw invalid('expiresAt', 'applies to pending bookings only');
-    if (body.expiresAt !== null) {
-      const t = typeof body.expiresAt === 'string' ? Date.parse(body.expiresAt) : NaN;
-      if (!(t > nowDate.getTime())) throw invalid('expiresAt', 'must be a future date-time or null');
-      expiresInput = new Date(t).toISOString();
-    } else expiresInput = null;
+    expiresInput = body.expiresAt === null ? null : v.futureIso(body.expiresAt, 'expiresAt', nowDate);
   }
   let override = null;
   if (body.priceOverride !== undefined && body.priceOverride !== null) {

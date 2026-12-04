@@ -28,7 +28,7 @@ const intIn = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 export function priceBooking(input) {
   const {
     pkg, packages, tiers, upgradeRate, holidays, today, checkInDate, nights, guestCount,
-    roomTierLevel, extras = {}, promo = null, promoEnabled,
+    roomTierLevel, extras = {}, promo = null, promoEnabled, fixedPromo = null,
   } = input;
 
   if (!pkg || !pkg.is_active || !packages.some((p) => p.id === pkg.id)) {
@@ -68,7 +68,7 @@ export function priceBooking(input) {
   // Extras
   const single = extras.singleMattresses ?? 0;
   const double = extras.doubleMattresses ?? 0;
-  const includeGas = !!extras.includeGas;
+  const includeGas = !isEvent && !!extras.includeGas;
   const extendedHours = extras.extendedHours ?? 0;
   const normExtras = { singleMattresses: 0, doubleMattresses: 0, includeGas: false, extendedHours: 0 };
   let eventDuration;
@@ -129,7 +129,10 @@ export function priceBooking(input) {
 
   let discountAmount = 0;
   let promoOut = null;
-  if (promo) {
+  if (fixedPromo) { // edit re-price: the booking's stored terms apply as-is, whatever the code's state now
+    discountAmount = discountFor(fixedPromo.type, fixedPromo.value, originalPrice);
+    promoOut = { code: fixedPromo.code, type: fixedPromo.type, value: fixedPromo.value };
+  } else if (promo) {
     const check = checkPromo(promo, { today, category: pkg.category, subtotal: originalPrice, enabled: promoEnabled, isEvent });
     if (!check.ok) throw reject('PROMO_INVALID', check.message);
     discountAmount = discountFor(promo.discount_type, promo.discount_value, originalPrice);
