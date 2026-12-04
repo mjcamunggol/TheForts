@@ -28,7 +28,9 @@ export async function onRequestPost({ request, env }) {
   if (!m) throw bad('image must be a JPEG, PNG or WebP data URL', 'image');
   let bytes;
   try {
-    bytes = Uint8Array.from(atob(body.image.slice(m[0].length)), (c) => c.charCodeAt(0));
+    const bin = atob(body.image.slice(m[0].length));
+    bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   } catch {
     throw bad('image is not valid base64', 'image');
   }
@@ -40,14 +42,18 @@ export async function onRequestPost({ request, env }) {
 
   const booking = await liveBookingByCode(db, body.code);
   if (booking.receipts >= MAX_RECEIPTS) throw new ApiError(409, 'RECEIPT_LIMIT', 'Receipt limit reached for this booking');
-  await db.batch([
-    db.prepare('INSERT INTO booking_receipts (booking_id, mime, data, size, method, reference, uploaded_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .bind(booking.id, `image/${m[1]}`, bytes, bytes.length, body.method, reference, clock.now().toISOString()),
+  // The count sits in the INSERT so concurrent uploads cannot pass the cap; the log rides on changes() of that INSERT.
+  const [ins] = await db.batch([
+    db.prepare(`INSERT INTO booking_receipts (booking_id, mime, data, size, method, reference, uploaded_at)
+      SELECT ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM booking_receipts WHERE booking_id = ? AND purged_at IS NULL) < ?`)
+      .bind(booking.id, `image/${m[1]}`, bytes, bytes.length, body.method, reference, clock.now().toISOString(), booking.id, MAX_RECEIPTS),
     logStmt(db, {
       bookingId: booking.id, entityType: 'receipt', action: 'RECEIPT_UPLOADED', actor: { id: null, username: 'guest' }, ip,
       entityIdSql: { sql: '(SELECT MAX(id) FROM booking_receipts WHERE booking_id = ?)', params: [booking.id] },
       details: { size: bytes.length, method: body.method },
+      when: { sql: 'changes() > 0', params: [] },
     }),
   ]);
+  if (!ins.meta.changes) throw new ApiError(409, 'RECEIPT_LIMIT', 'Receipt limit reached for this booking');
   return json({ receiptsUploaded: booking.receipts + 1 }, 201);
 }

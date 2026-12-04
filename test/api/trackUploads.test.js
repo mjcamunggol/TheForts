@@ -7,6 +7,7 @@ import { onRequestGet as view } from '../../functions/api/bookings/[ref]/receipt
 import { createTestDb } from '../helpers/d1.js';
 import { countStatements } from '../helpers/countDb.js';
 import { call, staffCookie } from '../helpers/api.js';
+import { gatepassHash } from '../../functions/lib/gatepass.js';
 import { bookingEnv, fixedClock, seedBooking } from '../helpers/booking.js';
 
 let restore;
@@ -100,4 +101,33 @@ test('guest actor label', async () => {
   assert.equal(l.actor_label, 'guest');
   assert.equal(l.actor_user_id, null);
   assert.ok(!l.details_json.includes('data:'));
+});
+
+// Ruling P10: the gate itself, with the gatepass hash still present (seedBooking NULLs it for CANCELLED).
+test('cancelled or overdue booking with a live hash is 404', async () => {
+  const { db, env, b } = await setup();
+  const hash = await gatepassHash(b.code);
+  const sign = () => call(waiver, { path: '/api/public/track/waiver', body: { code: b.code, signerName: 'Juan' }, env });
+  await db.prepare("UPDATE bookings SET status = 'CANCELLED', gatepass_hash = ? WHERE id = ?").bind(hash, b.id).run();
+  assert.equal((await up(env, ok(b))).status, 404);
+  assert.equal((await sign()).status, 404);
+  await db.prepare("UPDATE bookings SET status = 'PENDING', expires_at = '2026-12-04T02:00:00.000Z' WHERE id = ?").bind(b.id).run();
+  assert.equal((await up(env, ok(b))).status, 404);
+  assert.equal((await sign()).status, 404);
+  await db.prepare("UPDATE bookings SET expires_at = '2026-12-04T02:00:01.000Z' WHERE id = ?").bind(b.id).run();
+  assert.equal((await up(env, ok(b))).status, 201); // not yet overdue
+});
+
+test('receipt cap holds when a concurrent upload takes the last slot', async () => {
+  const { db, env, b } = await setup();
+  for (let i = 0; i < 4; i++) await up(env, ok(b));
+  const racing = { prepare: (q) => db.prepare(q), batch: async (stmts) => {
+    await db.prepare("INSERT INTO booking_receipts (booking_id, mime, data, size, method, uploaded_at) VALUES (?, 'image/png', x'00', 1, 'BDO', 'now')").bind(b.id).run();
+    return db.batch(stmts);
+  } };
+  const res = await up({ ...env, DB: racing }, ok(b));
+  assert.equal(res.status, 409);
+  assert.equal((await res.json()).error.code, 'RECEIPT_LIMIT');
+  assert.equal(await db.prepare('SELECT COUNT(*) n FROM booking_receipts').first('n'), 5);
+  assert.equal(await db.prepare("SELECT COUNT(*) n FROM activity_log WHERE action = 'RECEIPT_UPLOADED'").first('n'), 4);
 });
