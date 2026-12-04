@@ -15,16 +15,20 @@ import { api } from '../api/client.js';
 import { compressToLimit, toTrackerBooking, trackerCodeFromSearch } from '../api/guest.js';
 import { DEFAULT_PAYMENT_ACCOUNTS } from '../data/siteContent.js';
 
-function encodeJpeg(file, maxSide, quality) {
-  return createImageBitmap(file).then((bmp) => {
+async function encodeJpeg(file, maxSide, quality) {
+  const bmp = await createImageBitmap(file);
+  try {
     const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(bmp.width * scale);
     canvas.height = Math.round(bmp.height * scale);
     canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+    if (!blob) throw new Error('toBlob failed');
+    return blob;
+  } finally {
     bmp.close();
-    return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
-  });
+  }
 }
 
 const blobToDataUrl = (blob) =>
@@ -105,16 +109,29 @@ export default function GuestTrackerPage() {
       setUploadNotice('Please attach your payment screenshot.');
       return;
     }
-    const blob = await compressToLimit((maxSide, q) => encodeJpeg(receiptFile, maxSide, q));
+    let blob;
+    try {
+      blob = await compressToLimit((maxSide, q) => encodeJpeg(receiptFile, maxSide, q));
+    } catch {
+      setUploadNotice("We couldn't read that image. Please send a screenshot instead.");
+      return;
+    }
     if (!blob) {
       setUploadNotice('This photo is too large. Please send a screenshot of the receipt instead.');
+      return;
+    }
+    let image;
+    try {
+      image = await blobToDataUrl(blob);
+    } catch {
+      setUploadNotice("We couldn't read that image. Please send a screenshot instead.");
       return;
     }
     const { ok, error } = await api('/public/track/receipt', {
       method: 'POST',
       body: {
         code: booking.booking_id,
-        image: await blobToDataUrl(blob),
+        image,
         method: paymentMethod === 'GCash' ? 'GCASH' : 'BDO',
         reference: paymentRef || undefined
       }
