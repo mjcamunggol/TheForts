@@ -193,7 +193,7 @@ function guestExpired(row) {
 }
 
 function guestTracker(row, { siteUrl, gatepassCode }) {
-  const link = gatepassCode ? `${siteUrl}/track?code=${gatepassCode.replace(/-/g, '')}` : null;
+  const link = gatepassCode ? `${siteUrl}/track?code=${gatepassCode}` : null;
   return {
     subject: `Your booking link [${row.reference}]`,
     html: wrap('Your booking link', `

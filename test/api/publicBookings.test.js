@@ -71,7 +71,7 @@ test('creates a pending booking', async () => {
   assert.match(out.reference, /^FORTS-\d{6}$/);
   assert.equal(out.status, 'PENDING');
   assert.equal(out.gatepassCode, out.reference);
-  assert.equal(out.trackerUrl, `https://theforts.pages.dev/track?code=${out.reference.replace(/-/g, '')}`);
+  assert.equal(out.trackerUrl, `https://theforts.pages.dev/track?code=${out.reference}`);
   assert.equal(out.expiresAt, IN_24H);
   const n = counter.n;
   assert.ok(n <= 20, `statements: ${n}`);

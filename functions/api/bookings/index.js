@@ -95,7 +95,7 @@ function responseBody(auth, siteUrl, row, code) {
   const out = {
     reference: row.reference,
     status: row.status,
-    trackerUrl: code ? `${siteUrl}/track?code=${code.replace(/-/g, '')}` : null,
+    trackerUrl: code ? `${siteUrl}/track?code=${code}` : null,
     gatepassCode: code,
     expiresAt: row.expires_at,
   };

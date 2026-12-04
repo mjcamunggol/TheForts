@@ -77,7 +77,7 @@ test('lookup emails the link once per hour and never reveals a match', async () 
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), MSG);
   assert.equal(sendCalls(net).length, 1);
-  assert.ok(decodeMail(sendCalls(net)[0]).html.includes(`https://theforts.pages.dev/track?code=${out.gatepassCode.replace(/-/g, '')}`));
+  assert.ok(decodeMail(sendCalls(net)[0]).html.includes(`https://theforts.pages.dev/track?code=${out.gatepassCode}`));
   assert.equal((await raw.prepare("SELECT COUNT(*) n FROM activity_log WHERE action = 'TRACKER_LINK_REQUESTED'").first()).n, 1);
 
   const again = await ask(env, good);

@@ -42,7 +42,7 @@ function responseBody(siteUrl, { reference, status, code, finalPrice, requiredDe
   return {
     reference,
     status,
-    trackerUrl: code ? `${siteUrl}/track?code=${code.replace(/-/g, '')}` : null,
+    trackerUrl: code ? `${siteUrl}/track?code=${code}` : null,
     gatepassCode: code,
     finalPrice,
     requiredDeposit,
