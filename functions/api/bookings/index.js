@@ -23,7 +23,7 @@ import { priceBooking } from '../../lib/pricing.js';
 import { v, blank, invalid, parsePriceOverride } from '../../lib/validate.js';
 
 const ENUMS = {
-  status: ['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'],
+  status: ['PENDING', 'CONFIRMED', 'CANCELLED', 'EXPIRED'],
   paymentStatus: ['UNPAID', 'PARTIALLY_PAID', 'PAID'],
   source: ['WEBSITE', 'FACEBOOK', 'PHONE', 'WALK_IN', 'ADMIN', 'OTHER'],
   category: ['resort', 'events'],

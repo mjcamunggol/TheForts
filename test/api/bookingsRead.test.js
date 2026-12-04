@@ -14,6 +14,8 @@ afterEach(() => restore());
 
 const get = (handler, db, path, cookies, params = {}, env = bookingEnv(db)) => call(handler, { path, method: 'GET', env, cookies, params });
 
+const noMoney = (o) => !['money', 'collectible', 'finalPrice', 'amountPaid', 'outstanding'].some((k) => k in o);
+
 async function setup() {
   const db = createTestDb();
   const env = bookingEnv(db);
@@ -38,12 +40,18 @@ test('list filters and pages', async () => {
   assert.equal(body.total, 3);
   assert.equal(body.items.length, 2);
   assert.deepEqual(body.items.map((i) => i.checkInDate), ['2026-12-20', '2026-12-15']);
+  assert.ok(body.items.every(noMoney), 'no money keys without payments.view');
   body = await (await get(list, db, `/api/bookings?q=${a.reference.toLowerCase()}`, view)).json();
   assert.equal(body.items.length, 1);
   body = await (await get(list, db, '/api/bookings?q=juan', view)).json();
   assert.equal(body.total, 2);
-  body = await (await get(list, db, '/api/bookings?q=100%25', view)).json();
-  assert.equal(body.total, 0);
+  for (const wild of ['%25', '_', '100%25']) {
+    body = await (await get(list, db, `/api/bookings?q=${wild}`, view)).json();
+    assert.equal(body.total, 0, `q=${wild} is matched literally`);
+  }
+  await db.prepare("UPDATE bookings SET status = 'EXPIRED' WHERE id = ?").bind(a.id).run();
+  body = await (await get(list, db, '/api/bookings?status=EXPIRED', view)).json();
+  assert.deepEqual(body.items.map((i) => i.reference), [a.reference]);
   assert.equal((await get(list, db, '/api/bookings?q=09170000000', view)).status, 403);
   assert.equal((await get(list, db, '/api/bookings?q=juan@example.com', view)).status, 403);
   const contact = await staffCookie(db, ['bookings.view', 'bookings.view_contact'], 'staff2');
@@ -55,7 +63,7 @@ test('list filters and pages', async () => {
 
 test('list rejects bad filters', async () => {
   const { db, admin } = await setup();
-  for (const qs of ['status=DONE', 'pageSize=101', 'from=2026-13-01', 'paymentStatus=X', 'source=Y', 'category=z', 'page=0']) {
+  for (const qs of ['status=DONE', 'status=COMPLETED', 'pageSize=101', 'from=2026-13-01', 'paymentStatus=X', 'source=Y', 'category=z', 'page=0']) {
     const res = await get(list, db, `/api/bookings?${qs}`, admin);
     assert.equal(res.status, 422, qs);
     assert.equal((await res.json()).error.code, 'VALIDATION');

@@ -25,6 +25,7 @@ test('overnight spans its dates', async () => {
   assert.equal(body.month, '2026-12');
   assert.deepEqual(body.days, ['2026-12-10', '2026-12-11', '2026-12-12'].map((date) => ({ date, refs: [a.reference] })));
   assert.equal(body.bookings[a.reference].reference, a.reference);
+  assert.ok(!['money', 'collectible', 'finalPrice', 'amountPaid', 'outstanding'].some((k) => k in body.bookings[a.reference]), 'no money keys');
 });
 
 test('month edge clipping', async () => {
