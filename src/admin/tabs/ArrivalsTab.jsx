@@ -11,6 +11,8 @@ const PAY_TONE = { ok: 'bg-emerald-100 text-emerald-800', due: 'bg-amber-100 tex
 const FLOATER = ['none', 'held', 'refunded'];
 const EMPTY_PAY = { amount: '', method: 'CASH', reference: '' };
 const field = 'px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-base font-normal w-full';
+const noticeCls = 'p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold';
+const errorText = (res) => (res.status === 403 && res.error.code === 'FORBIDDEN' ? "You don't have permission to do that." : res.error.message);
 const dayTime = (d, t) => `${d}${t ? ` (${t})` : ''}`;
 
 export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
@@ -18,7 +20,8 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
   const canGate = can('payments.record_gate') || can('payments.record');
   const [items, setItems] = useState([]);
   const [posCatalog, setPosCatalog] = useState([]);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(''); // load errors only
+  const [cardError, setCardError] = useState(null); // {ref, where: 'pay'|'card', text}: shown on the booking it belongs to
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
   const [search, setSearch] = useState('');
@@ -29,7 +32,7 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
 
   const fail = useCallback((res) => {
     if (res.status === 401) onSignedOut(true);
-    else setError(res.status === 403 && res.error.code === 'FORBIDDEN' ? "You don't have permission to do that." : res.error.message);
+    else setError(errorText(res));
   }, [onSignedOut]);
 
   useEffect(() => {
@@ -48,10 +51,14 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
   const act = async (path, method, body, headers) => {
     if (busy) return false;
     setBusy(true);
-    setError('');
+    setCardError(null);
     const res = await api(`/bookings/${encodeURIComponent(path.ref)}/${path.to}`, { method, body, headers });
     setBusy(false);
-    if (!res.ok) { fail(res); return false; }
+    if (!res.ok) {
+      if (res.status === 401) onSignedOut(true);
+      else setCardError({ ref: path.ref, where: path.to === 'payments' ? 'pay' : 'card', text: errorText(res) });
+      return false;
+    }
     setReload((n) => n + 1);
     return true;
   };
@@ -59,7 +66,7 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
   const savePayment = async (e, b, due) => {
     e.preventDefault();
     const bad = gateAmountError(pay.amount, due);
-    if (bad) return setError(bad);
+    if (bad) return setCardError({ ref: b.reference, where: 'pay', text: bad });
     const body = { kind: 'PAYMENT', amount: Number(pay.amount), method: pay.method };
     if (pay.method === 'GCASH' && pay.reference.trim()) body.reference = pay.reference.trim();
     // paidOn is left out: the server fills in today's date in Manila.
@@ -75,7 +82,7 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
 
   return (
     <div className="space-y-6">
-      {error && <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold">{error}</div>}
+      {error && <div className={noticeCls}>{error}</div>}
       <div className="flex items-center gap-2">
         <div className="relative flex-1 max-w-xs">
           <QrCode className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
@@ -157,13 +164,14 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
                             <input type="text" value={pay.reference} maxLength={60} onChange={(e) => setPay({ ...pay, reference: e.target.value })} placeholder="e.g. 9012345678" className={`${field} mt-1`} />
                           </label>
                         )}
+                        {cardError && cardError.ref === b.reference && cardError.where === 'pay' && <div role="alert" className={noticeCls}>{cardError.text}</div>}
                         <div className="flex gap-2">
                           <button type="submit" disabled={busy} className="flex-1 py-3 rounded-xl bg-[#0B3553] text-white font-bold cursor-pointer disabled:opacity-40">{busy ? 'Saving…' : 'Save payment'}</button>
                           <button type="button" disabled={busy} onClick={() => { setPayFor(null); setPay(EMPTY_PAY); }} className="px-4 py-3 rounded-xl border border-[#E6DBC8] font-bold cursor-pointer disabled:opacity-40">Cancel</button>
                         </div>
                       </form>
                     ) : (
-                      <button type="button" disabled={busy} onClick={() => { setError(''); setPayFor(b.reference); setPay({ ...EMPTY_PAY, amount: String(due) }); }}
+                      <button type="button" disabled={busy} onClick={() => { setCardError(null); setPayFor(b.reference); setPay({ ...EMPTY_PAY, amount: String(due) }); }}
                         className="px-3.5 py-2.5 rounded-xl bg-[#0B3553] text-white text-xs font-bold cursor-pointer disabled:opacity-40">+ Record gate payment</button>
                     ))}
                     {(b.customerRemarks || b.addons.length > 0) && (
@@ -197,6 +205,8 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
                     ))}
                   </div>
                 </div>
+
+                {cardError && cardError.ref === b.reference && (cardError.where === 'card' || payFor !== b.reference) && <div role="alert" className={noticeCls}>{cardError.text}</div>}
 
                 {can('pos.add') && b.status === 'CONFIRMED' && posCatalog.length > 0 && (
                   <div className="pt-2 border-t border-slate-100">
