@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -71,18 +71,13 @@ import {
   toDateKey
 } from './utils/dateUtils.js';
 import { api } from './api/client.js';
-import { isSlotFree } from './api/guest.js';
-import {
-  apiFetchWithFallback,
-  getLocalDemoState,
-  saveLocalDemoState
-} from './utils/localStoreFallback.js';
+import { isSlotFree, bookingRequest, eventDurationHours, remarksFor } from './api/guest.js';
+import { getTurnstileToken } from './api/turnstile.js';
 import { FacebookIcon, InstagramIcon } from './components/SocialIcons.jsx';
 import FortsAIChatbot from './components/FortsAIChatbot.jsx';
 import { FortsBrandLogo, SmartResortImage } from './components/SiteImages.jsx';
 import RoomUpgradeSelector from './components/RoomUpgradeSelector.jsx';
 import PromosSection from './components/PromosSection.jsx';
-import QrCodeSvg from './components/QrCodeSvg.jsx';
 
 export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -198,6 +193,9 @@ export default function App() {
   const [isSubmittingBooking, setIsSubmittingBooking] = useState(false);
   const [bookingSubmitResult, setBookingSubmitResult] = useState(null);
   const [copiedPayment, setCopiedPayment] = useState('');
+  const [serverQuote, setServerQuote] = useState(null);
+  // P5a-D6: one Idempotency-Key per open modal, reused by every submit, dropped on close.
+  const idempotencyKeyRef = useRef(null);
 
   // Auto-match the right Resort Package from (resortScheduleMode + guestCount)!
   const selectedPackage = useMemo(() => {
@@ -506,58 +504,40 @@ export default function App() {
   // ==========================================================================
   // PROMO CODE VALIDATION & CLAIMING
   // ==========================================================================
+  // The selection in the shape the server's quote/create endpoints take.
+  const currentSelection = (promoCode) => ({
+    packageId: selectedPackage.id,
+    isEvent: Boolean(selectedPackage.isEvent),
+    checkInDate: checkInDateKey,
+    nights: selectedPackage.isOvernightMultiDay ? priceBreakdown.nightsCount : 1,
+    guestCount,
+    roomTierLevel: selectedRoomTierObj?.tierLevel,
+    singleMattresses: extraSingleMattresses,
+    doubleMattresses: extraDoubleMattresses,
+    extendedHours,
+    includeGas: includeGasFee,
+    eventDuration: eventDurationHours(eventTimePreference),
+    promoCode
+  });
+
   const applyPromoCodeByString = async (rawCode) => {
     const clean = String(rawCode || '').trim().toUpperCase();
     if (!clean) return;
     setPromoFeedback('');
 
-    const { ok, data } = await apiFetchWithFallback(
-      '/public/validate-promo',
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          code: clean,
-          category: selectedBookingType,
-          subtotal: priceBreakdown.subtotal
-        })
-      },
-      async () => {
-        const local = getLocalDemoState();
-        if (!local.promoSystemEnabled) {
-          return { status: 'error', message: 'Promo codes are currently turned off.' };
-        }
-        const match = (local.promoCodes || []).find(
-          (c) => String(c.code).toUpperCase() === clean && (Number(c.is_active) === 1 || c.is_active === true)
-        );
-        if (!match) {
-          return { status: 'error', message: 'Invalid or inactive promo code.' };
-        }
-        if (priceBreakdown.subtotal < Number(match.min_spend || 0)) {
-          return {
-            status: 'error',
-            message: `Minimum subtotal of ${formatPHP(match.min_spend)} required for ${clean}.`
-          };
-        }
-        return {
-          status: 'success',
-          promo: {
-            code: match.code,
-            description: match.description,
-            discountType: match.discount_type,
-            discountValue: match.discount_value,
-            minSpend: match.min_spend
-          }
-        };
-      }
-    );
+    const { ok, data, error } = await api('/public/quote', {
+      method: 'POST',
+      body: bookingRequest(currentSelection(clean))
+    });
 
-    if (ok && data?.promo) {
-      setAppliedPromo(data.promo);
-      setPromoCodeInput(data.promo.code);
-      setPromoFeedback(`Promo "${data.promo.code}" applied!`);
+    const promo = ok ? data.quote?.promo : null;
+    if (promo) {
+      setAppliedPromo({ code: promo.code, discountType: promo.type, discountValue: promo.value });
+      setPromoCodeInput(promo.code);
+      setPromoFeedback(`Promo "${promo.code}" applied!`);
     } else {
       setAppliedPromo(null);
-      setPromoFeedback(data?.message || 'Invalid promo code.');
+      setPromoFeedback(error?.message || 'Invalid promo code.');
     }
   };
 
@@ -623,140 +603,84 @@ export default function App() {
     setBookingSubmitResult(null);
 
     const isEventBooking = Boolean(selectedPackage.isEvent);
-    const occupiedDates = selectedPackage.isOvernightMultiDay
-      ? priceBreakdown.nightlyDetails.map((n) => n.dateKey)
-      : [checkInDateKey];
-
-    const activeCheckInTime = isEventBooking
-      ? eventTimePreference.includes('8:00 AM')
-        ? '8:00 AM'
-        : '9:00 AM'
-      : selectedPackage.checkInTime || '2:00 PM';
-
-    const activeCheckOutTime = isEventBooking
-      ? eventTimePreference.includes('3:00 PM')
-        ? '3:00 PM'
-        : eventTimePreference.includes('8:00 PM')
-        ? '8:00 PM'
-        : '5:00 PM'
-      : selectedPackage.checkOutTime || '12:00 NN';
-
-    const payload = {
-      category: selectedBookingType,
-      packageId: selectedPackage.id,
-      packageName: selectedPackage.name,
-      timeSlot:
-        selectedPackage.timeSlot || (selectedPackage.isOvernightMultiDay ? 'overnight' : 'day'),
-      roomTierId: isEventBooking ? null : selectedRoomTierObj?.id,
-      roomTierName: isEventBooking ? null : selectedRoomTierObj?.name,
-      roomTierLevel: isEventBooking ? null : selectedRoomTierObj?.tierLevel,
-      roomTierMaxPax: isEventBooking ? null : selectedRoomTierObj?.maxPax,
-      roomUpgradeTiers: priceBreakdown.roomUpgradeTiers,
-      roomUpgradeRatePerTier: activeUpgradeRate,
-      nightsCount: priceBreakdown.nightsCount,
-      checkInDate: checkInDateKey,
-      checkOutDate: checkOutDateKey,
-      checkInTime: activeCheckInTime,
-      checkOutTime: activeCheckOutTime,
-      occupiedDates,
-      guestName: guestName.trim(),
-      guestEmail: guestEmail.trim(),
-      guestPhone: guestContact.trim(),
-      guestCount,
-      subtotalRate: isEventBooking ? 0 : priceBreakdown.subtotal,
-      promoCode: !isEventBooking && appliedPromo ? appliedPromo.code : null,
-      discountAmount: isEventBooking ? 0 : priceBreakdown.promoDiscount,
-      totalRate: isEventBooking ? 0 : priceBreakdown.total,
-      downPayment50: isEventBooking ? 0 : priceBreakdown.downPayment50,
-      paymentRef: paymentRef.trim() || null,
-      notes: [
-        `Time: ${activeCheckInTime} – ${activeCheckOutTime}`,
-        !isEventBooking && selectedRoomTierObj ? `Room: ${selectedRoomTierObj.shortName}` : '',
-        priceBreakdown.roomUpgradeTiers > 0
-          ? `Room Upgrade (+${formatPHP(priceBreakdown.roomUpgradeFee)})`
-          : '',
-        isEventBooking ? `Event Duration: ${eventTimePreference}` : '',
-        extraSingleMattresses > 0 ? `${extraSingleMattresses}x Single Mattress` : '',
-        extraDoubleMattresses > 0 ? `${extraDoubleMattresses}x Double Mattress` : '',
-        includeGasFee && !isEventBooking ? `Add LPG (+${formatPHP(priceBreakdown.gasFee)})` : '',
-        extendedHours > 0 ? `+${extendedHours} Extended Hr(s)` : '',
-        guestNotes
-      ]
-        .filter(Boolean)
-        .join(' | ')
+    const fail = (message) => {
+      setBookingSubmitResult({ status: 'error', message });
+      setIsSubmittingBooking(false);
     };
 
-    const { ok, data } = await apiFetchWithFallback(
-      '/bookings/create',
-      { method: 'POST', body: JSON.stringify(payload) },
-      async () => {
-        const local = getLocalDemoState();
-        const bookingId = `FORTS-${Math.floor(100000 + Math.random() * 900000)}`;
-        const row = {
-          booking_id: bookingId,
-          created_at: new Date().toISOString(),
-          status: isEventBooking ? 'Inquiry' : 'Reserved',
-          category: payload.category,
-          package_id: payload.packageId,
-          package_name: payload.packageName,
-          time_slot: payload.timeSlot,
-          room_tier_id: payload.roomTierId,
-          room_tier_name: payload.roomTierName,
-          room_upgrade_tiers: payload.roomUpgradeTiers,
-          room_upgrade_fee: priceBreakdown.roomUpgradeFee,
-          check_in_date: payload.checkInDate,
-          check_out_date: payload.checkOutDate,
-          check_in_time: payload.checkInTime,
-          check_out_time: payload.checkOutTime,
-          occupied_dates: JSON.stringify(payload.occupiedDates),
-          guest_name: payload.guestName,
-          guest_email: payload.guestEmail,
-          guest_phone: payload.guestPhone,
-          guest_count: payload.guestCount,
-          subtotal_rate: payload.subtotalRate,
-          promo_code: payload.promoCode,
-          discount_amount: payload.discountAmount,
-          total_rate: payload.totalRate,
-          down_payment_50: payload.downPayment50,
-          on_site_addons_total: 0,
-          payment_ref: payload.paymentRef,
-          notes: payload.notes
-        };
-        local.bookings = [row, ...(local.bookings || [])];
-        if (payload.promoCode) {
-          local.promoCodes = (local.promoCodes || []).map((c) =>
-            c.code === payload.promoCode
-              ? { ...c, current_uses: Number(c.current_uses || 0) + 1 }
-              : c
-          );
-        }
-        saveLocalDemoState(local);
-        return {
-          status: 'success',
-          bookingId,
-          totalRate: payload.totalRate,
-          downPayment50: payload.downPayment50
-        };
-      }
-    );
+    let turnstileToken;
+    try {
+      turnstileToken = await getTurnstileToken();
+    } catch {
+      fail("Could not verify you're not a robot. Please refresh the page and try again.");
+      return;
+    }
 
-    if (ok && data?.bookingId) {
+    const { ok, data, error } = await api('/public/bookings', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': idempotencyKeyRef.current },
+      body: {
+        ...bookingRequest(currentSelection(appliedPromo?.code)),
+        guestName: guestName.trim(),
+        guestEmail: guestEmail.trim(),
+        guestPhone: guestContact.trim(),
+        remarks: remarksFor({
+          paymentRef,
+          eventLabel: isEventBooking ? eventTimePreference : '',
+          notes: guestNotes
+        }),
+        turnstileToken
+      }
+    });
+
+    if (ok) {
       setBookingSubmitResult({
         status: 'success',
-        bookingId: data.bookingId,
+        bookingId: data.reference,
         isEvent: isEventBooking,
-        downPayment50: data.downPayment50 ?? priceBreakdown.downPayment50,
-        paymongoCheckoutUrl: data.paymongoCheckoutUrl || null
+        downPayment50: data.requiredDeposit,
+        finalPrice: data.finalPrice,
+        paymongoCheckoutUrl: null
       });
       setSelectedDates([]);
       refreshBootstrap();
     } else {
-      setBookingSubmitResult({
-        status: 'error',
-        message: data?.message || 'Unable to submit booking. Please try again.'
-      });
+      if (error.code === 'SLOT_TAKEN') refreshBootstrap();
+      fail(error.message);
+      return;
     }
     setIsSubmittingBooking(false);
+  };
+
+  const openBookingModal = async () => {
+    const key = crypto.randomUUID();
+    idempotencyKeyRef.current = key;
+    setServerQuote(null);
+    setBookingSubmitResult(null);
+    setBookingModalOpen(true);
+    const { ok, data, error } = await api('/public/quote', {
+      method: 'POST',
+      body: bookingRequest(currentSelection(appliedPromo?.code))
+    });
+    if (idempotencyKeyRef.current !== key) return; // modal closed meanwhile
+    if (!ok) {
+      setBookingSubmitResult({ status: 'error', message: error.message });
+    } else if (data.available === false) {
+      setBookingSubmitResult({
+        status: 'error',
+        message: 'Those dates were just booked. Please choose another date.'
+      });
+      refreshBootstrap();
+    } else {
+      setServerQuote(data.quote);
+    }
+  };
+
+  const closeBookingModal = () => {
+    idempotencyKeyRef.current = null;
+    setServerQuote(null);
+    setBookingModalOpen(false);
+    setBookingSubmitResult(null);
   };
 
   const monthNames = [
@@ -1822,7 +1746,7 @@ export default function App() {
                 <button
                   type="button"
                   disabled={!priceBreakdown.available}
-                  onClick={() => setBookingModalOpen(true)}
+                  onClick={openBookingModal}
                   className={`w-full py-4 px-5 rounded-2xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-all ${
                     priceBreakdown.available
                       ? 'bg-[#0B3553] hover:bg-[#16486B] text-white shadow-md cursor-pointer'
@@ -2566,10 +2490,7 @@ export default function App() {
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  setBookingModalOpen(false);
-                  setBookingSubmitResult(null);
-                }}
+                onClick={closeBookingModal}
                 className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -2578,8 +2499,6 @@ export default function App() {
 
             {bookingSubmitResult?.status === 'success' ? (
               <div className="p-6 sm:p-7 text-center space-y-4 max-h-[82vh] overflow-y-auto">
-                <QrCodeSvg value={bookingSubmitResult.bookingId} size={124} />
-
                 <h4 className="text-2xl font-brand-serif font-bold text-[#0B3553]">
                   {bookingSubmitResult.isEvent
                     ? 'Event Inquiry Logged!'
@@ -2635,7 +2554,7 @@ export default function App() {
 
                 <div className="flex flex-col sm:flex-row gap-2.5">
                   <a
-                    href={`/track?ref=${encodeURIComponent(bookingSubmitResult.bookingId)}`}
+                    href={`/track?code=${encodeURIComponent(bookingSubmitResult.bookingId)}`}
                     className="flex-1 py-3 px-4 rounded-xl bg-[#0B3553] hover:bg-[#16486B] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5"
                   >
                     <QrCode className="w-4 h-4 text-[#C8AD7F]" />
@@ -2643,10 +2562,7 @@ export default function App() {
                   </a>
                   <button
                     type="button"
-                    onClick={() => {
-                      setBookingModalOpen(false);
-                      setBookingSubmitResult(null);
-                    }}
+                    onClick={closeBookingModal}
                     className="py-3 px-5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs sm:text-sm cursor-pointer"
                   >
                     Close
@@ -2744,10 +2660,10 @@ export default function App() {
                   <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E6DBC8] text-xs flex items-center justify-between">
                     <div>
                       <p className="font-bold text-[#0B3553]">
-                        Total: {formatPHP(priceBreakdown.total)}
+                        Total: {formatPHP(serverQuote ? serverQuote.finalPrice : priceBreakdown.total)}
                       </p>
                       <p className="text-slate-500">
-                        Remaining 50% ({formatPHP(priceBreakdown.arrivalBalance50)}) payable on
+                        Remaining 50% ({formatPHP(serverQuote ? serverQuote.finalPrice - serverQuote.requiredDeposit : priceBreakdown.arrivalBalance50)}) payable on
                         arrival
                       </p>
                     </div>
@@ -2756,7 +2672,7 @@ export default function App() {
                         50% Deposit Hold
                       </span>
                       <span className="text-lg font-extrabold text-[#0B3553]">
-                        {formatPHP(priceBreakdown.downPayment50)}
+                        {formatPHP(serverQuote ? serverQuote.requiredDeposit : priceBreakdown.downPayment50)}
                       </span>
                     </div>
                   </div>
