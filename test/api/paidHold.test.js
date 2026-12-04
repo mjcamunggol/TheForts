@@ -97,12 +97,17 @@ test('staff detail: overdue false when covered, true when short', async () => {
   }
 });
 
-test('edit moves a paid overdue hold; confirm still works', async () => {
+// 12-11 overlaps the booking's own 12-10..12-12 blocks, so the inline expiry sweep considers it. The re-price raises the deposit, but amount_paid stays recorded.
+test('edit moves a paid overdue hold onto overlapping blocks without self-expiry', async () => {
   const { db, env, admin, b } = await setup(0);
-  const res = await call(patch, { path: `/api/bookings/${b.reference}`, method: 'PATCH', body: { checkInDate: '2026-12-17' }, env, cookies: admin, params: { ref: b.reference } });
-  assert.equal(res.status, 200);
+  const res = await call(patch, { path: `/api/bookings/${b.reference}`, method: 'PATCH', body: { checkInDate: '2026-12-11' }, env, cookies: admin, params: { ref: b.reference } });
+  assert.equal(res.status, 200, JSON.stringify(await res.clone().json()));
   assert.equal(await status(db, b.id), 'PENDING');
   assert.equal(await slotCount(db, b.id), 6);
+});
+
+test('confirm works on a paid overdue hold', async () => {
+  const { db, env, admin, b } = await setup(0);
   const c = await call(confirm, { path: `/api/bookings/${b.reference}/confirm`, body: {}, env, cookies: admin, params: { ref: b.reference } });
   assert.equal(c.status, 200, JSON.stringify(await c.clone().json()));
   assert.equal(await status(db, b.id), 'CONFIRMED');

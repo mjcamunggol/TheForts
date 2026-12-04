@@ -6,7 +6,10 @@ import { KINDS } from './emailTemplates.js';
 // The one definition of an overdue hold (owner decision 2026-12-04, P16): money recorded and covering the deposit (paid > 0 and paid >= required) stops expiry.
 // The SQL takes one bind: now.
 export const overdueSql = (a) => `${a}.status = 'PENDING' AND ${a}.expires_at IS NOT NULL AND ${a}.expires_at <= ? AND (${a}.amount_paid <= 0 OR ${a}.amount_paid < ${a}.required_deposit)`;
-export const isOverdue = (r, nowIso) => r.status === 'PENDING' && !!r.expires_at && r.expires_at <= nowIso && (r.amount_paid <= 0 || r.amount_paid < r.required_deposit);
+export const isOverdue = (r, nowIso) => {
+  const paid = Number(r.amount_paid ?? 0); // missing counts as nothing paid, like NULL in SQL
+  return r.status === 'PENDING' && !!r.expires_at && r.expires_at <= nowIso && (paid <= 0 || paid < Number(r.required_deposit ?? 0));
+};
 
 export function expireStmts(db, { now, ownerEmail, slotKeys = null }) {
   let due = overdueSql('b');
