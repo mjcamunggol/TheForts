@@ -13,6 +13,7 @@ export async function api(path, { method = 'GET', body, headers } = {}) {
       credentials: 'same-origin',
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    if (res.status === 204) return { ok: true, status: 204, data: null, error: null };
     const json = (res.headers.get('content-type') || '').includes('json')
       ? await res.json().catch(() => undefined)
       : undefined;

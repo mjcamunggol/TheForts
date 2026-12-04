@@ -1,0 +1,55 @@
+import { formatPHP } from '../../utils/dateUtils.js';
+
+export const REJECT_REASONS = ['Wrong date', 'More guests than booked', 'Balance not paid', 'Code not found', 'Other'];
+
+export function outstandingOf(item) {
+  if (item.money && typeof item.money.outstanding === 'number') return item.money.outstanding;
+  return typeof item.collectible === 'number' ? item.collectible : null;
+}
+
+export function stayBadge(item) {
+  if (item.completedAt) return { label: 'Completed', tone: 'done' };
+  if (item.admission) return { label: `Arrived · ${item.admission.guestsAdmitted} guests`, tone: 'in' };
+  return null;
+}
+
+export function payBadge(item) {
+  const o = outstandingOf(item);
+  if (o === null) return null;
+  if (o <= 0) return { label: 'Paid', tone: 'ok' };
+  const partial = item.money && item.money.amountPaid > 0;
+  return { label: `${partial ? 'Partially paid · ' : ''}${formatPHP(o)} due`, tone: 'due' };
+}
+
+export function paidLine(item) {
+  const o = outstandingOf(item);
+  return item.completedAt && o > 0 ? `Paid ${formatPHP(item.money.amountPaid)} · ${formatPHP(o)} unpaid` : null;
+}
+
+export function completeWarning(item) {
+  const o = outstandingOf(item);
+  return o > 0 ? `${formatPHP(o)} is still unpaid. Complete anyway?` : null;
+}
+
+export function gateAmountError(text, due) {
+  if (!/^\d+$/.test(text) || Number(text) < 1) return 'Enter an amount in whole pesos.';
+  return Number(text) > due ? `The most you can record is ${formatPHP(due)}.` : null;
+}
+
+export const rejectReason = (chip, details) => {
+  const d = (details || '').trim();
+  return (d ? `${chip}: ${d}` : chip).slice(0, 500);
+};
+
+export function listQuery({ status, q, from, to, page } = {}) {
+  const p = new URLSearchParams();
+  if (status === 'COMPLETED') p.set('completed', '1');
+  else if (status === 'UNPAID') p.set('unpaid', '1');
+  else if (status) p.set('status', status);
+  if (q) p.set('q', q);
+  if (from) p.set('from', from);
+  if (to) p.set('to', to);
+  if (page) p.set('page', String(page));
+  const s = p.toString();
+  return s ? `?${s}` : '';
+}

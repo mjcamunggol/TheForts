@@ -74,3 +74,8 @@ test('4xx JSON error without message falls back to the down error, keeping the c
   const r = await api('/x');
   assert.deepEqual(r.error, { code: 'BAD', message: SERVICE_DOWN_MESSAGE, details: {} });
 });
+
+test('204 No Content is ok with null data', async () => {
+  globalThis.fetch = async () => new Response(null, { status: 204 });
+  assert.deepEqual(await api('/admin/x', { method: 'DELETE' }), { ok: true, status: 204, data: null, error: null });
+});
