@@ -95,8 +95,15 @@ test('new kinds: exact subjects and money lines', () => {
   }
   const pay = renderEmail(KINDS.GUEST_PAYMENT, r, opts).html;
   assert.ok(pay.includes('₱1,500') && pay.includes('GCASH') && pay.includes('Dec 4, 2026') && pay.includes('₱18,498'));
-  assert.ok(renderEmail(KINDS.GUEST_CONFIRMED, r, opts).html.includes('show this at the gate'));
-  assert.ok(renderEmail(KINDS.OWNER_PAYMENT, r, opts).html.includes('Payment recorded'));
+  const conf = renderEmail(KINDS.GUEST_CONFIRMED, r, opts).html;
+  assert.ok(conf.includes('show this at the gate'));
+  // §12 price breakdown: original, discount, final, paid, balance; promo code only when there is one
+  for (const s of ['Original price:</strong> ₱20,000', 'Discount:</strong> ₱2,000', 'Final price:</strong> ₱17,998', 'Paid:</strong> ₱1,500']) assert.ok(conf.includes(s), s);
+  assert.ok(!conf.includes('Promo code'));
+  assert.ok(renderEmail(KINDS.GUEST_CONFIRMED, { ...r, promo_code: 'FORTSEARLY10' }, opts).html.includes('Promo code:</strong> FORTSEARLY10'));
+  const owner = renderEmail(KINDS.OWNER_PAYMENT, r, opts).html;
+  assert.ok(owner.includes('Payment recorded'));
+  for (const s of ['Amount:</strong> ₱1,500', 'Method:</strong> GCASH', 'Date:</strong> Dec 4, 2026']) assert.ok(owner.includes(s), s);
   const review = renderEmail(KINDS.GUEST_REVIEW, r, opts).html;
   assert.ok(review.includes('https://www.google.com/maps/search/?api=1&amp;query=The+Forts+Riverside+Private+Resort+Bustos+Bulacan'));
   assert.ok(review.includes('https://www.facebook.com/theforts.ph/reviews'));

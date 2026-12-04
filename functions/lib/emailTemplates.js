@@ -80,6 +80,8 @@ function gatepassBlock(gatepassCode, siteUrl, linkText = 'Track your booking') {
 const totalDue = (row) => Number(row.final_price || 0) + Number(row.onsite_addons_total || 0);
 const balanceOf = (row) => totalDue(row) - Number(row.amount_paid || 0);
 const contact = (row) => contactBlock(parseAccounts(row.payment_accounts_json));
+// The payment this email is about (email_outbox.payment_id), P3-D2.
+const paymentLines = (row) => `${line('Amount', e(money(row.payment_amount)))}${line('Method', e(row.payment_method))}${line('Date', e(formatDateLabel(row.payment_paid_on)))}`;
 
 function guestConfirmed(row, { siteUrl, gatepassCode }) {
   return {
@@ -88,6 +90,9 @@ function guestConfirmed(row, { siteUrl, gatepassCode }) {
       <p>Hi ${e(row.guest_name)}, your booking is <strong>confirmed</strong>. Confirmed: show this at the gate.</p>
       ${gatepassBlock(gatepassCode, siteUrl, 'Open your gatepass')}
       ${summary(row)}
+      ${line('Original price', e(money(row.original_price)))}
+      ${row.promo_code ? line('Promo code', e(row.promo_code)) : ''}
+      ${line('Discount', e(money(row.discount_amount)))}
       ${line('Final price', e(money(row.final_price)))}
       ${line('Paid', e(money(row.amount_paid)))}
       ${line('Balance', e(money(balanceOf(row))))}
@@ -114,9 +119,7 @@ function guestPayment(row) {
     html: wrap(refund ? 'Refund recorded' : 'Payment received', `
       <p>Hi ${e(row.guest_name)}, we recorded a ${refund ? 'refund' : 'payment'} on your booking.</p>
       ${summary(row)}
-      ${line('Amount', e(money(row.payment_amount)))}
-      ${line('Method', e(row.payment_method))}
-      ${line('Date', e(formatDateLabel(row.payment_paid_on)))}
+      ${paymentLines(row)}
       ${line('Total due', e(money(totalDue(row))))}
       ${line('Paid so far', e(money(row.amount_paid)))}
       ${line('Balance', e(money(balanceOf(row))))}
@@ -239,7 +242,7 @@ export function renderEmail(kind, row, { siteUrl = '', gatepassCode = null } = {
       const refund = row.payment_kind === 'REFUND';
       return {
         subject: `${refund ? 'Refund' : 'Payment'} ${money(row.payment_amount)}: ${row.reference}`,
-        html: ownerBody(row, siteUrl, refund ? 'Refund recorded' : 'Payment recorded'),
+        html: ownerBody(row, siteUrl, refund ? 'Refund recorded' : 'Payment recorded', paymentLines(row)),
       };
     }
     case KINDS.GUEST_REMINDER: return guestReminder(row, { siteUrl, gatepassCode });
