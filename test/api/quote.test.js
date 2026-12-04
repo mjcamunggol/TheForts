@@ -187,7 +187,7 @@ test('unknown promo code is rejected even when promos are disabled', async () =>
 test('121st quote from one IP in an hour -> 429 RATE_LIMITED before pricing', async () => {
   restore = fixedClock(NOW);
   const db = createTestDb();
-  await db.prepare("INSERT INTO rate_limits (bucket, window_start, count) VALUES ('pub-quote:1.1.1.1', ?, 120)").bind(Math.floor(Date.now() / 3600000) * 3600).run();
+  await db.prepare("INSERT INTO rate_limits (bucket, window_start, count) VALUES ('pub-quote:1.1.1.1', ?, 120)").bind(Math.floor(new Date(NOW).getTime() / 3600000) * 3600).run();
   const res = await post(db, bookingBody());
   assert.equal(res.status, 429);
   assert.equal((await errOf(res)).code, 'RATE_LIMITED');
