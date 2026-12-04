@@ -28,7 +28,7 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
 
   const fail = useCallback((res) => {
     if (res.status === 401) onSignedOut(true);
-    else setError(res.status === 403 ? "You don't have permission to do that." : res.error.message);
+    else setError(res.status === 403 && res.error.code === 'FORBIDDEN' ? "You don't have permission to do that." : res.error.message);
   }, [onSignedOut]);
 
   useEffect(() => {
@@ -74,7 +74,7 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
     if (f.kind === 'add') {
       ok = await act('/users', 'POST', { username: f.username, displayName: f.displayName, email: f.email, roleId: Number(f.roleId), password: f.password, requireChange: true }, 'Staff account created.');
     } else if (f.kind === 'edit') {
-      ok = await act(`/users/${f.id}`, 'PATCH', { displayName: f.displayName, email: f.email, ...(f.roleId ? { roleId: Number(f.roleId) } : {}) }, 'Account updated.');
+      ok = await act(`/users/${f.id}`, 'PATCH', { displayName: f.displayName, email: f.email, ...(f.roleId && f.roleId !== f.origRoleId ? { roleId: Number(f.roleId) } : {}) }, 'Account updated.');
     } else {
       ok = await act(`/users/${f.id}/reset-password`, 'POST', { password: f.password, requireChange: f.requireChange }, 'Password reset. They were signed out everywhere.');
     }
@@ -207,7 +207,7 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
                         ) : (
                           <>
                             <button type="button" disabled={busy} className={plain}
-                              onClick={() => setPanel({ kind: 'edit', id: u.id, username: u.username, displayName: u.displayName, email: u.email || '', roleId: String(u.role.id) })}>Edit</button>
+                              onClick={() => setPanel({ kind: 'edit', id: u.id, username: u.username, displayName: u.displayName, email: u.email || '', roleId: String(u.role.id), origRoleId: String(u.role.id) })}>Edit</button>
                             <button type="button" disabled={busy} className={plain}
                               onClick={() => setPanel({ kind: 'reset', id: u.id, username: u.username, password: '', requireChange: true })}>Reset password</button>
                             {u.id !== session.user.id && (
