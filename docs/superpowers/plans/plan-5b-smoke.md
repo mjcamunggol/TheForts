@@ -15,7 +15,7 @@ Run this on the preview after the owner-approved push to `v2-backend`. Nothing i
 - [ ] Sign out, then sign in again. Sign-in works both times.
 - [ ] Session expiry: sign in, wait for the 12-hour limit (or clear the cookie in another tab), then tap any tab. You go to sign-in with "Your session ended. Please sign in again." (no blank tab, no "service unavailable").
 
-- [ ] A plain 403 anywhere shows "You don't have permission to do that." (for example, a role that lacks a permission still sees a tab but is refused by the server).
+- [ ] A plain 403 anywhere shows "You don't have permission to do that." (for example: while a staffer is signed in on one device, untick one of their role's permissions on another; their next action on that tab is refused with this message until they reload).
 - [ ] A role with no tabs at all sees "Your role has no dashboard tabs yet. Ask the owner." and can still Sign Out.
 
 ## Reservations
