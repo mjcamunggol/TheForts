@@ -56,3 +56,11 @@ export async function sessionFor(db, userId) {
 }
 
 export const cookieOf = (token) => ({ [SESSION_COOKIE]: token });
+
+// A non-system role `role-<username>` holding exactly `permissions`, plus a user and live session; returns cookies.
+export async function staffCookie(db, permissions, username = 'staff1') {
+  const id = await seedUser(db, { username, password: 'a-long-password-1', roleName: `role-${username}` });
+  const role = await db.prepare('SELECT id FROM roles WHERE name = ?').bind(`role-${username}`).first('id');
+  for (const k of permissions) await db.prepare('INSERT INTO role_permissions (role_id, permission_key) VALUES (?, ?)').bind(role, k).run();
+  return cookieOf(await sessionFor(db, id));
+}

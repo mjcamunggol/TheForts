@@ -1,0 +1,123 @@
+import { test, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { onRequestGet as list } from '../../functions/api/bookings/index.js';
+import { onRequestGet as detail } from '../../functions/api/bookings/[ref].js';
+import { onRequestGet as activity } from '../../functions/api/bookings/[ref]/activity.js';
+import { createTestDb } from '../helpers/d1.js';
+import { countStatements } from '../helpers/countDb.js';
+import { seedUser, call, sessionFor, cookieOf, staffCookie } from '../helpers/api.js';
+import { bookingEnv, fixedClock, seedBooking } from '../helpers/booking.js';
+
+let restore;
+beforeEach(() => { restore = fixedClock('2026-12-04T02:00:00.000Z'); });
+afterEach(() => restore());
+
+const get = (handler, db, path, cookies, params = {}, env = bookingEnv(db)) => call(handler, { path, method: 'GET', env, cookies, params });
+
+async function setup() {
+  const db = createTestDb();
+  const env = bookingEnv(db);
+  const adminId = await seedUser(db, { username: 'owner', password: 'correct-horse-battery' });
+  const admin = cookieOf(await sessionFor(db, adminId));
+  const a = await seedBooking(db, env, { body: { checkInDate: '2026-12-10' } });
+  const b = await seedBooking(db, env, { body: { checkInDate: '2026-12-20', guestName: 'Maria Clara' } });
+  const c = await seedBooking(db, env, { body: { checkInDate: '2026-12-15' } });
+  return { db, env, admin, a, b, c };
+}
+
+test('list requires bookings.view', async () => {
+  const { db } = await setup();
+  assert.equal((await get(list, db, '/api/bookings')).status, 401);
+  assert.equal((await get(list, db, '/api/bookings', await staffCookie(db, ['calendar.view']))).status, 403);
+});
+
+test('list filters and pages', async () => {
+  const { db, a } = await setup();
+  const view = await staffCookie(db, ['bookings.view']);
+  let body = await (await get(list, db, '/api/bookings?status=PENDING&pageSize=2', view)).json();
+  assert.equal(body.total, 3);
+  assert.equal(body.items.length, 2);
+  assert.deepEqual(body.items.map((i) => i.checkInDate), ['2026-12-20', '2026-12-15']);
+  body = await (await get(list, db, `/api/bookings?q=${a.reference.toLowerCase()}`, view)).json();
+  assert.equal(body.items.length, 1);
+  body = await (await get(list, db, '/api/bookings?q=juan', view)).json();
+  assert.equal(body.total, 2);
+  body = await (await get(list, db, '/api/bookings?q=100%25', view)).json();
+  assert.equal(body.total, 0);
+  assert.equal((await get(list, db, '/api/bookings?q=09170000000', view)).status, 403);
+  assert.equal((await get(list, db, '/api/bookings?q=juan@example.com', view)).status, 403);
+  const contact = await staffCookie(db, ['bookings.view', 'bookings.view_contact'], 'staff2');
+  body = await (await get(list, db, '/api/bookings?q=09170000000', contact)).json();
+  assert.equal(body.total, 3);
+  body = await (await get(list, db, '/api/bookings?q=JUAN@example.com', contact)).json();
+  assert.equal(body.total, 3);
+});
+
+test('list rejects bad filters', async () => {
+  const { db, admin } = await setup();
+  for (const qs of ['status=DONE', 'pageSize=101', 'from=2026-13-01', 'paymentStatus=X', 'source=Y', 'category=z', 'page=0']) {
+    const res = await get(list, db, `/api/bookings?${qs}`, admin);
+    assert.equal(res.status, 422, qs);
+    assert.equal((await res.json()).error.code, 'VALIDATION');
+  }
+});
+
+test('detail gates money, contact and notes', async () => {
+  const { db, admin, a } = await setup();
+  await db.prepare('UPDATE bookings SET internal_notes = ? WHERE id = ?').bind('vip', a.id).run();
+  const final = await db.prepare('SELECT final_price FROM bookings WHERE id = ?').bind(a.id).first('final_price');
+  const view = await staffCookie(db, ['bookings.view']);
+  let body = await (await get(detail, db, `/api/bookings/${a.reference}`, view, { ref: a.reference })).json();
+  for (const k of ['money', 'guestPhone', 'internalNotes']) assert.equal(k in body.booking, false, k);
+  assert.equal('payments' in body, false);
+  body = await (await get(detail, db, `/api/bookings/${a.reference}`, admin, { ref: a.reference })).json();
+  assert.equal(body.booking.money.finalPrice, final);
+  assert.equal(body.booking.guestPhone, '09170000000');
+  assert.equal(body.booking.internalNotes, 'vip');
+  assert.deepEqual(body.payments, []);
+  assert.deepEqual(body.receipts, []);
+  assert.equal(body.redemption, null);
+});
+
+test('detail lists payments with username', async () => {
+  const { db, env, admin } = await setup();
+  const p = await seedBooking(db, env, { amountPaid: 500, body: { checkInDate: '2027-01-10' } });
+  const body = await (await get(detail, db, `/api/bookings/${p.reference}`, admin, { ref: p.reference })).json();
+  assert.equal(body.payments.length, 1);
+  assert.equal(body.payments[0].amount, 500);
+  assert.equal(body.booking.money.amountPaid, 500);
+});
+
+test('activity redacts details', async () => {
+  const { db, admin, a } = await setup();
+  const view = await staffCookie(db, ['bookings.view']);
+  let body = await (await get(activity, db, `/api/bookings/${a.reference}/activity`, view, { ref: a.reference })).json();
+  const created = body.items.find((i) => i.action === 'BOOKING_CREATED');
+  assert.equal('finalPrice' in created.details, false);
+  assert.equal(created.details.source, 'WEBSITE');
+  body = await (await get(activity, db, `/api/bookings/${a.reference}/activity`, admin, { ref: a.reference })).json();
+  assert.ok(body.items.find((i) => i.action === 'BOOKING_CREATED').details.finalPrice > 0);
+  assert.equal(body.pageSize, 25);
+});
+
+test('unknown reference is 404', async () => {
+  const { db, admin } = await setup();
+  for (const h of [detail, activity]) {
+    const res = await get(h, db, '/api/bookings/FORTS-000000', admin, { ref: 'FORTS-000000' });
+    assert.equal(res.status, 404);
+    assert.equal((await res.json()).error.code, 'NOT_FOUND');
+  }
+});
+
+test('statement budgets', async () => {
+  const { db, env, admin, a } = await setup();
+  const run = async (h, path, params) => {
+    const { db: cdb, counter } = countStatements(db);
+    const res = await get(h, db, path, admin, params, { ...env, DB: cdb });
+    assert.equal(res.status, 200);
+    assert.ok(counter.n <= 10, `${path}: ${counter.n}`);
+  };
+  await run(list, '/api/bookings?q=juan');
+  await run(detail, `/api/bookings/${a.reference}`, { ref: a.reference });
+  await run(activity, `/api/bookings/${a.reference}/activity`, { ref: a.reference });
+});

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestDb } from '../helpers/d1.js';
+import { bookingEnv, fixedClock, seedBooking } from '../helpers/booking.js';
 import { countStatements } from '../helpers/countDb.js';
 import { findBooking, bookingOr404, bookingOut, redactDetails } from '../../functions/lib/bookingView.js';
 
@@ -51,4 +52,20 @@ test('findBooking rejects bad refs without querying; bookingOr404 throws', async
   assert.equal(await findBooking(db, ' tf-nope '), null);
   assert.equal(counter.n, 1);
   await assert.rejects(bookingOr404(db, 'TF-NOPE'), (e) => e.status === 404 && e.code === 'NOT_FOUND');
+});
+
+test('redactDetails drops nested money keys but keeps non-money extras', () => {
+  const d = { after: { extras: { gasAmount: 1, singleMattresses: 2 } } };
+  assert.deepEqual(redactDetails(d, { permissions: ['bookings.view'] }), { after: { extras: { singleMattresses: 2 } } });
+});
+
+test('findBooking normalises case and padding and returns package_name', async () => {
+  const db = createTestDb();
+  const restore = fixedClock('2026-12-04T02:00:00.000Z');
+  try {
+    const { reference } = await seedBooking(db, bookingEnv(db));
+    const r = await findBooking(db, `  ${reference.toLowerCase()} `);
+    assert.equal(r.reference, reference);
+    assert.ok(r.package_name);
+  } finally { restore(); }
 });

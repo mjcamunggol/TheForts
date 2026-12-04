@@ -2,6 +2,7 @@
 // D1 statements: 2 (rows + COUNT) + middleware loadAuth 1-3 = max 5.
 import { ApiError, json } from '../lib/http.js';
 import { requirePermission } from '../lib/guard.js';
+import { activityItem } from '../lib/activity.js';
 
 const PAGE_SIZE = 25;
 const bad = (field) => new ApiError(422, 'VALIDATION', `${field} is invalid`, { field });
@@ -40,26 +41,9 @@ export async function onRequestGet(context) {
     db.prepare(`SELECT COUNT(*) AS n FROM activity_log${clause}`).bind(...params).first('n'),
   ]);
   return json({
-    items: rows.results.map((r) => ({
-      id: r.id,
-      action: r.action,
-      actorLabel: r.actor_label,
-      entityType: r.entity_type,
-      entityId: r.entity_id,
-      bookingId: r.booking_id,
-      details: parseDetails(r.details_json),
-      createdAt: r.created_at,
-    })),
+    items: rows.results.map((r) => activityItem(r)),
     page,
     pageSize: PAGE_SIZE,
     total,
   });
-}
-
-function parseDetails(s) {
-  try {
-    return s ? JSON.parse(s) : {};
-  } catch {
-    return {};
-  }
 }

@@ -24,3 +24,23 @@ export function logStmt(db, { bookingId = null, entityType, entityId = null, ent
     .prepare(`INSERT INTO activity_log ${columns} SELECT ?, ?, ${idPart.sql}, ?, ?, ?, ?, ?, ?${when ? ` WHERE ${when.sql}` : ''}`)
     .bind(bookingId, entityType, ...idPart.params, ...tail, ...(when?.params ?? []));
 }
+
+export function parseDetails(s) {
+  try {
+    return s ? JSON.parse(s) : {};
+  } catch {
+    return {};
+  }
+}
+
+// Row shape shared by the global and per-booking activity endpoints.
+export const activityItem = (r, details = parseDetails(r.details_json)) => ({
+  id: r.id,
+  action: r.action,
+  actorLabel: r.actor_label,
+  entityType: r.entity_type,
+  entityId: r.entity_id,
+  bookingId: r.booking_id,
+  details,
+  createdAt: r.created_at,
+});
