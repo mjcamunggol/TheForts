@@ -2,7 +2,7 @@
 // Usage: node scripts/smoke-staff.mjs   (optional env SMOKE_BASE)
 // Prompts in the terminal for the admin username, password (hidden) and the 2FA code or a recovery code.
 // Nothing secret is printed. Creates one walk-in booking, uploads a receipt, signs the waiver, records the
-// deposit, confirms, exercises the gate and operations endpoints, edits the notes, then cancels it, so it leaves no dates blocked.
+// deposit, sells 1 charcoal on it (each run lowers preview charcoal stock by 1; cancelling does not restore stock), confirms, exercises the gate and operations endpoints, edits the notes, then cancels it, so it leaves no dates blocked.
 import { createInterface } from 'node:readline';
 import { randomUUID } from 'node:crypto';
 

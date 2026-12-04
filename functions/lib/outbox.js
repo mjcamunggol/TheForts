@@ -7,7 +7,7 @@ import { renderEmail } from './emailTemplates.js';
 const LEASE_MS = 10 * 60 * 1000;
 const HOUR_MS = 3600 * 1000;
 const MAX_ATTEMPTS = 6;
-// Only these kinds render the gatepass, so only they decrypt it.
+// Only these kinds render the gatepass, so only they build the pass block.
 const GATEPASS_KINDS = new Set(['GUEST_RECEIVED', 'GUEST_TRACKER_LINK', 'GUEST_CONFIRMED', 'GUEST_REMINDER']);
 // SQL fragment (String.raw keeps the backslashes): owner kinds, with an explicit escape for '_'.
 const OWNER_LIKE = String.raw`'OWNER\_%' ESCAPE '\'`;
