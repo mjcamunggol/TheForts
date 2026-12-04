@@ -41,7 +41,7 @@ test('GET returns the booking for canonical, compact lowercase, spaced and digit
   const { raw, env, out } = await seed();
   const { db, counter } = countStatements(raw);
   const base = await (await get({ ...env, DB: db }, out.gatepassCode)).json();
-  assert.ok(counter.n <= 2, `statements: ${counter.n}`); // 1 + middleware
+  assert.ok(counter.n <= 3, `statements: ${counter.n}`); // rate hit + guess check + lookup
   assert.deepEqual(Object.keys(base), KEYS);
   assert.deepEqual(Object.keys(base.breakdown), ['baseAmount', 'upgradeAmount', 'extrasAmount', 'originalPrice', 'discountAmount', 'finalPrice', 'requiredDeposit']);
   assert.equal(base.reference, out.reference);

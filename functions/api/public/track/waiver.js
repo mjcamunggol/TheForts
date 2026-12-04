@@ -16,7 +16,7 @@ export async function onRequestPost({ request, env }) {
   const body = await readJson(request);
   const name = typeof body.signerName === 'string' ? body.signerName.trim() : '';
   if (name.length < 2 || name.length > 100) throw new ApiError(422, 'VALIDATION', 'signerName must be 2 to 100 characters', { field: 'signerName' });
-  const booking = await liveBookingByCode(db, body.code);
+  const booking = await liveBookingByCode(db, body.code, ip);
   if (booking.waiver_signed_at) throw new ApiError(409, 'ALREADY_SIGNED', 'The waiver is already signed');
   const now = clock.now().toISOString();
   const [upd] = await db.batch([

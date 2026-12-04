@@ -3,19 +3,21 @@ import { clock } from '../../../lib/clock.js';
 import { clientIp } from '../../../lib/guard.js';
 import { normalizeGatepassCode } from '../../../lib/gatepass.js';
 import { ApiError, json } from '../../../lib/http.js';
-import { hit } from '../../../lib/rateLimit.js';
+import { guessCheck, guessMiss, hit } from '../../../lib/rateLimit.js';
 import { isOverdue } from '../../../lib/expiry.js';
 
 export async function onRequestGet({ request, env }) {
-  if (!(await hit(env.DB, `pub-track:${clientIp(request)}`, 3600, 120)).allowed) {
+  const ip = clientIp(request);
+  if (!(await hit(env.DB, `pub-track:${ip}`, 3600, 120)).allowed) {
     throw new ApiError(429, 'RATE_LIMITED', 'Too many requests. Please try again later.');
   }
+  await guessCheck(env.DB, ip);
   const code = normalizeGatepassCode(new URL(request.url).searchParams.get('code') || '');
   const row = code && await env.DB.prepare(
     `SELECT b.*, p.name AS package_name,
        (SELECT COUNT(*) FROM booking_receipts r WHERE r.booking_id = b.id AND r.purged_at IS NULL) AS receipts FROM bookings b JOIN packages p ON p.id = b.package_id WHERE b.gatepass_code = ?`
   ).bind(code).first();
-  if (!row) throw new ApiError(404, 'NOT_FOUND', 'Booking not found');
+  if (!row) throw await guessMiss(env.DB, ip, 'Booking not found');
 
   const overdue = isOverdue(row, clock.now().toISOString());
   return json({

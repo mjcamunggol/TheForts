@@ -40,7 +40,7 @@ export async function onRequestPost({ request, env }) {
   const reference = body.reference ?? null;
   if (reference !== null && (typeof reference !== 'string' || reference.length > 100)) throw bad('reference must be at most 100 characters', 'reference');
 
-  const booking = await liveBookingByCode(db, body.code);
+  const booking = await liveBookingByCode(db, body.code, ip);
   if (booking.receipts >= MAX_RECEIPTS) throw new ApiError(409, 'RECEIPT_LIMIT', 'Receipt limit reached for this booking');
   // The count sits in the INSERT so concurrent uploads cannot pass the cap; the log rides on changes() of that INSERT.
   const [ins] = await db.batch([
