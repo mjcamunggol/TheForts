@@ -108,3 +108,33 @@ test('patch validation and state', async () => {
   assert.equal((await res.json()).error.code, 'INVALID_STATE');
   assert.equal((await patch(env, await staffCookie(db, ['operations.view'], 'v'), b.reference, { floaterDepositStatus: 'held' })).status, 403);
 });
+
+const rivalDb = (db, before) => ({ prepare: (s) => db.prepare(s), exec: (s) => db.exec(s), batch: async (st) => { await before(); return db.batch(st); } });
+
+test('patch: a checklist-only PATCH keeps a rival\'s floater and ticks written after our read', async () => {
+  const db = createTestDb();
+  const env = bookingEnv(db);
+  const cookies = await staffCookie(db, ['operations.update']);
+  const b = await seedBooking(db, env, on('2026-12-10'));
+  const rival = () => db.prepare(`UPDATE bookings SET floater_deposit_status = 'held', turnover_checklist_json = '{"pool_skimmed":true}' WHERE id = ?`).bind(b.id).run();
+  const res = await patch({ ...env, DB: rivalDb(db, rival) }, cookies, b.reference, { checklist: { cr_sanitized: true } });
+  assert.equal(res.status, 200);
+  const out = await res.json();
+  assert.equal(out.floaterDepositStatus, 'held');
+  assert.deepEqual([out.checklist.pool_skimmed, out.checklist.cr_sanitized], [true, true]);
+  const row = await db.prepare('SELECT floater_deposit_status f, turnover_checklist_json j FROM bookings WHERE id = ?').bind(b.id).first();
+  assert.equal(row.f, 'held');
+  assert.deepEqual(JSON.parse(row.j), { pool_skimmed: true, cr_sanitized: true });
+});
+
+test('patch: a booking cancelled between read and write is 409 INVALID_STATE, nothing logged', async () => {
+  const db = createTestDb();
+  const env = bookingEnv(db);
+  const cookies = await staffCookie(db, ['operations.update']);
+  const b = await seedBooking(db, env, on('2026-12-10'));
+  const rival = () => db.prepare("UPDATE bookings SET status = 'CANCELLED' WHERE id = ?").bind(b.id).run();
+  const res = await patch({ ...env, DB: rivalDb(db, rival) }, cookies, b.reference, { floaterDepositStatus: 'held' });
+  assert.equal(res.status, 409);
+  assert.equal((await res.json()).error.code, 'INVALID_STATE');
+  assert.equal(await db.prepare("SELECT COUNT(*) n FROM activity_log WHERE action = 'OPERATIONS_UPDATED'").first('n'), 0);
+});

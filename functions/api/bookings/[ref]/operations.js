@@ -1,5 +1,5 @@
 // PATCH /api/bookings/:ref/operations { checklist?, floaterDepositStatus? } (operations.update).
-// D1 statements: read 1 + batch (update + log) 2 + middleware loadAuth 1-3 = max 6.
+// D1 statements: read 1 + batch (update + log + re-read) 3 + middleware loadAuth 1-3 = max 7.
 import { ApiError, json, readJson } from '../../../lib/http.js';
 import { requirePermission, clientIp } from '../../../lib/guard.js';
 import { logStmt } from '../../../lib/activity.js';
@@ -22,7 +22,6 @@ export async function onRequestPatch(context) {
   if (row.status !== 'PENDING' && row.status !== 'CONFIRMED') throw new ApiError(409, 'INVALID_STATE', `This booking is ${row.status}.`, { status: row.status });
 
   const old = checklistOut(row.turnover_checklist_json);
-  const checklist = { ...old, ...patch };
   const before = {};
   const after = {};
   const changedKeys = Object.keys(patch).filter((k) => patch[k] !== old[k]);
@@ -30,20 +29,33 @@ export async function onRequestPatch(context) {
     before.checklist = Object.fromEntries(changedKeys.map((k) => [k, old[k]]));
     after.checklist = Object.fromEntries(changedKeys.map((k) => [k, patch[k]]));
   }
-  const floater = hasFloater ? body.floaterDepositStatus : row.floater_deposit_status;
-  if (floater !== row.floater_deposit_status) {
+  if (hasFloater && body.floaterDepositStatus !== row.floater_deposit_status) {
     before.floaterDepositStatus = row.floater_deposit_status;
-    after.floaterDepositStatus = floater;
+    after.floaterDepositStatus = body.floaterDepositStatus;
   }
+  let saved = row;
   if (Object.keys(after).length) {
-    await db.batch([
-      db.prepare(`UPDATE bookings SET turnover_checklist_json = ?, floater_deposit_status = ? WHERE id = ? AND status IN ('PENDING','CONFIRMED')`)
-        .bind(JSON.stringify(checklist), floater, row.id),
+    // SET only the sent columns and merge the checklist in SQL, so a stale read cannot revert a rival's write.
+    const sets = [];
+    const binds = [];
+    if (hasList) {
+      sets.push("turnover_checklist_json = json_patch(CASE WHEN json_valid(turnover_checklist_json) THEN turnover_checklist_json ELSE '{}' END, ?)");
+      binds.push(JSON.stringify(patch));
+    }
+    if (hasFloater) {
+      sets.push('floater_deposit_status = ?');
+      binds.push(body.floaterDepositStatus);
+    }
+    const [upd, , fresh] = await db.batch([
+      db.prepare(`UPDATE bookings SET ${sets.join(', ')} WHERE id = ? AND status IN ('PENDING','CONFIRMED')`).bind(...binds, row.id),
       logStmt(db, {
         bookingId: row.id, entityType: 'booking', entityId: row.id, action: 'OPERATIONS_UPDATED', actor: auth.user,
         ip: clientIp(context.request), details: { before, after }, when: { sql: 'changes() > 0', params: [] },
       }),
+      db.prepare('SELECT turnover_checklist_json, floater_deposit_status FROM bookings WHERE id = ?').bind(row.id),
     ]);
+    if (!upd.meta.changes) throw new ApiError(409, 'INVALID_STATE', 'This booking can no longer be changed.');
+    saved = fresh.results[0];
   }
-  return json({ reference: row.reference, checklist, floaterDepositStatus: floater });
+  return json({ reference: row.reference, checklist: checklistOut(saved.turnover_checklist_json), floaterDepositStatus: saved.floater_deposit_status });
 }
