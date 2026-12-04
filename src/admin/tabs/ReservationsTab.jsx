@@ -3,6 +3,7 @@ import { api } from '../../api/client.js';
 import { formatPHP } from '../../utils/dateUtils.js';
 import { listQuery, paidLine } from '../lib/bookings.js';
 import MonthCalendar from '../MonthCalendar.jsx';
+import BookingDrawer from '../BookingDrawer.jsx';
 
 const PAGE_SIZE = 25;
 const PILL = {
@@ -52,7 +53,7 @@ function Row({ b, onOpen }) {
   );
 }
 
-export default function ReservationsTab({ session, onSignedOut, onTotal, onOpenBooking, onCreate }) {
+export default function ReservationsTab({ session, onSignedOut, onTotal, onCreate }) {
   const can = (p) => session.permissions.includes(p);
   const [filters, setFilters] = useState({ status: '', q: '', from: '', to: '', page: 1 });
   const [qDraft, setQDraft] = useState('');
@@ -61,6 +62,8 @@ export default function ReservationsTab({ session, onSignedOut, onTotal, onOpenB
   const [cal, setCal] = useState({ days: [], bookings: {} });
   const [day, setDay] = useState('');
   const [error, setError] = useState('');
+  const [openRef, setOpenRef] = useState('');
+  const [reload, setReload] = useState(0);
 
   const fail = (res) => {
     if (res.status === 401) onSignedOut(true);
@@ -78,7 +81,7 @@ export default function ReservationsTab({ session, onSignedOut, onTotal, onOpenB
     });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters]);
+  }, [filters, reload]);
 
   const calendarOn = can('calendar.view');
   useEffect(() => {
@@ -91,7 +94,7 @@ export default function ReservationsTab({ session, onSignedOut, onTotal, onOpenB
     });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [month, calendarOn]);
+  }, [month, calendarOn, reload]);
 
   const set = (patch) => setFilters((f) => ({ ...f, ...patch, page: 1 }));
   const items = list ? list.items : [];
@@ -122,7 +125,7 @@ export default function ReservationsTab({ session, onSignedOut, onTotal, onOpenB
               {dayRefs.map((r) => {
                 const b = cal.bookings[r];
                 return (
-                  <button key={r} type="button" onClick={() => onOpenBooking(r)} className="w-full flex flex-wrap items-center gap-3 p-2.5 rounded-xl hover:bg-[#FAF8F5] border border-[#E6DBC8] text-left cursor-pointer">
+                  <button key={r} type="button" onClick={() => setOpenRef(r)} className="w-full flex flex-wrap items-center gap-3 p-2.5 rounded-xl hover:bg-[#FAF8F5] border border-[#E6DBC8] text-left cursor-pointer">
                     <span className="font-mono font-bold text-[#0B3553]">{r}</span>
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${PILL[b.status] || PILL.PENDING}`}>{b.status}</span>
                     <span className="font-bold">{b.guestName} ({b.guestCount}p)</span>
@@ -166,7 +169,7 @@ export default function ReservationsTab({ session, onSignedOut, onTotal, onOpenB
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {items.map((b) => <Row key={b.reference} b={b} onOpen={onOpenBooking} />)}
+              {items.map((b) => <Row key={b.reference} b={b} onOpen={setOpenRef} />)}
             </tbody>
           </table>
         </div>
@@ -177,6 +180,10 @@ export default function ReservationsTab({ session, onSignedOut, onTotal, onOpenB
         <span>Page {filters.page} of {pages}</span>
         <button type="button" disabled={filters.page >= pages} onClick={() => setFilters((f) => ({ ...f, page: f.page + 1 }))} className="px-3 py-2 rounded-xl border border-[#E6DBC8] disabled:opacity-40 cursor-pointer">Next</button>
       </div>
+      {openRef && (
+        <BookingDrawer reference={openRef} session={session} onSignedOut={onSignedOut}
+          onClose={() => setOpenRef('')} onChanged={() => setReload((n) => n + 1)} />
+      )}
     </div>
   );
 }

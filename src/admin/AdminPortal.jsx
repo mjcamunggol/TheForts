@@ -32,9 +32,6 @@ export default function AdminPortal() {
   const [activeTab, setActiveTab] = useState('');
   const [saveBannerMsg, setSaveBannerMsg] = useState('');
   const [total, setTotal] = useState(null);
-  // Task 6 renders the booking drawer from this reference.
-  // eslint-disable-next-line no-unused-vars
-  const [openRef, setOpenRef] = useState('');
 
   useEffect(() => {
     document.title = 'Staff Dashboard — The Forts Riverside';
@@ -105,7 +102,7 @@ export default function AdminPortal() {
   let body = null;
   switch (current && current.id) {
     case 'reservations':
-      body = <ReservationsTab {...tabProps} onTotal={setTotal} onOpenBooking={setOpenRef} onCreate={() => {}} />;
+      body = <ReservationsTab {...tabProps} onTotal={setTotal} onCreate={() => {}} />;
       break;
     case 'builder':
     case 'promos':
