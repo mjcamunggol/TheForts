@@ -75,6 +75,8 @@ export default function AdminPortal() {
   const onSignedOut = useCallback((msg = '') => {
     setSession(null);
     setActiveTab('');
+    setTotal(null);
+    setGatepassCode('');
     setNotice(msg === true ? SESSION_ENDED : msg);
   }, []);
 
@@ -90,6 +92,7 @@ export default function AdminPortal() {
         key={session ? 'change' : 'login'}
         notice={notice}
         mustChangePassword={Boolean(session)}
+        onSignedOut={onSignedOut}
         onDone={() => {
           setNotice('');
           loadSession();
@@ -145,7 +148,7 @@ export default function AdminPortal() {
               The Forts Riverside • Staff Dashboard
             </span>
             <h1 className="text-xl sm:text-2xl font-brand-serif font-bold">
-              {current.label}
+              {current ? current.label : 'Staff Dashboard'}
             </h1>
           </div>
 
@@ -192,7 +195,7 @@ export default function AdminPortal() {
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
                 className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
-                  current.id === tab.id
+                  current && current.id === tab.id
                     ? 'bg-[#0B3553] text-white shadow-xs'
                     : 'text-slate-600 hover:bg-[#FAF8F5]'
                 }`}
@@ -204,7 +207,11 @@ export default function AdminPortal() {
           })}
         </div>
 
-        {body}
+        {current ? body : (
+          <div className="bg-white rounded-3xl border border-[#E6DBC8] p-8 text-center text-sm text-slate-600">
+            Your role has no dashboard tabs yet. Ask the owner.
+          </div>
+        )}
       </div>
     </div>
   );

@@ -6,7 +6,7 @@ const input = 'w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 t
 const label = 'block text-xs font-bold text-[#0B3553] mb-1';
 
 // Steps: 'login' -> '2fa' -> (recovery) ; 'change' when the account must set a new password.
-export default function SignIn({ onDone, notice = '', mustChangePassword = false }) {
+export default function SignIn({ onDone, onSignedOut, notice = '', mustChangePassword = false }) {
   const [step, setStep] = useState(mustChangePassword ? 'change' : 'login');
   const [sentTo, setSentTo] = useState('');
   const [recovery, setRecovery] = useState(false);
@@ -123,6 +123,16 @@ export default function SignIn({ onDone, notice = '', mustChangePassword = false
             className="text-xs font-bold text-[#1D5B8C] underline cursor-pointer"
           >
             {recovery ? 'Use the emailed code' : 'Use a recovery code'}
+          </button>
+        )}
+        {step === 'change' && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => { setBusy(true); await api('/auth/logout', { method: 'POST' }); onSignedOut(); }}
+            className="text-xs font-bold text-[#1D5B8C] underline cursor-pointer"
+          >
+            Sign out
           </button>
         )}
         {step !== 'change' && (
