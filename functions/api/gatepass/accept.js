@@ -37,7 +37,7 @@ export async function onRequestPost(context) {
       logStmt(db, {
         bookingId: row.id, entityType: 'booking', entityId: row.id, action: 'GATEPASS_ACCEPTED', actor: auth.user, ip: clientIp(context.request),
         details: { guestsAdmitted: guests, bookedGuests: row.guest_count },
-        when: { sql: "EXISTS (SELECT 1 FROM gatepass_admissions WHERE booking_id = ? AND action = 'ACCEPTED' AND reversed_at IS NULL AND created_at = ?)", params: [row.id, now] },
+        when: { sql: 'changes() > 0', params: [] },
       }),
     ]);
   } catch (err) {

@@ -176,3 +176,28 @@ test('accept stays within the statement budget', async () => {
   assert.equal((await acc(bookingEnv(counted), cookies, b.code)).status, 201);
   assert.ok(counter.n <= 15, `accept used ${counter.n}`);
 });
+
+// Runs `before` once, just ahead of the real batch, to simulate a rival acting after our pre-read.
+const rivalEnv = (db, before) => bookingEnv({ prepare: (s) => db.prepare(s), exec: (s) => db.exec(s), batch: async (st) => { await before(); return db.batch(st); } });
+const rivalRow = (db, bookingId) => db.prepare("INSERT INTO gatepass_admissions (booking_id, action, guests_admitted, staff_user_id, created_at) VALUES (?, 'ACCEPTED', 5, (SELECT id FROM users WHERE username = 'gate1'), '2026-12-10T01:00:00.000Z')").bind(bookingId).run();
+
+test('a rival admission landing before our batch hits the unique index: 409 naming the rival, no log', async () => {
+  const { db, env, b, cookies } = await setup(PERMS);
+  const res = await acc(rivalEnv(db, () => rivalRow(db, b.id)), cookies, b.code, 2);
+  assert.equal(res.status, 409);
+  const e = (await res.json()).error;
+  assert.equal(e.code, 'ALREADY_ADMITTED');
+  assert.deepEqual(e.details, { staffUsername: 'gate1', at: '2026-12-10T01:00:00.000Z', guestsAdmitted: 5 });
+  assert.equal(await db.prepare('SELECT COUNT(*) n FROM gatepass_admissions').first('n'), 1);
+  assert.equal(await db.prepare("SELECT COUNT(*) n FROM activity_log WHERE action = 'GATEPASS_ACCEPTED'").first('n'), 0);
+});
+
+test('a 0-row insert never logs, even with a same-millisecond rival admission', async () => {
+  const { db, env, b, cookies } = await setup(PERMS);
+  const res = await acc(rivalEnv(db, async () => {
+    await db.prepare('UPDATE bookings SET gatepass_code = NULL WHERE id = ?').bind(b.id).run();
+    await rivalRow(db, b.id);
+  }), cookies, b.code, 2);
+  assert.equal(res.status, 409);
+  assert.equal(await db.prepare("SELECT COUNT(*) n FROM activity_log WHERE action = 'GATEPASS_ACCEPTED'").first('n'), 0);
+});
