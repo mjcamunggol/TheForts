@@ -23,7 +23,7 @@ export function payBadge(item) {
 
 export function paidLine(item) {
   const o = outstandingOf(item);
-  return item.completedAt && o > 0 ? `Paid ${formatPHP(item.money.amountPaid)} · ${formatPHP(o)} unpaid` : null;
+  return item.completedAt && o > 0 && item.money && typeof item.money.amountPaid === 'number' ? `Paid ${formatPHP(item.money.amountPaid)} · ${formatPHP(o)} unpaid` : null;
 }
 
 export function completeWarning(item) {

@@ -24,6 +24,7 @@ test('booking helpers', () => {
   assert.deepEqual(payBadge({ collectible: 0 }), { label: 'Paid', tone: 'ok' });
   assert.equal(payBadge({}), null);
   assert.equal(paidLine(done), 'Paid ₱4,750 · ₱2,250 unpaid');
+  assert.equal(paidLine({ completedAt: 'x', collectible: 2250 }), null);
   assert.equal(completeWarning(done), '₱2,250 is still unpaid. Complete anyway?');
   assert.equal(completeWarning({ collectible: 0 }), null);
   for (const t of ['', '0', '-5', '2250.50', 'abc']) assert.equal(gateAmountError(t, 2250), 'Enter an amount in whole pesos.');
@@ -54,5 +55,6 @@ test('promo helpers', () => {
   assert.equal(promoSummary({ maxUses: null, validFrom: '2026-12-01', validUntil: '2027-01-31', validDays: null }), 'This code works for: stays checking in Dec 1, 2026 – Jan 31, 2027.');
   assert.equal(promoSummary({ maxUses: null, validFrom: null, validUntil: '2027-03-31', validDays: null }), 'This code works for: stays checking in until Mar 31, 2027.');
   assert.equal(promoSummary({ maxUses: null, validFrom: null, validUntil: null, validDays: null }), 'No limits: this code works any day until you turn it off.');
+  assert.equal(promoSummary({ maxUses: null, validFrom: '2026-12-01', validUntil: null, validDays: [3, 0, 9, 1] }), 'This code works for: stays checking in from Dec 1, 2026 · check-in on Monday, Wednesday.');
   assert.equal(usedLabel({ currentUses: 12, maxUses: null }), 'Used 12×'); assert.equal(usedLabel({ currentUses: 40, maxUses: 40 }), 'Used 40 of 40');
 });

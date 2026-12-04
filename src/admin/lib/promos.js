@@ -18,7 +18,8 @@ export function promoSummary({ maxUses, validFrom, validUntil, validDays }) {
   const parts = [];
   if (maxUses) parts.push(`first ${maxUses} bookings`);
   if (validFrom || validUntil) parts.push(`stays checking in ${range(validFrom, validUntil)}`);
-  if (validDays && validDays.length) parts.push(`check-in on ${validDays.map((d) => DAY_NAMES[d - 1]).join(', ')}`);
+  const days = (validDays || []).filter((d) => d >= 1 && d <= 7).sort((a, b) => a - b);
+  if (days.length) parts.push(`check-in on ${days.map((d) => DAY_NAMES[d - 1]).join(', ')}`);
   return parts.length ? `This code works for: ${parts.join(' · ')}.` : 'No limits: this code works any day until you turn it off.';
 }
 
