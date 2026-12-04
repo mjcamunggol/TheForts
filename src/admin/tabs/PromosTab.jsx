@@ -20,6 +20,13 @@ const limits = (f) => ({
   validDays: f.useDays && f.days.length ? [...f.days].sort((a, b) => a - b) : null
 });
 
+// What a ticked limit still needs; empty when every ticked limit is filled in.
+const missing = (f) => [
+  f.useUses && !(Number(f.maxUses) >= 1) && 'no number of uses yet',
+  f.useRange && !f.validFrom && !f.validUntil && 'no dates picked yet',
+  f.useDays && !f.days.length && 'no day picked yet'
+].filter(Boolean);
+
 export default function PromosTab({ session, onSignedOut, flash }) {
   const canManage = session.permissions.includes('promos.manage');
   const [systemEnabled, setSystemEnabled] = useState(true);
@@ -66,7 +73,7 @@ export default function PromosTab({ session, onSignedOut, flash }) {
   const createCode = async (e) => {
     e.preventDefault();
     const code = codeForm.code.trim().toUpperCase();
-    if (!code) return;
+    if (!code || missing(codeForm).length) return;
     const body = {
       code, discountType: codeForm.discountType, discountValue: Number(codeForm.discountValue),
       minSpend: Number(codeForm.minSpend || 0), ...limits(codeForm)
@@ -202,12 +209,12 @@ export default function PromosTab({ session, onSignedOut, flash }) {
                   )}
                 </div>
 
-                <p className="text-[11px] text-slate-500">{promoSummary(limits(codeForm))}</p>
+                <p className="text-[11px] text-slate-500">{missing(codeForm).length ? `Fill in or untick: ${missing(codeForm).join(' · ')}.` : promoSummary(limits(codeForm))}</p>
               </div>
 
               <button
                 type="submit"
-                disabled={busy}
+                disabled={busy || missing(codeForm).length > 0}
                 className="px-3 py-2 rounded-xl bg-[#0B3553] text-white font-bold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
               >
                 <Plus className="w-3.5 h-3.5" />
