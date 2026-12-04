@@ -1,7 +1,8 @@
 import { ArrowRight, Calendar as CalendarIcon, Sparkles, Tag } from 'lucide-react';
 
 export default function PromosSection({ promos = [], promoSystemEnabled = true, onClaimPromo }) {
-  const activePromos = (promos || []).filter((p) => Number(p.is_active) === 1 || p.is_active === true);
+  // /api/public/bootstrap returns only active cards and omits is_active.
+  const activePromos = (promos || []).filter((p) => p.is_active === undefined || Number(p.is_active) === 1 || p.is_active === true);
 
   return (
     <section id="promos" className="py-14 sm:py-20 bg-[#FAF8F5] border-b border-[#E6DBC8]">
