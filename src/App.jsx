@@ -70,6 +70,8 @@ import {
   getDayRateInfo,
   toDateKey
 } from './utils/dateUtils.js';
+import { api } from './api/client.js';
+import { isSlotFree } from './api/guest.js';
 import {
   apiFetchWithFallback,
   getLocalDemoState,
@@ -91,7 +93,8 @@ export default function App() {
   const MAX_EXTRA_MATTRESSES = 60;
 
   // Live Hydrated CMS + Bookings State from Cloudflare D1 (with local fallback)
-  const [sheetBookings, setSheetBookings] = useState([]);
+  const [takenBlocks, setTakenBlocks] = useState(() => new Set());
+  const [bootstrapError, setBootstrapError] = useState('');
   const [cmsConfig, setCmsConfig] = useState(null);
   const [promosTabList, setPromosTabList] = useState(DEFAULT_PROMOS_TAB);
   const [promoSystemEnabled, setPromoSystemEnabled] = useState(true);
@@ -116,62 +119,35 @@ export default function App() {
     });
   }, [cmsConfig]);
 
-  const fetchBootstrapPayload = useCallback(async () => {
-    return apiFetchWithFallback(
-      '/public/bootstrap',
-      { method: 'GET' },
-      async () => {
-        const local = getLocalDemoState();
-        return {
-          status: 'success',
-          bookings: local.bookings.map((b) => ({
-            bookingId: b.booking_id,
-            status: b.status,
-            category: b.category,
-            packageId: b.package_id,
-            packageName: b.package_name,
-            timeSlot: b.time_slot,
-            checkInDate: b.check_in_date,
-            checkOutDate: b.check_out_date,
-            occupiedDates: Array.isArray(b.occupied_dates)
-              ? b.occupied_dates
-              : JSON.parse(b.occupied_dates || '[]')
-          })),
-          siteConfig: local.siteConfig,
-          promosTab: local.promosTab,
-          promoSystemEnabled: local.promoSystemEnabled !== false
-        };
-      }
-    );
-  }, []);
-
-  const applyBootstrapPayload = useCallback(({ ok, data }) => {
-    if (ok && data) {
-      setSheetBookings(data.bookings || []);
-      if (data.siteConfig && Object.keys(data.siteConfig).length > 0) {
-        setCmsConfig(data.siteConfig);
-      }
-      if (Array.isArray(data.promosTab)) {
-        setPromosTabList(data.promosTab);
-      }
-      setPromoSystemEnabled(data.promoSystemEnabled !== false);
+  const applyBootstrapPayload = useCallback(({ ok, data, error }) => {
+    if (!ok || !data) {
+      setBootstrapError(error?.message || '');
+      return;
     }
+    setBootstrapError('');
+    setTakenBlocks(new Set(data.takenBlocks || []));
+    if (data.siteConfig && Object.keys(data.siteConfig).length > 0) {
+      setCmsConfig(data.siteConfig);
+    }
+    if (Array.isArray(data.promosTab)) {
+      setPromosTabList(data.promosTab);
+    }
+    setPromoSystemEnabled(data.promoSystemEnabled !== false);
   }, []);
 
-  const fetchBootstrapData = useCallback(async () => {
-    const res = await fetchBootstrapPayload();
-    applyBootstrapPayload(res);
-  }, [fetchBootstrapPayload, applyBootstrapPayload]);
+  const refreshBootstrap = useCallback(async () => {
+    applyBootstrapPayload(await api('/public/bootstrap'));
+  }, [applyBootstrapPayload]);
 
   useEffect(() => {
     let cancelled = false;
-    fetchBootstrapPayload().then((res) => {
+    api('/public/bootstrap').then((res) => {
       if (!cancelled) applyBootstrapPayload(res);
     });
     return () => {
       cancelled = true;
     };
-  }, [fetchBootstrapPayload, applyBootstrapPayload]);
+  }, [applyBootstrapPayload]);
 
   // ==========================================================================
   // CONVERSATIONAL, FRIENDLY 3-STEP BOOKING WIZARD STATE
@@ -316,61 +292,11 @@ export default function App() {
 
   const getDateBookingStatus = useCallback(
     (dateKey, pkg) => {
-      if (!sheetBookings || sheetBookings.length === 0) {
-        return { isBlocked: false, statusLabel: null };
-      }
-
-      const cleanTargetDate = dateKey.trim();
-      const nextDayDate = addDaysToKey(cleanTargetDate, 1);
-      const currentSlot = pkg.timeSlot || getPackageTimeSlot(pkg.id, pkg.category, pkg.name);
-
-      for (const b of sheetBookings) {
-        const status = String(b.status || '').trim();
-        if (status !== 'Reserved' && status !== 'Booked' && status !== 'Inquiry') continue;
-        if (!b.occupiedDates || !Array.isArray(b.occupiedDates)) continue;
-
-        const existingSlot =
-          b.timeSlot || getPackageTimeSlot(b.packageId, b.category, b.packageName);
-
-        if (
-          existingSlot === 'overnight' &&
-          b.checkOutDate &&
-          b.checkInDate &&
-          b.checkOutDate.trim() === cleanTargetDate &&
-          b.checkInDate.trim() !== cleanTargetDate
-        ) {
-          if (currentSlot === 'day' || currentSlot === 'event') {
-            return { isBlocked: true, statusLabel: status };
-          }
-          continue;
-        }
-
-        if (
-          currentSlot === 'overnight' &&
-          (existingSlot === 'day' || existingSlot === 'event') &&
-          b.occupiedDates.some((d) => d.trim() === nextDayDate)
-        ) {
-          return {
-            isBlocked: true,
-            statusLabel: `${status} (8AM ${existingSlot === 'day' ? 'Day Tour' : 'Event'} next morning)`
-          };
-        }
-
-        const isDateBlocked = b.occupiedDates.some((d) => d.trim() === cleanTargetDate);
-        if (!isDateBlocked) continue;
-
-        if (
-          (existingSlot === 'day' && currentSlot === 'night') ||
-          (existingSlot === 'night' && currentSlot === 'day')
-        ) {
-          continue;
-        }
-
-        return { isBlocked: true, statusLabel: status };
-      }
-      return { isBlocked: false, statusLabel: null };
+      const slot = pkg.timeSlot || getPackageTimeSlot(pkg.id, pkg.category, pkg.name);
+      const isBlocked = !isSlotFree(takenBlocks, slot, dateKey.trim(), 1);
+      return { isBlocked, statusLabel: isBlocked ? 'Booked' : null };
     },
-    [sheetBookings, getPackageTimeSlot]
+    [takenBlocks, getPackageTimeSlot]
   );
 
   const secondMonthYear = useMemo(
@@ -496,24 +422,7 @@ export default function App() {
       };
     });
 
-    const checkoutDateForOvernight = isMultiDay
-      ? addDaysToKey(selectedDates[0], nightsCount)
-      : null;
-
-    const hasCheckoutMorningClash =
-      isMultiDay &&
-      checkoutDateForOvernight &&
-      sheetBookings.some((b) => {
-        if (b.status !== 'Reserved' && b.status !== 'Booked' && b.status !== 'Inquiry') return false;
-        const bSlot = b.timeSlot || getPackageTimeSlot(b.packageId, b.category);
-        if (bSlot !== 'day' && bSlot !== 'event') return false;
-        return (
-          Array.isArray(b.occupiedDates) &&
-          b.occupiedDates.some((d) => d.trim() === checkoutDateForOvernight)
-        );
-      });
-
-    const allAvailable = nightlyDetails.every((n) => n.available) && !hasCheckoutMorningClash;
+    const allAvailable = nightlyDetails.every((n) => n.available);
     const baseRate = nightlyDetails.reduce((sum, n) => sum + (n.rate || 0), 0);
 
     // Room Tier Upgrade Fee: +₱1,000 PER TIER UP PER NIGHT
@@ -573,9 +482,7 @@ export default function App() {
     selectedDates,
     selectedPackage,
     customHolidays,
-    sheetBookings,
     getDateBookingStatus,
-    getPackageTimeSlot,
     effectiveRoomTierLevel,
     minRequiredRoomTier,
     activeUpgradeRate,
@@ -842,7 +749,7 @@ export default function App() {
         paymongoCheckoutUrl: data.paymongoCheckoutUrl || null
       });
       setSelectedDates([]);
-      fetchBootstrapData();
+      refreshBootstrap();
     } else {
       setBookingSubmitResult({
         status: 'error',
@@ -900,17 +807,7 @@ export default function App() {
                 const nightKey = addDaysToKey(selectedDates[0], i);
                 if (getDateBookingStatus(nightKey, selectedPackage).isBlocked) return false;
               }
-              return !sheetBookings.some((b) => {
-                const status = String(b.status || '').trim();
-                if (!['Reserved', 'Booked', 'Inquiry'].includes(status)) return false;
-                const bSlot =
-                  b.timeSlot || getPackageTimeSlot(b.packageId, b.category, b.packageName);
-                if (bSlot !== 'day' && bSlot !== 'event') return false;
-                return (
-                  Array.isArray(b.occupiedDates) &&
-                  b.occupiedDates.some((d) => d.trim() === dayItem.dateKey.trim())
-                );
-              });
+              return true;
             })();
 
           return (
@@ -1472,10 +1369,10 @@ export default function App() {
                       )}
                     </div>
 
-                    {dateLimitNotice && (
+                    {(dateLimitNotice || bootstrapError) && (
                       <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center gap-2">
                         <AlertCircle className="w-4 h-4 shrink-0" />
-                        <span>{dateLimitNotice}</span>
+                        <span>{dateLimitNotice || bootstrapError}</span>
                       </div>
                     )}
 
