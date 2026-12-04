@@ -38,7 +38,9 @@ export async function onRequestPost(context) {
 
   const now = clock.now().toISOString();
   const cond = { sql: "id = ? AND status = 'PENDING' AND (amount_paid >= required_deposit OR ?)", params: [b.id, hasReason ? 1 : 0] };
-  const stmts = redeeming ? redeemPromoStmts(db, { cond, promoId: b.promo_id, now }) : [];
+  // Redeem only if the promo is still what we read: a concurrent price override or promo change skips it.
+  const redeemCond = { sql: `${cond.sql} AND price_overridden = 0 AND promo_code = ?`, params: [...cond.params, b.promo_code] };
+  const stmts = redeeming ? redeemPromoStmts(db, { cond: redeemCond, promoId: b.promo_id, now }) : [];
   stmts.push(db.prepare(`UPDATE bookings SET status = 'CONFIRMED', confirmed_at = ?, expires_at = NULL, updated_at = ? WHERE ${cond.sql}`)
     .bind(now, now, ...cond.params));
   const updateIdx = stmts.length - 1;
