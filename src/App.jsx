@@ -87,7 +87,7 @@ export default function App() {
   const MAX_ADDITIONAL_HEADS = 60;
   const MAX_EXTRA_MATTRESSES = 60;
 
-  // Live Hydrated CMS + Bookings State from Cloudflare D1 (with local fallback)
+  // Live Hydrated CMS + Bookings State from Cloudflare D1 (live API; no demo data)
   const [takenBlocks, setTakenBlocks] = useState(() => new Set());
   const [bootstrapError, setBootstrapError] = useState('');
   const [cmsConfig, setCmsConfig] = useState(null);
@@ -196,6 +196,7 @@ export default function App() {
   const [serverQuote, setServerQuote] = useState(null);
   // P5a-D6: one Idempotency-Key per open modal, reused by every submit, dropped on close.
   const idempotencyKeyRef = useRef(null);
+  const submitStartedRef = useRef(false);
 
   // Auto-match the right Resort Package from (resortScheduleMode + guestCount)!
   const selectedPackage = useMemo(() => {
@@ -524,6 +525,11 @@ export default function App() {
     const clean = String(rawCode || '').trim().toUpperCase();
     if (!clean) return;
     setPromoFeedback('');
+    if (!checkInDateKey) {
+      setPromoCodeInput(clean);
+      setPromoFeedback('Pick your dates first, then tap Apply.');
+      return;
+    }
 
     const { ok, data, error } = await api('/public/quote', {
       method: 'POST',
@@ -541,6 +547,17 @@ export default function App() {
     }
   };
 
+  // Claiming from the Promos tab changes the selection first; the effect below applies the code
+  // on the render that has the new package, so the quote prices the right selection.
+  const [pendingPromoCode, setPendingPromoCode] = useState('');
+  useEffect(() => {
+    if (!pendingPromoCode) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot trigger, cleared right away
+    applyPromoCodeByString(pendingPromoCode);
+    setPendingPromoCode('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingPromoCode, selectedPackage, selectedDates]);
+
   const handleClaimPromoFromTab = (promoCard) => {
     setSelectedBookingType('resort');
     if (promoCard.target_package_id === 'day-tour') setResortScheduleMode('day');
@@ -550,7 +567,7 @@ export default function App() {
     setWizardStep(3);
     if (promoCard.promo_code && promoSystemEnabled) {
       setPromoCodeInput(promoCard.promo_code);
-      setTimeout(() => applyPromoCodeByString(promoCard.promo_code), 60);
+      setPendingPromoCode(promoCard.promo_code);
     }
     document.getElementById('booking-calendar')?.scrollIntoView({ behavior: 'smooth' });
   };
@@ -599,6 +616,7 @@ export default function App() {
       return;
     }
 
+    submitStartedRef.current = true;
     setIsSubmittingBooking(true);
     setBookingSubmitResult(null);
 
@@ -655,6 +673,7 @@ export default function App() {
   const openBookingModal = async () => {
     const key = crypto.randomUUID();
     idempotencyKeyRef.current = key;
+    submitStartedRef.current = false;
     setServerQuote(null);
     setBookingSubmitResult(null);
     setBookingModalOpen(true);
@@ -662,7 +681,7 @@ export default function App() {
       method: 'POST',
       body: bookingRequest(currentSelection(appliedPromo?.code))
     });
-    if (idempotencyKeyRef.current !== key) return; // modal closed meanwhile
+    if (idempotencyKeyRef.current !== key || submitStartedRef.current) return; // closed or already submitting
     if (!ok) {
       setBookingSubmitResult({ status: 'error', message: error.message });
     } else if (data.available === false) {
@@ -2499,6 +2518,10 @@ export default function App() {
 
             {bookingSubmitResult?.status === 'success' ? (
               <div className="p-6 sm:p-7 text-center space-y-4 max-h-[82vh] overflow-y-auto">
+                <span className="font-mono text-xs font-extrabold tracking-widest text-[#0B3553]">
+                  {bookingSubmitResult.bookingId}
+                </span>
+
                 <h4 className="text-2xl font-brand-serif font-bold text-[#0B3553]">
                   {bookingSubmitResult.isEvent
                     ? 'Event Inquiry Logged!'

@@ -19,30 +19,34 @@ function loadScript() {
 }
 
 // Invisible challenge in an off-screen container (P5a-D1). Tokens are single-use,
-// so the widget is reset after each one.
+// so the widget is reset after each one. The 15 s limit covers script load too.
 export async function getTurnstileToken() {
-  const turnstile = await loadScript();
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('turnstile timeout')), TIMEOUT_MS);
+  });
   const box = document.createElement('div');
-  box.style.cssText = 'position:fixed;left:-10000px;top:0';
-  document.body.appendChild(box);
   let widgetId;
+  let turnstile;
   try {
-    return await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('turnstile timeout')), TIMEOUT_MS);
-      const done = (fn, v) => {
-        clearTimeout(timer);
-        fn(v);
-      };
-      widgetId = turnstile.render(box, {
-        sitekey: SITE_KEY,
-        execution: 'execute',
-        appearance: 'interaction-only',
-        callback: (token) => done(resolve, token),
-        'error-callback': () => done(reject, new Error('turnstile error'))
-      });
-      turnstile.execute(widgetId);
-    });
+    turnstile = await Promise.race([loadScript(), timeout]);
+    box.style.cssText = 'position:fixed;left:-10000px;top:0';
+    document.body.appendChild(box);
+    return await Promise.race([
+      new Promise((resolve, reject) => {
+        widgetId = turnstile.render(box, {
+          sitekey: SITE_KEY,
+          execution: 'execute',
+          appearance: 'interaction-only',
+          callback: resolve,
+          'error-callback': () => reject(new Error('turnstile error'))
+        });
+        turnstile.execute(widgetId);
+      }),
+      timeout
+    ]);
   } finally {
+    clearTimeout(timer);
     if (widgetId !== undefined) {
       try {
         turnstile.reset(widgetId);
