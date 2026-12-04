@@ -2,7 +2,7 @@
 // Usage: node scripts/smoke-staff.mjs   (optional env SMOKE_BASE)
 // Prompts in the terminal for the admin username, password (hidden) and the 2FA code or a recovery code.
 // Nothing secret is printed. Creates one walk-in booking, uploads a receipt, signs the waiver, records the
-// deposit, confirms, edits the notes, then cancels it, so it leaves no dates blocked.
+// deposit, confirms, exercises the gate and operations endpoints, edits the notes, then cancels it, so it leaves no dates blocked.
 import { createInterface } from 'node:readline';
 import { randomUUID } from 'node:crypto';
 
@@ -106,6 +106,19 @@ check('payment retry → 200 same payment', r.status === 200 && r.data?.payment?
 r = await call('POST', `/api/bookings/${ref}/confirm`, {});
 check('confirm → CONFIRMED', r.status === 200 && r.data?.status === 'CONFIRMED', r);
 
+r = await call('POST', '/api/gatepass/validate', { code: ref });
+check('gatepass validate → OUTSIDE_WINDOW', r.status === 200 && r.data?.verdict === 'OUTSIDE_WINDOW', r);
+r = await call('GET', `/api/public/qr.png?code=${ref}`);
+check('qr.png → 200 image/png', r.status === 200 && r.type.startsWith('image/png'), r);
+r = await call('GET', `/api/operations/arrivals?from=${checkInDate}`);
+check('arrivals lists the booking', r.status === 200 && Array.isArray(r.data?.items) && r.data.items.some((i) => i.reference === ref), r);
+r = await call('PATCH', `/api/bookings/${ref}/operations`, { floaterDepositStatus: 'held' });
+check('floater deposit → held', r.status === 200 && r.data?.floaterDepositStatus === 'held', r);
+r = await call('POST', `/api/bookings/${ref}/addons`, { itemKey: 'charcoal', qty: 1 });
+check('add-on charcoal → 201', r.status === 201, r);
+r = await call('POST', `/api/bookings/${ref}/complete`, {});
+check('complete future stay → 422 NOT_STARTED', r.status === 422 && r.data?.error?.code === 'NOT_STARTED', r);
+
 r = await call('PATCH', `/api/bookings/${ref}`, { internalNotes: 'Staff smoke test booking' });
 check('edit notes → 200', r.status === 200 && r.data?.booking?.reference === ref, r);
 
@@ -114,6 +127,10 @@ check('activity history', r.status === 200 && Array.isArray(r.data?.items) && r.
 
 r = await call('POST', `/api/bookings/${ref}/cancel`, { reason: 'Smoke test cleanup' });
 check('cancel → CANCELLED', r.status === 200 && r.data?.status === 'CANCELLED', r);
+r = await call('GET', `/api/public/qr.png?code=${ref}`);
+check('qr.png after cancel → 404', r.status === 404, r);
+r = await call('POST', '/api/gatepass/validate', { code: ref });
+check('validate after cancel → NOT_FOUND', r.status === 200 && r.data?.verdict === 'NOT_FOUND', r);
 
 r = await call('GET', '/api/email-outbox');
 check('dead-email list readable', r.status === 200 && Array.isArray(r.data?.items), r);
