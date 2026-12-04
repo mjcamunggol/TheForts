@@ -66,7 +66,13 @@ export async function seedBooking(db, env, { status = 'PENDING', amountPaid = 0,
   const results = await db.batch(stmts);
   const id = results[stmts.bookingIndex].meta.last_row_id;
   if (status !== 'PENDING') {
-    await db.prepare('UPDATE bookings SET status = ?, confirmed_at = ?, expires_at = NULL WHERE id = ?').bind(status, now, id).run();
+    await db.prepare('UPDATE bookings SET status = ?, confirmed_at = ?, expires_at = NULL WHERE id = ?').bind(status, status === 'CONFIRMED' ? now : null, id).run();
+  }
+  if (status === 'CANCELLED' || status === 'EXPIRED') {
+    await db.batch([
+      db.prepare('DELETE FROM booking_slots WHERE booking_id = ?').bind(id),
+      db.prepare('UPDATE bookings SET gatepass_hash = NULL, gatepass_enc = NULL WHERE id = ?').bind(id),
+    ]);
   }
   if (amountPaid > 0) {
     await db.batch([
