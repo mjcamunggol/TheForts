@@ -1,0 +1,117 @@
+import { test, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { onRequestPost as addAddon } from '../../functions/api/bookings/[ref]/addons.js';
+import { onRequestGet as activity } from '../../functions/api/bookings/[ref]/activity.js';
+import { onRequestPut as putSettings } from '../../functions/api/settings.js';
+import { createTestDb } from '../helpers/d1.js';
+import { countStatements } from '../helpers/countDb.js';
+import { call, staffCookie } from '../helpers/api.js';
+import { bookingEnv, fixedClock, seedBooking } from '../helpers/booking.js';
+
+let restore;
+beforeEach(() => { restore = fixedClock('2026-12-10T01:00:00.000Z'); });
+afterEach(() => restore());
+
+const add = (env, cookies, ref, body) => call(addAddon, { path: `/api/bookings/${ref}/addons`, method: 'POST', body, env, cookies, params: { ref } });
+const setup = async (opts = {}, perms = ['pos.add', 'payments.view', 'bookings.view']) => {
+  const db = createTestDb();
+  const env = bookingEnv(db);
+  const b = await seedBooking(db, env, { status: 'CONFIRMED', ...opts });
+  return { db, env, b, cookies: await staffCookie(db, perms) };
+};
+const row = (db, id) => db.prepare('SELECT onsite_addons_total, payment_status FROM bookings WHERE id = ?').bind(id).first();
+const stock = (db, k) => db.prepare('SELECT stock_count FROM inventory_items WHERE item_key = ?').bind(k).first('stock_count');
+
+test('add ice box x2: line, total and stock', async () => {
+  const { db, env, b, cookies } = await setup();
+  const res = await add(env, cookies, b.reference, { itemKey: 'ice-box', qty: 2 });
+  assert.equal(res.status, 201);
+  const out = await res.json();
+  assert.equal(out.addon.lineTotal, 420);
+  assert.equal(out.addon.unitPrice, 210);
+  assert.equal(out.addon.addedBy, 'staff1');
+  assert.equal(out.paymentStatus, 'UNPAID');
+  assert.equal((await row(db, b.id)).onsite_addons_total, 420);
+  assert.equal(await stock(db, 'ice-box'), 8);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM activity_log WHERE action = 'POS_ADDED'").first('n')), 1);
+});
+
+test('a PAID booking becomes PARTIALLY_PAID; collectible-only role sees the balance', async () => {
+  const { db, env, b } = await setup({ amountPaid: 1 });
+  const due = await db.prepare('SELECT final_price FROM bookings WHERE id = ?').bind(b.id).first('final_price');
+  await db.prepare("UPDATE bookings SET amount_paid = final_price, payment_status = 'PAID' WHERE id = ?").bind(b.id).run();
+  await db.prepare('DELETE FROM payments WHERE booking_id = ?').bind(b.id).run();
+  await db.prepare("INSERT INTO payments (booking_id, kind, amount, method, paid_on, created_at) VALUES (?, 'PAYMENT', ?, 'CASH', '2026-12-10', '2026-12-10T00:00:00.000Z')").bind(b.id, due).run();
+  const cookies = await staffCookie(db, ['pos.add', 'operations.collectible'], 'coll');
+  const res = await add(env, cookies, b.reference, { itemKey: 'charcoal', qty: 1 });
+  assert.equal(res.status, 201);
+  const out = await res.json();
+  assert.equal(out.collectible, 20);
+  assert.ok(!('unitPrice' in out.addon) && !('lineTotal' in out.addon) && !('paymentStatus' in out));
+  assert.equal((await row(db, b.id)).payment_status, 'PARTIALLY_PAID');
+});
+
+test('client price is ignored', async () => {
+  const { db, env, b, cookies } = await setup();
+  const res = await add(env, cookies, b.reference, { itemKey: 'charcoal', qty: 1, unitPrice: 1, lineTotal: 1 });
+  assert.equal((await res.json()).addon.unitPrice, 20);
+  assert.equal((await row(db, b.id)).onsite_addons_total, 20);
+});
+
+test('stock clamps at 0; item without inventory key changes no stock', async () => {
+  const { db, env, b, cookies } = await setup();
+  await add(env, cookies, b.reference, { itemKey: 'lpg-cooking', qty: 5 });
+  assert.equal(await stock(db, 'lpg-tank'), 0);
+  const before = await db.prepare('SELECT item_key, stock_count FROM inventory_items ORDER BY item_key').all();
+  assert.equal((await add(env, cookies, b.reference, { itemKey: 'extra-guest-day', qty: 1 })).status, 201);
+  assert.deepEqual((await db.prepare('SELECT item_key, stock_count FROM inventory_items ORDER BY item_key').all()).results, before.results);
+});
+
+test('rejections: PENDING 409, unknown 422, qty 51 422, no permission 403, missing 404', async () => {
+  const { db, env, b, cookies } = await setup();
+  const pending = await seedBooking(db, env, { status: 'PENDING', body: { checkInDate: '2026-12-20' } });
+  assert.equal((await add(env, cookies, pending.reference, { itemKey: 'charcoal', qty: 1 })).status, 409);
+  const unknown = await add(env, cookies, b.reference, { itemKey: 'nope', qty: 1 });
+  assert.equal(unknown.status, 422);
+  assert.equal((await unknown.json()).error.code, 'UNKNOWN_ITEM');
+  assert.equal((await add(env, cookies, b.reference, { itemKey: 'charcoal', qty: 51 })).status, 422);
+  assert.equal((await add(env, cookies, b.reference, { itemKey: 'charcoal', qty: 0 })).status, 422);
+  const none = await staffCookie(db, ['payments.view'], 'nopos');
+  assert.equal((await add(env, none, b.reference, { itemKey: 'charcoal', qty: 1 })).status, 403);
+  assert.equal((await add(env, cookies, 'NOPE', { itemKey: 'charcoal', qty: 1 })).status, 404);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM booking_addons').first('n')), 0);
+});
+
+test('activity: POS_ADDED money hidden without payments.view', async () => {
+  const { db, env, b, cookies } = await setup();
+  await add(env, cookies, b.reference, { itemKey: 'ice-box', qty: 2 });
+  const low = await staffCookie(db, ['bookings.view'], 'low');
+  const res = await call(activity, { path: `/api/bookings/${b.reference}/activity`, method: 'GET', env, cookies: low, params: { ref: b.reference } });
+  const raw = await res.text();
+  assert.equal(res.status, 200);
+  assert.ok(raw.includes('POS_ADDED'));
+  assert.ok(!raw.includes('unitPrice') && !raw.includes('lineTotal'));
+  const full = await call(activity, { path: `/api/bookings/${b.reference}/activity`, method: 'GET', env, cookies, params: { ref: b.reference } });
+  assert.ok((await full.text()).includes('lineTotal'));
+});
+
+test('pos_catalog setting: duplicate itemKey 422; valid list is used by the next add', async () => {
+  const { db, env, b, cookies } = await setup();
+  const admin = await staffCookie(db, ['site.manage'], 'adm');
+  const put = (value) => call(putSettings, { path: '/api/settings', method: 'PUT', body: { key: 'pos_catalog', value }, env, cookies: admin });
+  const item = { itemKey: 'charcoal', label: 'Charcoal', unitPrice: 20, inventoryKey: 'charcoal' };
+  assert.equal((await put([item, item])).status, 422);
+  assert.equal((await put([])).status, 422);
+  assert.equal((await put([{ ...item, unitPrice: -1 }])).status, 422);
+  assert.equal((await put([{ ...item, itemKey: 'Bad Key' }])).status, 422);
+  assert.equal((await put([{ ...item, inventoryKey: undefined }])).status, 422);
+  assert.equal((await put([{ ...item, unitPrice: 35 }])).status, 200);
+  assert.equal((await (await add(env, cookies, b.reference, { itemKey: 'charcoal', qty: 1 })).json()).addon.unitPrice, 35);
+});
+
+test('budget', async () => {
+  const { db, env, b, cookies } = await setup();
+  const { db: cdb, counter } = countStatements(db);
+  assert.equal((await add({ ...env, DB: cdb }, cookies, b.reference, { itemKey: 'ice-box', qty: 1 })).status, 201);
+  assert.ok(counter.n <= 15, String(counter.n));
+});

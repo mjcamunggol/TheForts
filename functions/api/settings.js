@@ -43,7 +43,23 @@ function roomTiers(x) {
   });
 }
 
+const KEY_RE = /^[a-z0-9-]{1,40}$/;
+function posCatalog(x) {
+  if (!Array.isArray(x) || x.length < 1 || x.length > 50) throw bad('value must be 1 to 50 items');
+  const seen = new Set();
+  return x.map((t) => {
+    if (!isObject(t)) throw bad('each item must be an object');
+    const itemKey = v.string(t.itemKey, 'itemKey', { max: 40 });
+    if (!KEY_RE.test(itemKey)) throw bad('itemKey must be lowercase letters, digits and dashes', 'itemKey');
+    if (seen.has(itemKey)) throw bad(`duplicate itemKey ${itemKey}`, 'itemKey');
+    seen.add(itemKey);
+    if (t.inventoryKey !== null && !(typeof t.inventoryKey === 'string' && KEY_RE.test(t.inventoryKey))) throw bad('inventoryKey must be a key or null', 'inventoryKey');
+    return { itemKey, label: v.string(t.label, 'label', { max: 80 }), unitPrice: v.int(t.unitPrice, 'unitPrice', { min: 0, max: 100000 }), inventoryKey: t.inventoryKey };
+  });
+}
+
 const VALIDATORS = {
+  pos_catalog: posCatalog,
   room_upgrade_rate: (x) => v.int(x, 'value', { min: 0, max: 100000 }),
   holidays,
   room_tiers: roomTiers,
