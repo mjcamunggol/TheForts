@@ -13,6 +13,10 @@ export function manilaToday(date = clock.now()) {
   return keyOf(new Date(date.getTime() + MANILA_OFFSET_MS));
 }
 
+export function manilaHour(date = clock.now()) {
+  return new Date(date.getTime() + MANILA_OFFSET_MS).getUTCHours();
+}
+
 export function isDateKey(s) {
   if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   return keyOf(parseKey(s)) === s;

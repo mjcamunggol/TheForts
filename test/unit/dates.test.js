@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { manilaToday, isDateKey, addDays, dayOfWeek, formatDateLabel, formatManilaDateTime, formatTimeLabel } from '../../functions/lib/dates.js';
+import { manilaHour, manilaToday, isDateKey, addDays, dayOfWeek, formatDateLabel, formatManilaDateTime, formatTimeLabel } from '../../functions/lib/dates.js';
 import { clock } from '../../functions/lib/clock.js';
 import { BUILTIN_PH_HOLIDAYS } from '../../functions/lib/holidays.js';
 import { DEFAULT_PH_HOLIDAYS } from '../../src/data/bookingData.js';
@@ -35,4 +35,9 @@ test('labels', () => {
 });
 test('built-in holidays match v2 (drift guard)', () => {
   assert.deepEqual(BUILTIN_PH_HOLIDAYS, DEFAULT_PH_HOLIDAYS);
+});
+test('manilaHour is the Manila clock hour', () => {
+  assert.equal(manilaHour(new Date('2026-12-04T01:00:00Z')), 9);
+  assert.equal(manilaHour(new Date('2026-12-04T15:59:00Z')), 23);
+  assert.equal(manilaHour(new Date('2026-12-04T16:00:00Z')), 0);
 });

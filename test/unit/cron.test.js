@@ -4,7 +4,7 @@ import { createTestDb } from '../helpers/d1.js';
 import { stubFetch } from '../helpers/fetchStub.js';
 import { countStatements } from '../helpers/countDb.js';
 import { seedUser } from '../helpers/api.js';
-import { bookingEnv } from '../helpers/booking.js';
+import { bookingEnv, seedBooking } from '../helpers/booking.js';
 import { clock } from '../../functions/lib/clock.js';
 import cron, { runCron } from '../../workers/cron/index.js';
 
@@ -49,7 +49,7 @@ test('runCron expires, emails and purges', async () => {
   const id = await seedHold(db, 'F-1', '2026-12-10');
   await seedPurgeRows(db);
   const out = await runCron(envFor(db));
-  assert.deepEqual(out, { expired: 1, sent: 2, failed: 0 });
+  assert.deepEqual(out, { expired: 1, sent: 2, failed: 0, reminders: 0, reviews: 0, receiptsPurged: 0 });
   assert.equal((await db.prepare('SELECT status FROM bookings WHERE id = ?').bind(id).first()).status, 'EXPIRED');
   assert.equal(stub.calls.length, 2);
   assert.deepEqual(await ids(db, 'SELECT bucket FROM rate_limits'), ['cur']);
@@ -64,7 +64,7 @@ test('second run does nothing new', async () => {
   const n = async () => [await ids(db, 'SELECT id FROM activity_log'), await ids(db, 'SELECT id FROM email_outbox')];
   const before = await n();
   stub.calls.length = 0;
-  assert.deepEqual(await runCron(envFor(db)), { expired: 0, sent: 0, failed: 0 });
+  assert.deepEqual(await runCron(envFor(db)), { expired: 0, sent: 0, failed: 0, reminders: 0, reviews: 0, receiptsPurged: 0 });
   assert.deepEqual(await n(), before);
   assert.equal(stub.calls.length, 0);
 });
@@ -85,10 +85,91 @@ test('budget: at most 45 statements and 15 sends', async () => {
   assert.ok(counter.n <= 45, `statements: ${counter.n}`);
 });
 
+const at = (isoStr) => { clock.now = () => new Date(isoStr); };
+const outboxOf = (db, kind) => db.prepare('SELECT dedupe_key FROM email_outbox WHERE kind = ?').bind(kind).all().then((r) => r.results.map((x) => x.dedupe_key));
+// Blocks are irrelevant here; dropping them lets several stays share dates.
+const seedStay = async (db, over = {}) => {
+  const b = await seedBooking(db, envFor(db), { status: 'CONFIRMED', ...over });
+  await db.prepare('DELETE FROM booking_slots WHERE booking_id = ?').bind(b.id).run();
+  return b;
+};
+
+test('reminder at 09:00 Manila', async () => {
+  const db = await createTestDb();
+  at('2026-12-01T00:00:00Z');
+  const { id } = await seedStay(db, { body: { checkInDate: '2026-12-05' } });
+  await seedStay(db, { status: 'PENDING', body: { checkInDate: '2026-12-05', guestEmail: 'p@example.com' } });
+  at('2026-12-04T00:30:00Z');
+  assert.equal((await runCron(envFor(db))).reminders, 0);
+  at('2026-12-04T01:00:00Z');
+  assert.equal((await runCron(envFor(db))).reminders, 1);
+  assert.deepEqual(await outboxOf(db, 'GUEST_REMINDER'), [`booking:${id}:GUEST_REMINDER:2026-12-05`]);
+  assert.equal((await runCron(envFor(db))).reminders, 0);
+  assert.equal((await outboxOf(db, 'GUEST_REMINDER')).length, 1);
+});
+
+test('moved booking gets a new reminder', async () => {
+  const db = await createTestDb();
+  at('2026-12-01T00:00:00Z');
+  const { id } = await seedStay(db, { body: { checkInDate: '2026-12-05' } });
+  at('2026-12-04T01:00:00Z');
+  await runCron(envFor(db));
+  await db.prepare("UPDATE bookings SET check_in_date = '2026-12-06' WHERE id = ?").bind(id).run();
+  at('2026-12-05T01:00:00Z');
+  assert.equal((await runCron(envFor(db))).reminders, 1);
+  assert.equal((await outboxOf(db, 'GUEST_REMINDER')).length, 2);
+});
+
+test('no guest emails for a booking without an email address', async () => {
+  const db = await createTestDb();
+  at('2026-12-01T00:00:00Z');
+  const a = await seedStay(db, { body: { checkInDate: '2026-12-05' } });
+  const b = await seedStay(db, { body: { checkInDate: '2026-12-05', guestEmail: 'x@example.com' } });
+  await db.prepare('UPDATE bookings SET guest_email = NULL WHERE id = ?').bind(a.id).run();
+  await db.prepare("UPDATE bookings SET guest_email = '', check_out_date = '2026-12-04' WHERE id = ?").bind(b.id).run();
+  await db.prepare("UPDATE bookings SET check_out_date = '2026-12-04' WHERE id = ?").bind(a.id).run();
+  at('2026-12-04T12:30:00Z');
+  const out = await runCron(envFor(db));
+  assert.equal(out.reminders, 0);
+  assert.equal(out.reviews, 0);
+});
+
+test('review at 20:00 Manila on checkout day', async () => {
+  const db = await createTestDb();
+  at('2026-12-01T00:00:00Z');
+  const { id } = await seedStay(db, { body: { checkInDate: '2026-12-03', nights: 1 } });
+  await db.prepare("UPDATE bookings SET check_out_date = '2026-12-04' WHERE id = ?").bind(id).run();
+  at('2026-12-04T11:30:00Z');
+  assert.equal((await runCron(envFor(db))).reviews, 0);
+  at('2026-12-04T12:00:00Z');
+  assert.equal((await runCron(envFor(db))).reviews, 1);
+  assert.deepEqual(await outboxOf(db, 'GUEST_REVIEW'), [`booking:${id}:GUEST_REVIEW:2026-12-04`]);
+});
+
+test('receipt purge after 60 days', async () => {
+  const db = await createTestDb();
+  at('2026-12-04T03:00:00Z');
+  const old = await seedStay(db);
+  const recent = await seedStay(db, { body: { guestEmail: 'r@example.com' } });
+  await db.prepare("UPDATE bookings SET check_out_date = '2026-10-01' WHERE id = ?").bind(old.id).run();
+  await db.prepare("UPDATE bookings SET check_out_date = '2026-10-10' WHERE id = ?").bind(recent.id).run();
+  for (const id of [old.id, recent.id]) {
+    await db.prepare("INSERT INTO booking_receipts (booking_id, mime, data, size, uploaded_at) VALUES (?, 'image/png', x'0102', 2, '2026-10-01T00:00:00Z')").bind(id).run();
+  }
+  assert.equal((await runCron(envFor(db))).receiptsPurged, 1);
+  const r = (id) => db.prepare('SELECT data, purged_at FROM booking_receipts WHERE booking_id = ?').bind(id).first();
+  const o = await r(old.id);
+  assert.equal(o.data, null);
+  assert.equal(o.purged_at, '2026-12-04T03:00:00.000Z');
+  const n = await r(recent.id);
+  assert.notEqual(n.data, null);
+  assert.equal(n.purged_at, null);
+});
+
 test('scheduled hands runCron to waitUntil', async () => {
   const db = await createTestDb();
   await seedHold(db, 'F-1', '2026-12-10');
   let p;
   cron.scheduled({}, envFor(db), { waitUntil: (x) => { p = x; } });
-  assert.deepEqual(await p, { expired: 1, sent: 2, failed: 0 });
+  assert.deepEqual(await p, { expired: 1, sent: 2, failed: 0, reminders: 0, reviews: 0, receiptsPurged: 0 });
 });

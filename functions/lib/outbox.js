@@ -21,7 +21,7 @@ export function enqueueStmt(db, { kind, recipient, ownerEmail, whereSql, params 
   const payId = '(SELECT MAX(id) FROM payments WHERE booking_id = b.id)';
   const sql = `INSERT INTO email_outbox (dedupe_key, kind, booking_id, payment_id, to_email, to_name, created_at, next_attempt_at)
     SELECT 'booking:' || b.id || ':' || ?${latestPayment ? ` || ':' || ${payId}` : ' || ?'}, ?, b.id, ${latestPayment ? payId : 'NULL'}, ${toEmail}, ${toName}, ?, ?
-    FROM bookings b WHERE (${whereSql})${guest ? ' AND b.guest_email IS NOT NULL' : ''}
+    FROM bookings b WHERE (${whereSql})${guest ? " AND b.guest_email IS NOT NULL AND b.guest_email <> ''" : ''}
     ON CONFLICT(dedupe_key) DO NOTHING`;
   const binds = latestPayment ? [kind, kind] : [kind, dedupeSuffix, kind];
   if (!guest) binds.push(ownerEmail);
