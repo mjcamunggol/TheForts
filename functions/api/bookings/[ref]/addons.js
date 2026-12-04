@@ -45,7 +45,7 @@ export async function onRequestPost(context) {
   }
   stmts.push(db.prepare('SELECT amount_paid, payment_status, final_price + onsite_addons_total - amount_paid AS outstanding FROM bookings WHERE id = ?').bind(b.id));
   const results = await db.batch(stmts);
-  if (results[0].meta.changes === 0) throw new ApiError(409, 'CONFLICT', 'This booking was changed by someone else. Reload and try again.');
+  if (results[0].meta.changes === 0) throw new ApiError(409, 'INVALID_STATE', 'This booking was changed by someone else. Reload and try again.');
   const addon = addonOut({ id: results[0].meta.last_row_id, item_key: item.itemKey, label: item.label, qty, added_by: auth.user.username,
     created_at: now, unit_price: item.unitPrice, line_total: lineTotal }, auth);
   return json({ addon, ...totalsOut(auth, results.at(-1).results[0]) }, 201);

@@ -12,7 +12,7 @@ export async function onRequestPost(context) {
   const db = context.env.DB;
   const body = await readJson(context.request);
   await gateRateLimit(db, auth.user.id);
-  const raw = body.code ?? body.reference;
+  const raw = body.code || body.reference;
   if (typeof raw !== 'string' || !raw.trim()) throw new ApiError(422, 'INVALID_INPUT', 'code or reference is required', { field: 'code' });
   const reason = body.reason;
   if (typeof reason !== 'string' || reason.trim().length < 3 || reason.length > 500) throw new ApiError(422, 'INVALID_INPUT', 'reason must be 3-500 characters', { field: 'reason' });

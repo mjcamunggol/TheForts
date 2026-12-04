@@ -209,6 +209,12 @@ const rej = (env, cookies, body) => call(reject, { path: '/api/gatepass/reject',
 const rev = (env, cookies, ref, id, reason = 'wrong party') => call(reverse, { path: `/api/bookings/${ref}/admissions/${id}/reverse`, body: { reason }, env, cookies, params: { ref, id: String(id) } });
 const count = (db, sql) => db.prepare(sql).first('n');
 
+test('reject: an empty code does not shadow a valid reference', async () => {
+  const { db, env, b, cookies } = await setup(REJ);
+  assert.equal((await rej(env, cookies, { code: '', reference: b.reference, reason: 'Wrong date' })).status, 201);
+  assert.equal((await db.prepare('SELECT booking_id FROM gatepass_admissions').first()).booking_id, b.id);
+});
+
 test('reject known booking: one REJECTED row, logged', async () => {
   const { db, env, b, cookies } = await setup(REJ);
   const res = await rej(env, cookies, { code: b.code, reason: 'Wrong date' });
@@ -248,6 +254,11 @@ test('reject without permission is 403 and stays within budget', async () => {
   const { db: counted, counter } = countStatements(db);
   assert.equal((await rej(bookingEnv(counted), cookies, { code: b.code, reason: 'abc' })).status, 201);
   assert.ok(counter.n <= 15, `reject used ${counter.n}`);
+});
+
+test('reverse with a non-numeric admission id is 404', async () => {
+  const { env, b, cookies } = await setup(['gatepass.reverse']);
+  assert.equal((await rev(env, cookies, b.reference, 'abc')).status, 404);
 });
 
 test('reverse then accept again succeeds; the original row is kept', async () => {

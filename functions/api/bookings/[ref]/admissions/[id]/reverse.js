@@ -12,6 +12,7 @@ export async function onRequestPost(context) {
   const body = await readJson(context.request);
   const reason = body.reason;
   if (typeof reason !== 'string' || reason.trim().length < 3 || reason.length > 500) throw new ApiError(422, 'INVALID_INPUT', 'reason must be 3-500 characters', { field: 'reason' });
+  if (!/^\d+$/.test(context.params.id)) throw new ApiError(404, 'NOT_FOUND', 'Admission not found');
   const b = await bookingOr404(db, context.params.ref);
   const id = Number(context.params.id);
   const now = clock.now().toISOString();
