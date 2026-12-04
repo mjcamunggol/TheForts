@@ -1,5 +1,7 @@
 // Gate validation helpers (P4-D6). Pure verdict logic plus the one-statement pass lookup.
 import { isOverdue } from './expiry.js';
+import { ApiError } from './http.js';
+import { hit } from './rateLimit.js';
 
 const MANILA = (date, time) => Date.parse(`${date}T${time}:00+08:00`);
 
@@ -30,3 +32,10 @@ export function verdictFor(row, nowIso) {
   const { opensAt, closesAt } = admissionWindow(row);
   return nowIso < opensAt || nowIso > closesAt ? 'OUTSIDE_WINDOW' : 'OK';
 }
+
+// Shared by validate and accept: 60 gate actions per user per minute (1 statement).
+export async function gateRateLimit(db, userId) {
+  if (!(await hit(db, `gate:${userId}`, 60, 60)).allowed) throw new ApiError(429, 'RATE_LIMITED', 'Too many scans. Please wait a moment.');
+}
+
+export const admissionOut = (row) => ({ id: row.admission_id, staffUsername: row.admitted_by, at: row.admitted_at, guestsAdmitted: row.guests_admitted });

@@ -15,6 +15,7 @@ export function constraintOf(err) {
   if (msg.includes('bookings.reference') || msg.includes('bookings.gatepass_code')) return 'reference'; // gatepass_code = reference
   if (msg.includes('bookings.idempotency_key')) return 'idempotency';
   if (msg.includes('payments.idempotency_key')) return 'payment_idempotency';
+  if (msg.includes('ux_admission_active') || msg.includes('gatepass_admissions.booking_id')) return 'admission_active';
   if (msg.includes('current_uses')) return 'promo_limit'; // promo_codes CHECK (max_uses IS NULL OR current_uses <= max_uses)
   return null;
 }
