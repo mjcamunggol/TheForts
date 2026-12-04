@@ -4,6 +4,7 @@ import { formatPHP } from '../../utils/dateUtils.js';
 import { listQuery, paidLine } from '../lib/bookings.js';
 import MonthCalendar from '../MonthCalendar.jsx';
 import BookingDrawer from '../BookingDrawer.jsx';
+import CreateBookingModal from '../CreateBookingModal.jsx';
 
 const PAGE_SIZE = 25;
 const PILL = {
@@ -53,7 +54,7 @@ function Row({ b, onOpen }) {
   );
 }
 
-export default function ReservationsTab({ session, onSignedOut, onTotal, onCreate }) {
+export default function ReservationsTab({ session, onSignedOut, flash, onTotal }) {
   const can = (p) => session.permissions.includes(p);
   const [filters, setFilters] = useState({ status: '', q: '', from: '', to: '', page: 1 });
   const [qDraft, setQDraft] = useState('');
@@ -64,6 +65,7 @@ export default function ReservationsTab({ session, onSignedOut, onTotal, onCreat
   const [error, setError] = useState('');
   const [openRef, setOpenRef] = useState('');
   const [reload, setReload] = useState(0);
+  const [creating, setCreating] = useState(false);
 
   const fail = (res) => {
     if (res.status === 401) onSignedOut(true);
@@ -109,7 +111,7 @@ export default function ReservationsTab({ session, onSignedOut, onTotal, onCreat
           <p className="text-xs text-slate-500">Open a booking to confirm, cancel or record payments.</p>
         </div>
         {can('bookings.create') && (
-          <button type="button" onClick={onCreate} className="px-4 py-2.5 rounded-xl bg-[#0B3553] text-white text-xs sm:text-sm font-bold cursor-pointer">+ New booking</button>
+          <button type="button" onClick={() => setCreating(true)} className="px-4 py-2.5 rounded-xl bg-[#0B3553] text-white text-xs sm:text-sm font-bold cursor-pointer">+ New booking</button>
         )}
       </div>
 
@@ -180,6 +182,10 @@ export default function ReservationsTab({ session, onSignedOut, onTotal, onCreat
         <span>Page {filters.page} of {pages}</span>
         <button type="button" disabled={filters.page >= pages} onClick={() => setFilters((f) => ({ ...f, page: f.page + 1 }))} className="px-3 py-2 rounded-xl border border-[#E6DBC8] disabled:opacity-40 cursor-pointer">Next</button>
       </div>
+      {creating && (
+        <CreateBookingModal session={session} onSignedOut={onSignedOut} onClose={() => setCreating(false)}
+          onCreated={(ref) => { setCreating(false); flash(`Booking ${ref} created`); setOpenRef(ref); setReload((n) => n + 1); }} />
+      )}
       {openRef && (
         <BookingDrawer reference={openRef} session={session} onSignedOut={onSignedOut}
           onClose={() => setOpenRef('')} onChanged={() => setReload((n) => n + 1)} />

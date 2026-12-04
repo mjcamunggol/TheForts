@@ -102,7 +102,7 @@ export default function AdminPortal() {
   let body = null;
   switch (current && current.id) {
     case 'reservations':
-      body = <ReservationsTab {...tabProps} onTotal={setTotal} onCreate={() => {}} />;
+      body = <ReservationsTab {...tabProps} onTotal={setTotal} />;
       break;
     case 'builder':
     case 'promos':
