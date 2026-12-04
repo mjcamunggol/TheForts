@@ -87,7 +87,23 @@ test('confirmed without deposit is rejected; override reason allows it', async (
   assert.equal(await one(raw, 'SELECT COUNT(*) n FROM bookings').then((r) => r.n), 0);
   const ok = await post(env, admin, manual({ status: 'CONFIRMED', overrideReason: 'Regular guest, pays on arrival' }));
   assert.equal(ok.status, 201);
-  assert.equal((await ok.json()).status, 'CONFIRMED');
+  const out = await ok.json();
+  assert.equal(out.status, 'CONFIRMED');
+  const log = await one(raw, "SELECT details_json FROM activity_log WHERE action = 'BOOKING_CREATED' AND booking_id = (SELECT id FROM bookings WHERE reference = ?)", out.reference);
+  assert.equal(JSON.parse(log.details_json).overrideReason, 'Regular guest, pays on arrival');
+});
+
+test('collectible only without payments.view', async () => {
+  const { raw, env } = await setup();
+  const staff = await staffCookie(raw, ['bookings.create', 'operations.collectible']);
+  const out = await (await post(env, staff, manual())).json();
+  assert.equal(out.money, undefined);
+  const due = await one(raw, 'SELECT final_price f FROM bookings WHERE reference = ?', out.reference).then((r) => r.f);
+  assert.equal(out.collectible, due);
+  const viewer = await staffCookie(raw, ['bookings.create', 'payments.view', 'operations.collectible'], 'viewer');
+  const o2 = await (await post(env, viewer, manual({ checkInDate: '2026-12-20' }))).json();
+  assert.ok(o2.money.finalPrice > 0);
+  assert.equal(o2.collectible, undefined);
 });
 
 test('permission matrix', async () => {
@@ -99,14 +115,17 @@ test('permission matrix', async () => {
     { priceOverride: { finalPrice: 5000, reason: 'Deal' } },
     { internalNotes: 'vip' },
     { expiresAt: null },
-    { status: 'CONFIRMED', overrideReason: 'because' },
   ]) {
     const res = await post(env, staff, manual({ ...extra, guestPhone: 'bad' }));
     assert.equal(res.status, 403, JSON.stringify(extra));
   }
+  const confirmer = await staffCookie(raw, ['bookings.create', 'bookings.confirm'], 'confirmer');
+  assert.equal((await post(env, confirmer, manual({ status: 'CONFIRMED', overrideReason: 'because', guestPhone: 'bad' }))).status, 403);
   const ok = await post(env, staff, manual());
   assert.equal(ok.status, 201);
-  assert.equal((await ok.json()).money, undefined);
+  const out = await ok.json();
+  assert.equal(out.money, undefined);
+  assert.equal(out.collectible, undefined);
 });
 
 test('price override', async () => {
@@ -175,6 +194,11 @@ test('idempotent replay and conflict', async () => {
   assert.equal(b.reference, a.reference);
   assert.equal(b.gatepassCode, a.gatepassCode);
   assert.equal(await one(raw, 'SELECT COUNT(*) n FROM bookings').then((r) => r.n), 1);
+  const restoreLate = fixedClock('2026-12-20T02:00:00.000Z'); // check-in is now in the past
+  const late = await post(env, admin, manual(), h);
+  restoreLate();
+  assert.equal(late.status, 200);
+  assert.equal((await late.json()).reference, a.reference);
   const other = await staffCookie(raw, ['bookings.create'], 'other');
   const clash = await post(env, other, manual(), h);
   assert.equal(clash.status, 409);
@@ -183,8 +207,9 @@ test('idempotent replay and conflict', async () => {
 
 test('validation: payment kind and expiresAt', async () => {
   const { env, admin } = await setup();
-  let res = await post(env, admin, manual({ status: 'CONFIRMED', payment: { kind: 'REFUND', amount: 100, method: 'CASH' } }));
+  let res = await post(env, admin, manual({ payment: { kind: 'REFUND', amount: 100, method: 'CASH' } }));
   assert.equal(res.status, 422);
+  assert.equal((await res.json()).error.details.field, 'payment.kind');
   res = await post(env, admin, manual({ expiresAt: '2026-12-01T00:00:00.000Z' }));
   assert.equal(res.status, 422);
   res = await post(env, admin, manual({ expiresAt: null }));

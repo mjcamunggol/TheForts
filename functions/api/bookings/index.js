@@ -4,8 +4,7 @@
 import { ApiError, json, readJson } from '../../lib/http.js';
 import { requirePermission, clientIp } from '../../lib/guard.js';
 import { can } from '../../lib/permissions.js';
-import { isDateKey } from '../../lib/dates.js';
-
+import { isDateKey, manilaToday } from '../../lib/dates.js';
 import { BOOKING_SELECT, bookingOut } from '../../lib/bookingView.js';
 import { parseBookingInput } from '../public/quote.js';
 import { quoteColumns } from '../../lib/bookings.js';
@@ -13,7 +12,6 @@ import { insertBooking } from '../../lib/createBooking.js';
 import { loadPricingContext } from '../../lib/catalog.js';
 import { slotKeysFor } from '../../lib/blocks.js';
 import { clock } from '../../lib/clock.js';
-import { manilaToday } from '../../lib/dates.js';
 import { decryptGatepass } from '../../lib/gatepass.js';
 import { normalizePhone } from '../../lib/phone.js';
 import { redeemPromoStmts } from '../../lib/lifecycle.js';
@@ -106,8 +104,15 @@ function responseBody(auth, siteUrl, row, code) {
   };
   if (can(auth, 'payments.view')) {
     out.money = { finalPrice: row.final_price, requiredDeposit: row.required_deposit, amountPaid: row.amount_paid, paymentStatus: row.payment_status };
-  }
+  } else if (can(auth, 'operations.collectible')) out.collectible = row.final_price + (row.onsite_addons_total ?? 0) - row.amount_paid;
   return out;
+}
+
+// A retry returns the original result, whatever the dates or slots look like now.
+async function replayOf(env, auth, siteUrl, idempotencyKey) {
+  const row = await env.DB.prepare('SELECT * FROM bookings WHERE idempotency_key = ?').bind(idempotencyKey).first();
+  if (!row || row.created_by_user_id !== auth.user.id) throw new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'This request was already used for a different booking.');
+  return json(responseBody(auth, siteUrl, row, row.gatepass_enc ? await decryptGatepass(env, row.gatepass_enc) : null), 200);
 }
 
 export async function onRequestPost(context) {
@@ -128,6 +133,11 @@ export async function onRequestPost(context) {
     [!blank(body.overrideReason), 'bookings.override_deposit'],
   ];
   for (const [used, key] of gates) if (used) requirePermission(context, key);
+
+  const siteUrl = String(env.PUBLIC_SITE_URL || new URL(request.url).origin).replace(/\/+$/, '');
+  if (idempotencyKey !== null && await db.prepare('SELECT 1 AS x FROM bookings WHERE idempotency_key = ?').bind(idempotencyKey).first()) {
+    return replayOf(env, auth, siteUrl, idempotencyKey);
+  }
 
   const input = parseBookingInput(body);
   const guestName = v.string(body.guestName, 'guestName', { min: 2, max: 100 });
@@ -219,18 +229,15 @@ export async function onRequestPost(context) {
     if (redeem) stmts.push(...redeemPromoStmts(db, { cond: { sql: "reference = ? AND status = 'CONFIRMED'", params: [reference] }, promoId: ctx.promo.id, now }));
     return stmts;
   };
-  const siteUrl = String(env.PUBLIC_SITE_URL || new URL(request.url).origin).replace(/\/+$/, '');
-
   const made = await insertBooking(env, {
     base, slotKeys: slotKeysFor(quote.timeSlot, quote.checkInDate, quote.nights), now, ownerEmail: env.OWNER_EMAIL || null,
     actor: auth.user, ip: clientIp(request), guestKind: confirmed ? KINDS.GUEST_CONFIRMED : null, extraStmts,
-    logDetails: override ? { calculatedPrice: quote.finalPrice, priceReason: override.reason } : {},
+    logDetails: {
+      ...(override && { calculatedPrice: quote.finalPrice, priceReason: override.reason }),
+      ...(confirmed && paid < requiredDeposit && { overrideReason }),
+    },
   });
-  if (made.replay) {
-    const row = await db.prepare('SELECT * FROM bookings WHERE idempotency_key = ? AND created_by_user_id = ?').bind(idempotencyKey, auth.user.id).first();
-    if (!row) throw new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'This request was already used for a different booking.');
-    return json(responseBody(auth, siteUrl, row, row.gatepass_enc ? await decryptGatepass(env, row.gatepass_enc) : null), 200);
-  }
+  if (made.replay) return replayOf(env, auth, siteUrl, idempotencyKey);
   context.waitUntil(deliverDue(env, { bookingId: made.bookingId, limit: 3 }).catch(() => {}));
   return json(responseBody(auth, siteUrl, { ...base, reference: made.reference }, made.code), 201);
 }
