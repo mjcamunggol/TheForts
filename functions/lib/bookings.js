@@ -14,6 +14,7 @@ export function constraintOf(err) {
   if (msg.includes('booking_slots.')) return 'slot';
   if (msg.includes('bookings.reference')) return 'reference';
   if (msg.includes('bookings.idempotency_key')) return 'idempotency';
+  if (msg.includes('current_uses')) return 'promo_limit'; // promo_codes CHECK (max_uses IS NULL OR current_uses <= max_uses)
   return null;
 }
 
@@ -63,7 +64,7 @@ export function quoteColumns(quote) {
 
 // `booking` is a full row keyed by column name (only BOOKING_COLUMNS are written). Returns the statements;
 // `.bookingIndex` is the position of the booking INSERT (its meta.last_row_id is the new id).
-export function createBookingStmts(db, { booking, slotKeys, now, ownerEmail, actor = null, ip = null }) {
+export function createBookingStmts(db, { booking, slotKeys, now, ownerEmail, actor = null, ip = null, guestKind = null, extraStmts = [] }) {
   const cols = BOOKING_COLUMNS.filter((c) => booking[c] !== undefined);
   const ref = booking.reference;
   const byRef = { whereSql: 'b.reference = ?', params: [ref], now };
@@ -85,10 +86,11 @@ export function createBookingStmts(db, { booking, slotKeys, now, ownerEmail, act
         now,
         ref,
       ),
-    enqueueStmt(db, { kind: booking.category === 'events' ? KINDS.GUEST_INQUIRY : KINDS.GUEST_RECEIVED, recipient: 'guest', ...byRef }),
+    enqueueStmt(db, { kind: guestKind ?? (booking.category === 'events' ? KINDS.GUEST_INQUIRY : KINDS.GUEST_RECEIVED), recipient: 'guest', ...byRef }),
   );
   const owner = enqueueStmt(db, { kind: KINDS.OWNER_NEW_BOOKING, recipient: 'owner', ownerEmail, ...byRef });
   if (owner) stmts.push(owner);
+  stmts.push(...extraStmts);
   stmts.bookingIndex = bookingIndex;
   return stmts;
 }

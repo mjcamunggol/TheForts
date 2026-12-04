@@ -1,12 +1,13 @@
 // POST /api/public/bookings: a guest creates a PENDING booking (or an event inquiry).
 // Prices, reference, status and gatepass are all server-side; the client only chooses what to book.
 import { parseBookingInput } from './quote.js';
-import { createBookingStmts, constraintOf, quoteColumns, refs } from '../../lib/bookings.js';
+import { quoteColumns } from '../../lib/bookings.js';
+import { insertBooking } from '../../lib/createBooking.js';
 import { loadPricingContext } from '../../lib/catalog.js';
 import { slotKeysFor } from '../../lib/blocks.js';
 import { clock } from '../../lib/clock.js';
 import { manilaToday } from '../../lib/dates.js';
-import { decryptGatepass, encryptGatepass, gatepassHash, newGatepassCode } from '../../lib/gatepass.js';
+import { decryptGatepass } from '../../lib/gatepass.js';
 import { clientIp } from '../../lib/guard.js';
 import { ApiError, json, readJson } from '../../lib/http.js';
 import { deliverDue } from '../../lib/outbox.js';
@@ -108,31 +109,16 @@ export async function onRequestPost(context) {
     updated_at: now,
   };
 
-  for (let attempt = 0; ; attempt++) {
-    const reference = refs.next();
-    const code = newGatepassCode();
-    const booking = { ...base, reference, gatepass_hash: await gatepassHash(code), gatepass_enc: await encryptGatepass(env, code) };
-    const stmts = createBookingStmts(db, { booking, slotKeys, now, ownerEmail: env.OWNER_EMAIL || null, ip });
-    let results;
-    try {
-      results = await db.batch(stmts);
-    } catch (err) {
-      const kind = constraintOf(err);
-      if (kind === 'slot') throw new ApiError(409, 'SLOT_TAKEN', 'Those dates were just booked. Please choose another date.');
-      if (kind === 'reference' && attempt === 0) continue;
-      if (kind === 'idempotency') return replay(env, siteUrl, input);
-      throw err;
-    }
-
-    const bookingId = results[stmts.bookingIndex].meta.last_row_id;
-    context.waitUntil(deliverDue(env, { bookingId, limit: 5 }).catch(() => {}));
-    if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
-      context.waitUntil(sendTelegramOwnerAlert(env, {
-        reference, guest_name: input.guestName, package_name: ctx.pkg.name, check_in_date: quote.checkInDate,
-      }, quote.category === 'events' ? 'New event inquiry' : 'New booking'));
-    }
-    return json(responseBody(siteUrl, {
-      reference, status: 'PENDING', code, finalPrice: quote.finalPrice, requiredDeposit: quote.requiredDeposit, expiresAt,
-    }), 201);
+  const made = await insertBooking(env, { base, slotKeys, now, ownerEmail: env.OWNER_EMAIL || null, ip });
+  if (made.replay) return replay(env, siteUrl, input);
+  const { reference, code, bookingId } = made;
+  context.waitUntil(deliverDue(env, { bookingId, limit: 5 }).catch(() => {}));
+  if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
+    context.waitUntil(sendTelegramOwnerAlert(env, {
+      reference, guest_name: input.guestName, package_name: ctx.pkg.name, check_in_date: quote.checkInDate,
+    }, quote.category === 'events' ? 'New event inquiry' : 'New booking'));
   }
+  return json(responseBody(siteUrl, {
+    reference, status: 'PENDING', code, finalPrice: quote.finalPrice, requiredDeposit: quote.requiredDeposit, expiresAt,
+  }), 201);
 }
