@@ -216,3 +216,16 @@ test('foreign-key / lookup indexes exist (auth_challenges, sessions, users, book
     assert.match(r.sql, re, name);
   }
 });
+
+test('0003 adds outbox payment_id and receipt method/reference', async () => {
+  const db = createTestDb();
+  const cols = async (t) => (await db.prepare(`PRAGMA table_info(${t})`).all()).results.map((c) => c.name);
+  assert.ok((await cols('email_outbox')).includes('payment_id'));
+  const rc = await cols('booking_receipts');
+  assert.ok(rc.includes('method') && rc.includes('reference'));
+  await db.prepare("INSERT INTO bookings (reference, status, category, package_id, time_slot, check_in_date, check_out_date, check_in_time, check_out_time, nights, guest_name, guest_phone, guest_count, required_deposit, final_price, created_at, updated_at) VALUES ('R','PENDING','resort','overnight-family','overnight','2026-12-10','2026-12-12','14:00','12:00',2,'A','1',1,0,0,?,?)").bind(NOW, NOW).run();
+  await assert.rejects(
+    db.prepare("INSERT INTO booking_receipts (booking_id, mime, size, uploaded_at, method) VALUES (1,'image/png',1,?,'CASH')").bind(NOW).run(),
+    /CHECK/
+  );
+});

@@ -231,3 +231,17 @@ test('corrupt gatepass only fails kinds that render it', async () => {
   assert.equal(g.status, 'FAILED');
   assert.equal(g.last_error, 'RENDER_FAILED');
 });
+
+test('latestPayment enqueue links the newest payment', async () => {
+  const db = createTestDb();
+  const id = await seed(db);
+  const iso = T0.toISOString();
+  const pay = (amt) => db.prepare(`INSERT INTO payments (booking_id, kind, amount, method, paid_on, created_at) VALUES (?, 'PAYMENT', ?, 'GCASH', '2026-12-04', ?)`).bind(id, amt, iso).run();
+  await pay(100);
+  const p2 = (await pay(200)).meta.last_row_id;
+  const enq = () => enqueueStmt(db, { kind: 'GUEST_PAYMENT', recipient: 'guest', whereSql: 'b.id = ?', params: [id], now: iso, latestPayment: true, dedupeSuffix: 'ignored' }).run();
+  await enq();
+  await enq();
+  const rows = (await db.prepare('SELECT payment_id, dedupe_key FROM email_outbox').all()).results;
+  assert.deepEqual(rows, [{ payment_id: p2, dedupe_key: `booking:${id}:GUEST_PAYMENT:${p2}` }]);
+});

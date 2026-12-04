@@ -9,20 +9,21 @@ const LEASE_MS = 10 * 60 * 1000;
 const HOUR_MS = 3600 * 1000;
 const MAX_ATTEMPTS = 6;
 // Only these kinds render the gatepass, so only they decrypt it.
-const GATEPASS_KINDS = new Set(['GUEST_RECEIVED', 'GUEST_TRACKER_LINK']);
+const GATEPASS_KINDS = new Set(['GUEST_RECEIVED', 'GUEST_TRACKER_LINK', 'GUEST_CONFIRMED', 'GUEST_REMINDER']);
 // SQL fragment (String.raw keeps the backslashes): owner kinds, with an explicit escape for '_'.
 const OWNER_LIKE = String.raw`'OWNER\_%' ESCAPE '\'`;
 
-export function enqueueStmt(db, { kind, recipient, ownerEmail, whereSql, params = [], now, dedupeSuffix = '' }) {
+export function enqueueStmt(db, { kind, recipient, ownerEmail, whereSql, params = [], now, dedupeSuffix = '', latestPayment = false }) {
   const guest = recipient === 'guest';
   if (!guest && !ownerEmail) return null;
   const toEmail = guest ? 'b.guest_email' : '?';
   const toName = guest ? 'b.guest_name' : `'The Forts Riverside'`;
-  const sql = `INSERT INTO email_outbox (dedupe_key, kind, booking_id, to_email, to_name, created_at, next_attempt_at)
-    SELECT 'booking:' || b.id || ':' || ? || ?, ?, b.id, ${toEmail}, ${toName}, ?, ?
+  const payId = '(SELECT MAX(id) FROM payments WHERE booking_id = b.id)';
+  const sql = `INSERT INTO email_outbox (dedupe_key, kind, booking_id, payment_id, to_email, to_name, created_at, next_attempt_at)
+    SELECT 'booking:' || b.id || ':' || ?${latestPayment ? ` || ':' || ${payId}` : ' || ?'}, ?, b.id, ${latestPayment ? payId : 'NULL'}, ${toEmail}, ${toName}, ?, ?
     FROM bookings b WHERE (${whereSql})${guest ? ' AND b.guest_email IS NOT NULL' : ''}
     ON CONFLICT(dedupe_key) DO NOTHING`;
-  const binds = [kind, dedupeSuffix, kind];
+  const binds = latestPayment ? [kind, kind] : [kind, dedupeSuffix, kind];
   if (!guest) binds.push(ownerEmail);
   binds.push(now, now, ...params);
   return db.prepare(sql).bind(...binds);
@@ -50,10 +51,13 @@ export async function deliverDue(env, { bookingId = null, limit = 15 } = {}) {
   const attemptsById = new Map(claimed.map((c) => [c.id, c.attempts]));
   const details = await db.prepare(`SELECT o.id AS outbox_id, o.kind AS outbox_kind, o.to_email AS outbox_to_email, o.to_name AS outbox_to_name,
       b.*, p.name AS package_name,
+      pay.kind AS payment_kind, pay.amount AS payment_amount, pay.method AS payment_method,
+      pay.paid_on AS payment_paid_on, pay.reference AS payment_reference,
       (SELECT config_json FROM site_config WHERE config_key = 'payment_accounts') AS payment_accounts_json
     FROM email_outbox o
     LEFT JOIN bookings b ON b.id = o.booking_id
     LEFT JOIN packages p ON p.id = b.package_id
+    LEFT JOIN payments pay ON pay.id = o.payment_id
     WHERE o.id IN (SELECT value FROM json_each(?))`)
     .bind(JSON.stringify([...attemptsById.keys()]))
     .all();
