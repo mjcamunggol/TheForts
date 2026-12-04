@@ -13,6 +13,7 @@ import { SESSION_ENDED, needsSignIn, visibleTabs } from './lib/portal.js';
 import SignIn from './SignIn.jsx';
 import LegacyTabs from './tabs/LegacyTabs.jsx';
 import ReservationsTab from './tabs/ReservationsTab.jsx';
+import UsersRolesTab from './tabs/UsersRolesTab.jsx';
 
 const TAB_LABELS = {
   gatepass: 'Gatepass',
@@ -108,6 +109,9 @@ export default function AdminPortal() {
     case 'promos':
     case 'analytics':
       body = <LegacyTabs activeTab={current.id} {...tabProps} />;
+      break;
+    case 'users':
+      body = <UsersRolesTab {...tabProps} />;
       break;
     default:
       break; // tabs not built yet render nothing
