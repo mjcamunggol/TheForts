@@ -20,6 +20,7 @@ export async function insertBooking(env, {
     } catch (err) {
       const kind = constraintOf(err);
       if (kind === 'slot') throw new ApiError(409, 'SLOT_TAKEN', 'Those dates were just booked. Please choose another date.');
+      // shortcut: the retry re-runs the whole batch, so manual create can reach ~35 and public create ~25 statements (still < the 50 cap); upgrade if budgets tighten.
       if (kind === 'reference' && attempt === 0) continue;
       if (kind === 'idempotency') return { replay: true };
       if (kind === 'promo_limit') throw new ApiError(409, 'PROMO_LIMIT', 'Promo limit reached');

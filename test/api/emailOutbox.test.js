@@ -22,7 +22,7 @@ test('lists dead and exhausted rows only', async () => {
   await put(raw, 'failed6', 'FAILED', 6);
   await put(raw, 'failed2', 'FAILED', 2);
   await put(raw, 'sent', 'SENT', 1);
-  const cookies = await staffCookie(raw, ['settings.manage']);
+  const cookies = await staffCookie(raw, ['settings.manage', 'bookings.view_contact']);
   const { db, counter } = countStatements(raw);
   const res = await call(list, { path: '/api/email-outbox', method: 'GET', env: bookingEnv(db), cookies });
   assert.equal(res.status, 200);
@@ -35,4 +35,7 @@ test('lists dead and exhausted rows only', async () => {
   assert.equal(body.items[0].toEmail, 'g@example.com');
   assert.equal(body.items[0].lastError, 'SEND_FAILED');
   assert.ok(counter.n <= 10, `statements: ${counter.n}`);
+  const noContact = await staffCookie(raw, ['settings.manage', 'bookings.view'], 'staff2');
+  const hidden = await (await call(list, { path: '/api/email-outbox', method: 'GET', env: bookingEnv(raw), cookies: noContact })).json();
+  assert.deepEqual(hidden.items.map((i) => i.toEmail), [null, null]);
 });

@@ -74,6 +74,8 @@ test('staff receipt view needs payments.view; purged row is 404', async () => {
   const get = (cookies) => call(view, { path: '/x', method: 'GET', env, cookies, params: { ref: b.reference, id } });
   assert.equal((await get(await staffCookie(db, ['bookings.view'], 'a'))).status, 403);
   const cookies = await staffCookie(db, ['payments.view'], 'b');
+  const lower = await call(view, { path: '/x', method: 'GET', env, cookies, params: { ref: ` ${b.reference.toLowerCase()} `, id } });
+  assert.equal(lower.status, 200);
   await db.prepare("UPDATE booking_receipts SET data = NULL, purged_at = 'x'").run();
   assert.equal((await get(cookies)).status, 404);
 });
