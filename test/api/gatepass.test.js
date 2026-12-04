@@ -2,6 +2,8 @@ import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { onRequestPost as validate } from '../../functions/api/gatepass/validate.js';
 import { onRequestPost as accept } from '../../functions/api/gatepass/accept.js';
+import { onRequestPost as reject } from '../../functions/api/gatepass/reject.js';
+import { onRequestPost as reverse } from '../../functions/api/bookings/[ref]/admissions/[id]/reverse.js';
 import { createTestDb } from '../helpers/d1.js';
 import { countStatements } from '../helpers/countDb.js';
 import { call, staffCookie } from '../helpers/api.js';
@@ -200,4 +202,90 @@ test('a 0-row insert never logs, even with a same-millisecond rival admission', 
   }), cookies, b.code, 2);
   assert.equal(res.status, 409);
   assert.equal(await db.prepare("SELECT COUNT(*) n FROM activity_log WHERE action = 'GATEPASS_ACCEPTED'").first('n'), 0);
+});
+
+const REJ = ['gatepass.reject'];
+const rej = (env, cookies, body) => call(reject, { path: '/api/gatepass/reject', body, env, cookies });
+const rev = (env, cookies, ref, id, reason = 'wrong party') => call(reverse, { path: `/api/bookings/${ref}/admissions/${id}/reverse`, body: { reason }, env, cookies, params: { ref, id: String(id) } });
+const count = (db, sql) => db.prepare(sql).first('n');
+
+test('reject known booking: one REJECTED row, logged', async () => {
+  const { db, env, b, cookies } = await setup(REJ);
+  const res = await rej(env, cookies, { code: b.code, reason: 'Wrong date' });
+  assert.equal(res.status, 201);
+  assert.deepEqual(await res.json(), { rejected: true, reference: b.reference });
+  const row = await db.prepare('SELECT * FROM gatepass_admissions').first();
+  assert.equal(row.action, 'REJECTED');
+  assert.equal(row.reason, 'Wrong date');
+  assert.equal(row.booking_id, b.id);
+  const log = await db.prepare("SELECT booking_id, details_json FROM activity_log WHERE action = 'GATEPASS_REJECTED'").first();
+  assert.equal(log.booking_id, b.id);
+  assert.deepEqual(JSON.parse(log.details_json), { reason: 'Wrong date' });
+});
+
+test('reject unknown reference: no admission row, one log row with NULL booking_id', async () => {
+  const { db, env, cookies } = await setup(REJ);
+  const res = await rej(env, cookies, { reference: 'forts-999999', reason: 'Not ours' });
+  assert.equal(res.status, 201);
+  assert.deepEqual(await res.json(), { rejected: true, reference: null });
+  assert.equal(await count(db, 'SELECT COUNT(*) n FROM gatepass_admissions'), 0);
+  const log = (await db.prepare("SELECT booking_id, details_json FROM activity_log WHERE action = 'GATEPASS_REJECTED'").all()).results;
+  assert.equal(log.length, 1);
+  assert.equal(log[0].booking_id, null);
+  assert.deepEqual(JSON.parse(log[0].details_json), { reference: 'FORTS-999999', reason: 'Not ours' });
+});
+
+test('reject needs a code or reference and a 3-500 char reason', async () => {
+  const { env, b, cookies } = await setup(REJ);
+  assert.equal((await rej(env, cookies, { reason: 'no code' })).status, 422);
+  assert.equal((await rej(env, cookies, { code: b.code, reason: 'ab' })).status, 422);
+  assert.equal((await rej(env, cookies, { code: b.code, reason: 'x'.repeat(501) })).status, 422);
+});
+
+test('reject without permission is 403 and stays within budget', async () => {
+  const { db, env, b, cookies } = await setup(REJ);
+  assert.equal((await rej(env, await staffCookie(db, ['gatepass.accept'], 'nope'), { code: b.code, reason: 'abc' })).status, 403);
+  const { db: counted, counter } = countStatements(db);
+  assert.equal((await rej(bookingEnv(counted), cookies, { code: b.code, reason: 'abc' })).status, 201);
+  assert.ok(counter.n <= 15, `reject used ${counter.n}`);
+});
+
+test('reverse then accept again succeeds; the original row is kept', async () => {
+  const { db, env, b, cookies } = await setup([...PERMS, 'gatepass.reverse']);
+  assert.equal((await acc(env, cookies, b.code)).status, 201);
+  const orig = await db.prepare('SELECT * FROM gatepass_admissions WHERE id = 1').first();
+  const res = await rev(env, cookies, b.reference, 1);
+  assert.equal(res.status, 200);
+  const out = await res.json();
+  assert.equal(out.admissionId, 1);
+  const after = await db.prepare('SELECT * FROM gatepass_admissions WHERE id = 1').first();
+  assert.equal(after.reversed_at, out.reversedAt);
+  assert.equal(after.reverse_reason, 'wrong party');
+  assert.equal(after.created_at, orig.created_at);
+  assert.equal(after.staff_user_id, orig.staff_user_id);
+  assert.equal(await count(db, "SELECT COUNT(*) n FROM activity_log WHERE action = 'ADMISSION_REVERSED'"), 1);
+  assert.equal((await acc(env, cookies, b.code)).status, 201);
+});
+
+test('reverse twice is 409 ALREADY_REVERSED; other booking or missing id is 404; bad reason 422', async () => {
+  const { db, env, b, cookies } = await setup([...PERMS, 'gatepass.reverse']);
+  await acc(env, cookies, b.code);
+  assert.equal((await rev(env, cookies, b.reference, 1, 'ab')).status, 422);
+  assert.equal((await rev(env, cookies, b.reference, 1)).status, 200);
+  const again = await rev(env, cookies, b.reference, 1);
+  assert.equal(again.status, 409);
+  assert.equal((await again.json()).error.code, 'ALREADY_REVERSED');
+  assert.equal(await count(db, "SELECT COUNT(*) n FROM activity_log WHERE action = 'ADMISSION_REVERSED'"), 1);
+  const other = await seedBooking(db, env, { status: 'CONFIRMED', amountPaid: 1000, body: { ...day, checkInDate: '2026-12-12' } });
+  assert.equal((await rev(env, cookies, other.reference, 1)).status, 404);
+  assert.equal((await rev(env, cookies, b.reference, 99)).status, 404);
+});
+
+test('reverse without permission is 403 and stays within budget', async () => {
+  const { db, env, b, cookies } = await setup([...PERMS, 'gatepass.reverse']);
+  await acc(env, cookies, b.code);
+  assert.equal((await rev(env, await staffCookie(db, ['gatepass.accept'], 'nope'), b.reference, 1)).status, 403);
+  const { db: counted, counter } = countStatements(db);
+  assert.equal((await rev(bookingEnv(counted), cookies, b.reference, 1)).status, 200);
+  assert.ok(counter.n <= 15, `reverse used ${counter.n}`);
 });
