@@ -104,7 +104,8 @@ export default function BookingDrawer({ reference, session, onClose, onChanged, 
   const b = data && data.booking;
   const money = b && b.money;
   const live = b && (b.status === 'PENDING' || b.status === 'CONFIRMED');
-  const canPay = can('payments.record') || can('payments.refund');
+  const canPayment = live && can('payments.record');
+  const canRefund = can('payments.refund');
   const set = (k) => (e) => setPay((p) => ({ ...p, [k]: e.target.value }));
 
   return (
@@ -160,12 +161,12 @@ export default function BookingDrawer({ reference, session, onClose, onChanged, 
                   <ReasonBox label="Reason for voiding" action="Void payment" danger busy={busy} onClose={() => setPanel(null)}
                     onSubmit={(reason) => run(() => post(`/payments/${panel.void}/void`, { reason }))} />
                 )}
-                {canPay && live && (panel === 'pay' ? (
+                {(canPayment || canRefund) && (panel === 'pay' ? (
                   <form onSubmit={submitPay} className="p-3 rounded-2xl bg-[#FAF8F5] border border-[#E6DBC8] grid grid-cols-2 gap-2 text-[10px] uppercase font-extrabold text-[#0B3553]">
                     <label>Kind
                       <select value={pay.kind} onChange={set('kind')} className={field}>
-                        {can('payments.record') && <option value="PAYMENT">Payment</option>}
-                        {can('payments.refund') && <option value="REFUND">Refund</option>}
+                        {canPayment && <option value="PAYMENT">Payment</option>}
+                        {canRefund && <option value="REFUND">Refund</option>}
                       </select>
                     </label>
                     <label>Amount (₱)<input inputMode="numeric" value={pay.amount} onChange={set('amount')} required className={field} /></label>
@@ -181,7 +182,7 @@ export default function BookingDrawer({ reference, session, onClose, onChanged, 
                     </div>
                   </form>
                 ) : (
-                  <button type="button" disabled={busy} onClick={() => { setPay({ ...emptyPay, kind: can('payments.record') ? 'PAYMENT' : 'REFUND' }); setPanel('pay'); }} className={ghost}>+ Record payment</button>
+                  <button type="button" disabled={busy} onClick={() => { setPay({ ...emptyPay, kind: canPayment ? 'PAYMENT' : 'REFUND' }); setPanel('pay'); }} className={ghost}>+ Record payment</button>
                 ))}
               </Section>
             )}
