@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Lock } from 'lucide-react';
 import { api } from '../../api/client.js';
-import { groupPermissions } from '../lib/portal.js';
+import { groupPermissions, errorText } from '../lib/portal.js';
 
 const card = 'bg-white rounded-3xl border border-[#E6DBC8] overflow-hidden shadow-2xs';
 const field = 'mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-normal';
@@ -28,7 +28,7 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
 
   const fail = useCallback((res) => {
     if (res.status === 401) onSignedOut(true);
-    else setError(res.status === 403 && res.error.code === 'FORBIDDEN' ? "You don't have permission to do that." : res.error.message);
+    else setError(errorText(res));
   }, [onSignedOut]);
 
   useEffect(() => {

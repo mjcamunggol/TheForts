@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api/client.js';
+import { errorText } from './lib/portal.js';
 import { bookingRequest } from '../api/guest.js';
 import { ROOM_TIERS } from '../data/bookingData.js';
 import { formatPHP } from '../utils/dateUtils.js';
@@ -81,7 +82,7 @@ export default function CreateBookingModal({ session, onClose, onCreated, onSign
     if (res.ok) return onCreated(res.data.reference);
     setBusy(false);
     if (res.status === 401) onSignedOut(true);
-    else setError(res.status === 403 ? "You don't have permission to do that." : res.error.message);
+    else setError(errorText(res));
   }
 
   const tier = catalog?.tiers.find((t) => t.tierLevel === Number(f.roomTierLevel));

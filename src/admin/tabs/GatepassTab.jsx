@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../../api/client.js';
+import { errorText } from '../lib/portal.js';
 import { formatPHP } from '../../utils/dateUtils.js';
 import { REJECT_REASONS, outstandingOf, rejectReason } from '../lib/bookings.js';
 
-const errorText = (res) => (res.status === 403 && res.error.code === 'FORBIDDEN' ? "You don't have permission to do that." : res.error.message);
 const noticeCls = 'p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold';
 const GREEN = { box: 'bg-emerald-100 border-emerald-300 text-emerald-800', title: 'Valid: OK to admit', sub: "Booked · inside today's entry window" };
 const AMBER = 'bg-amber-100 border-amber-300 text-amber-800';

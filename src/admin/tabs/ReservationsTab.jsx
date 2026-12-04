@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { api } from '../../api/client.js';
+import { errorText, manilaMonth } from '../lib/portal.js';
 import { formatPHP } from '../../utils/dateUtils.js';
 import { listQuery, paidLine } from '../lib/bookings.js';
 import MonthCalendar from '../MonthCalendar.jsx';
@@ -59,7 +60,7 @@ export default function ReservationsTab({ session, onSignedOut, flash, onTotal }
   const [filters, setFilters] = useState({ status: '', q: '', from: '', to: '', page: 1 });
   const [qDraft, setQDraft] = useState('');
   const [list, setList] = useState(null);
-  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(() => manilaMonth());
   const [cal, setCal] = useState({ days: [], bookings: {} });
   const [day, setDay] = useState('');
   const [error, setError] = useState('');
@@ -69,7 +70,7 @@ export default function ReservationsTab({ session, onSignedOut, flash, onTotal }
 
   const fail = (res) => {
     if (res.status === 401) onSignedOut(true);
-    else setError(res.status === 403 ? "You don't have permission to do that." : res.error.message);
+    else setError(errorText(res));
   };
 
   useEffect(() => {

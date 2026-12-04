@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api/client.js';
+import { errorText } from './lib/portal.js';
 import { completeWarning } from './lib/bookings.js';
 
 // "Mark stay completed". Props: reference, outstanding (pesos owed or null), onDone() after the stay is completed,
@@ -17,7 +18,7 @@ export default function CompleteStay({ reference, outstanding, onDone, onCancel,
     setBusy(false);
     if (res.ok) return onDone();
     if (res.status === 401) return onSignedOut(true);
-    setError(res.status === 403 && res.error.code === 'FORBIDDEN' ? "You don't have permission to do that." : res.error.message);
+    setError(errorText(res));
   };
 
   useEffect(() => {

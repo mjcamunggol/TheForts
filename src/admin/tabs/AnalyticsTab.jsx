@@ -2,6 +2,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Download, Printer } from 'lucide-react';
 import { api } from '../../api/client.js';
+import { errorText } from '../lib/portal.js';
 import { formatPHP } from '../../utils/dateUtils.js';
 
 const MONTH_OPTIONS = [
@@ -68,7 +69,7 @@ export default function AnalyticsTab() {
       setData(null);
       // shortcut: the endpoint still wants the old bearer token, so it answers 401 to cookies and signing out would loop. Plan 6 moves it to cookie auth.
       if (res.status === 401) setError("Analytics isn't connected to the new sign-in yet. It arrives in the next update.");
-      else setError(res.status === 403 && res.error.code === 'FORBIDDEN' ? "You don't have permission to do that." : res.error.message);
+      else setError(errorText(res));
     })();
     return () => { live = false; };
   }, [reportYear, reportMonth]);

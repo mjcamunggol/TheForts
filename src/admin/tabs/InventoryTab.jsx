@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { api } from '../../api/client.js';
+import { errorText } from '../lib/portal.js';
 
 export default function InventoryTab({ session, onSignedOut }) {
   const canManage = session.permissions.includes('inventory.manage');
@@ -11,7 +12,7 @@ export default function InventoryTab({ session, onSignedOut }) {
 
   const fail = useCallback((res) => {
     if (res.status === 401) onSignedOut(true);
-    else setError(res.status === 403 && res.error.code === 'FORBIDDEN' ? "You don't have permission to do that." : res.error.message);
+    else setError(errorText(res));
   }, [onSignedOut]);
 
   useEffect(() => {

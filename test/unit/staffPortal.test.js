@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PERMISSIONS } from '../../functions/lib/permissions.js';
-import { visibleTabs, groupPermissions, needsSignIn } from '../../src/admin/lib/portal.js';
+import { visibleTabs, groupPermissions, needsSignIn, errorText, manilaMonth } from '../../src/admin/lib/portal.js';
 import {
   stayBadge, payBadge, paidLine, completeWarning, gateAmountError, rejectReason, listQuery,
 } from '../../src/admin/lib/bookings.js';
@@ -57,4 +57,16 @@ test('promo helpers', () => {
   assert.equal(promoSummary({ maxUses: null, validFrom: null, validUntil: null, validDays: null }), 'No limits: this code works any day until you turn it off.');
   assert.equal(promoSummary({ maxUses: null, validFrom: '2026-12-01', validUntil: null, validDays: [3, 0, 9, 1] }), 'This code works for: stays checking in from Dec 1, 2026 · check-in on Monday, Wednesday.');
   assert.equal(usedLabel({ currentUses: 12, maxUses: null }), 'Used 12×'); assert.equal(usedLabel({ currentUses: 40, maxUses: 40 }), 'Used 40 of 40');
+});
+
+test('errorText follows the 403 ruling', () => {
+  const err = (status, code, message) => ({ ok: false, status, error: { code, message } });
+  assert.equal(errorText(err(403, 'FORBIDDEN', 'nope')), "You don't have permission to do that.");
+  assert.equal(errorText(err(403, 'PROMO_USED', 'Code is in use')), 'Code is in use');
+  assert.equal(errorText(err(422, 'INVALID_INPUT', 'Bad field')), 'Bad field');
+});
+
+test('manilaMonth uses the Manila calendar', () => {
+  assert.equal(manilaMonth(new Date('2026-12-31T17:00:00Z')), '2027-01');
+  assert.equal(manilaMonth(new Date('2026-12-31T15:59:00Z')), '2026-12');
 });

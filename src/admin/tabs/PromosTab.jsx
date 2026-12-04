@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { api } from '../../api/client.js';
+import { errorText } from '../lib/portal.js';
 import { formatPHP } from '../../utils/dateUtils.js';
 import { DAY_NAMES, promoSummary, usedLabel } from '../lib/promos.js';
 
@@ -40,7 +41,7 @@ export default function PromosTab({ session, onSignedOut, flash }) {
 
   const fail = useCallback((res) => {
     if (res.status === 401) onSignedOut(true);
-    else setError(res.status === 403 && res.error.code === 'FORBIDDEN' ? "You don't have permission to do that." : res.error.message);
+    else setError(errorText(res));
   }, [onSignedOut]);
 
   useEffect(() => {

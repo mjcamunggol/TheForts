@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Save } from 'lucide-react';
 import { api } from '../../api/client.js';
+import { errorText } from '../lib/portal.js';
 
 const SETTING_KEYS = ['banner', 'room_upgrade_rate', 'payment_accounts'];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -18,7 +19,7 @@ export default function BuilderTab({ onSignedOut, flash }) {
 
   const fail = useCallback((res) => {
     if (res.status === 401) onSignedOut(true);
-    else setError(res.status === 403 && res.error.code === 'FORBIDDEN' ? "You don't have permission to do that." : res.error.message);
+    else setError(errorText(res));
   }, [onSignedOut]);
 
   useEffect(() => {

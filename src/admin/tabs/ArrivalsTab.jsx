@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { CheckCircle2, Plus, QrCode, RefreshCw, ShoppingBag, Users } from 'lucide-react';
 import { api } from '../../api/client.js';
+import { errorText } from '../lib/portal.js';
 import { TURNOVER_CHECKLIST_ITEMS } from '../../data/siteContent.js';
 import { formatPHP } from '../../utils/dateUtils.js';
 import CompleteStay from '../CompleteStay.jsx';
@@ -12,7 +13,6 @@ const FLOATER = ['none', 'held', 'refunded'];
 const EMPTY_PAY = { amount: '', method: 'CASH', reference: '' };
 const field = 'px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-base font-normal w-full';
 const noticeCls = 'p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold';
-const errorText = (res) => (res.status === 403 && res.error.code === 'FORBIDDEN' ? "You don't have permission to do that." : res.error.message);
 const dayTime = (d, t) => `${d}${t ? ` (${t})` : ''}`;
 
 export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {

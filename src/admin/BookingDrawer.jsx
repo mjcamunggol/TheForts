@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '../api/client.js';
+import { errorText } from './lib/portal.js';
 import { formatPHP } from '../utils/dateUtils.js';
 import CompleteStay from './CompleteStay.jsx';
 import { outstandingOf } from './lib/bookings.js';
@@ -56,7 +57,7 @@ export default function BookingDrawer({ reference, session, onClose, onChanged, 
 
   const fail = useCallback((res) => {
     if (res.status === 401) onSignedOut(true);
-    else setError(res.status === 403 ? "You don't have permission to do that." : res.error.message);
+    else setError(errorText(res));
   }, [onSignedOut]);
 
   const load = useCallback(async () => {
@@ -214,7 +215,7 @@ export default function BookingDrawer({ reference, session, onClose, onChanged, 
               <ul className="space-y-2 text-xs">
                 {activity.map((a) => (
                   <li key={a.id} className="flex justify-between gap-3">
-                    <span><b>{words(a.action)}</b>{a.actorLabel ? ` · ${a.actorLabel}` : ''}{a.details && a.details.reason ? ` — ${a.details.reason}` : ''}</span>
+                    <span><b>{words(a.action)}</b>{a.actorLabel ? ` · ${a.actorLabel}` : ''}{a.details && (a.details.reason || a.details.overrideReason) ? ` — ${a.details.reason || a.details.overrideReason}` : ''}</span>
                     <span className="text-slate-400 whitespace-nowrap">{when(a.createdAt)}</span>
                   </li>
                 ))}
