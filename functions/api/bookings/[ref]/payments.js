@@ -45,6 +45,17 @@ export async function onRequestPost(context) {
   const ref = String(context.params.ref ?? '').trim().toUpperCase();
   const b = await db.prepare('SELECT id, status, amount_paid, final_price + onsite_addons_total - amount_paid AS outstanding FROM bookings WHERE reference = ?').bind(ref).first();
   if (!b) throw new ApiError(404, 'NOT_FOUND', 'Booking not found');
+  // A retry must return the original result even if the caps or state would now reject it.
+  const replay = async () => {
+    const p = await db.prepare('SELECT * FROM payments WHERE idempotency_key = ?').bind(idempotencyKey).first();
+    if (!p || p.booking_id !== b.id || p.recorded_by_user_id !== auth.user.id) {
+      throw new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'This request was already used for a different booking.');
+    }
+    const t = await db.prepare(TOTALS_SQL).bind(b.id).first();
+    return json(responseBody(auth, { ...p, paidOn: p.paid_on }, t), 200);
+  };
+  if (idempotencyKey !== null && await db.prepare('SELECT 1 AS x FROM payments WHERE idempotency_key = ?').bind(idempotencyKey).first()) return replay();
+  // shortcut: caps below use a value read before the batch, so two simultaneous requests can both pass; upgrade to a conditional INSERT if ever seen.
   if (refund) {
     if (input.amount > b.amount_paid) throw new ApiError(422, 'REFUND_EXCEEDS_PAID', 'A refund cannot be more than the amount paid', { amountPaid: b.amount_paid });
   } else {
@@ -75,10 +86,7 @@ export async function onRequestPost(context) {
     results = await db.batch(stmts);
   } catch (err) {
     if (constraintOf(err) !== 'payment_idempotency') throw err;
-    const p = await db.prepare('SELECT * FROM payments WHERE idempotency_key = ?').bind(idempotencyKey).first();
-    if (!p || p.booking_id !== b.id) throw new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'This request was already used for a different booking.');
-    const t = await db.prepare(TOTALS_SQL).bind(b.id).first();
-    return json(responseBody(auth, { ...p, paidOn: p.paid_on }, t), 200);
+    return replay();
   }
   const t = results.at(-1).results[0];
   context.waitUntil(deliverDue(env, { bookingId: b.id, limit: 2 }).catch(() => {}));

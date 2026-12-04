@@ -194,3 +194,32 @@ test('budgets', async () => {
   assert.equal((await postVoid(db, id, admin, undefined, bookingEnv(c2.db))).status, 200);
   assert.ok(c2.counter.n <= 15, `void used ${c2.counter.n}`);
 });
+
+test('retry after cap or state would now fail still returns the original', async () => {
+  const { db, env, admin } = await setup();
+  const b = await seedBooking(db, env, { status: 'CONFIRMED' });
+  const gate = await staffCookie(db, ['bookings.view', 'payments.record_gate', 'operations.collectible']);
+  const due = (await row(db, b.id)).final_price;
+  const headers = { 'Idempotency-Key': 'gate-key-1234' };
+  const r1 = await postPay(db, b.reference, gate, { amount: due, method: 'CASH' }, { headers });
+  const r2 = await postPay(db, b.reference, gate, { amount: due, method: 'CASH' }, { headers });
+  assert.equal(r1.status, 201);
+  assert.equal(r2.status, 200);
+  const o2 = await r2.json();
+  assert.equal(o2.payment.id, (await r1.json()).payment.id);
+  assert.equal(o2.collectible, 0);
+  assert.ok(!('amountPaid' in o2));
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM payments WHERE booking_id = ?').bind(b.id).first()).n, 1);
+
+  const rh = { 'Idempotency-Key': 'refund-key-1234' };
+  const f1 = await postPay(db, b.reference, admin, { kind: 'REFUND', amount: due, method: 'CASH' }, { headers: rh });
+  const f2 = await postPay(db, b.reference, admin, { kind: 'REFUND', amount: due, method: 'CASH' }, { headers: rh });
+  assert.equal(f1.status, 201);
+  assert.equal(f2.status, 200);
+  assert.equal((await f2.json()).payment.id, (await f1.json()).payment.id);
+
+  const other = await staffCookie(db, ['payments.record', 'payments.view'], 'staff2');
+  const c = await postPay(db, b.reference, other, { amount: due, method: 'CASH' }, { headers });
+  assert.equal(c.status, 409);
+  assert.equal(await code(c), 'IDEMPOTENCY_CONFLICT');
+});
