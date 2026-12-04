@@ -1,7 +1,7 @@
 // POST /api/auth/login { username, password }
 // D1 statements (each batch statement counts): lock check 1 + user lookup 1 + batch 1-2
 // (locked: 1 + 1) = at most 4, + middleware loadAuth 0-3 (only with a session cookie) = max 7.
-// The 2FA path adds one Brevo subrequest.
+// The 2FA path adds up to two Gmail subrequests (token, if not cached, and send).
 import { ApiError, json, readJson } from '../../lib/http.js';
 import { v } from '../../lib/validate.js';
 import { iterationsFrom, randomToken, sha256Hex, sixDigitCode, verifyPassword } from '../../lib/crypto.js';
@@ -14,7 +14,7 @@ import {
 } from '../../lib/authFlow.js';
 
 // At most this many unconsumed, unexpired challenges per user: caps 2FA emails
-// (Brevo quota) and code guesses for someone who has the password.
+// (Gmail quota) and code guesses for someone who has the password.
 const MAX_LIVE_CHALLENGES = 3;
 
 const BAD_CREDENTIALS = () => new ApiError(401, 'INVALID_CREDENTIALS', 'Wrong username or password');

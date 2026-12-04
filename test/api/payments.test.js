@@ -9,12 +9,14 @@ import { countStatements } from '../helpers/countDb.js';
 import { seedUser, callWithTasks, sessionFor, cookieOf, staffCookie } from '../helpers/api.js';
 import { bookingEnv, fixedClock, seedBooking } from '../helpers/booking.js';
 import { stubFetch } from '../helpers/fetchStub.js';
+import { gmailOk, sendCalls, decodeMail, resetGmail } from '../helpers/gmail.js';
 
 let restore;
 let stub;
 beforeEach(() => {
   restore = fixedClock('2026-12-04T02:00:00.000Z');
-  stub = stubFetch(async () => new Response('{}', { status: 201 }));
+  resetGmail();
+  stub = stubFetch(gmailOk());
 });
 afterEach(() => { restore(); stub.restore(); });
 
@@ -57,9 +59,9 @@ test('record payment updates totals and emails', async () => {
   assert.equal(log.entity_type, 'payment');
   assert.equal(log.entity_id, String(out.payment.id));
   await deliverDue(env, { bookingId: b.id });
-  const mails = stub.calls.filter((c) => c.url.startsWith('https://api.brevo.com/')).map((c) => JSON.parse(c.init.body));
+  const mails = sendCalls(stub).map(decodeMail);
   const m = mails.find((x) => x.subject.startsWith('Payment received'));
-  assert.ok(m.htmlContent.includes('₱2,000'));
+  assert.ok(m.html.includes('₱2,000'));
 });
 
 test('full payment is PAID, refund reduces and is emailed as a refund', async () => {
@@ -75,7 +77,7 @@ test('full payment is PAID, refund reduces and is emailed as a refund', async ()
   assert.equal(out.amountPaid, due - 500);
   assert.equal(out.paymentStatus, 'PARTIALLY_PAID');
   await deliverDue(env, { bookingId: b.id });
-  const subjects = stub.calls.map((x) => JSON.parse(x.init.body).subject);
+  const subjects = sendCalls(stub).map((x) => decodeMail(x).subject);
   assert.ok(subjects.some((x) => x.startsWith('Refund recorded')), subjects.join('|'));
 });
 

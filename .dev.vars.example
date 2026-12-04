@@ -1,6 +1,10 @@
 # Copy to .dev.vars (gitignored) for local `wrangler pages dev`. Never put real secrets here.
 ENVIRONMENT=local
 ADMIN_2FA_EMAIL=owner@example.com
+# Leave the three GMAIL_* values unset locally: emails are then only logged as [mailer:local].
+# GMAIL_CLIENT_ID=
+# GMAIL_CLIENT_SECRET=
+# GMAIL_REFRESH_TOKEN=
 SENDER_EMAIL=owner@example.com
 SENDER_NAME=The Forts Riverside
 # Chosen by the Task 3 CPU spike (docs/superpowers/spikes/2026-12-spike-results.md). Max 100000.

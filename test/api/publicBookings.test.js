@@ -9,12 +9,12 @@ import { createTestDb } from '../helpers/d1.js';
 import { countStatements } from '../helpers/countDb.js';
 import { callWithTasks } from '../helpers/api.js';
 import { stubFetch } from '../helpers/fetchStub.js';
+import { gmailOk, sendCalls, resetGmail } from '../helpers/gmail.js';
 import { bookingEnv, bookingBody, fixedClock } from '../helpers/booking.js';
 
 const NOW = '2026-12-04T02:00:00.000Z'; // 10:00 Manila, 2026-12-04
 const IN_24H = '2026-12-05T02:00:00.000Z';
 const TURNSTILE = 'https://challenges.cloudflare.com/';
-const BREVO = 'https://api.brevo.com/';
 const TELEGRAM = 'https://api.telegram.org/';
 
 let cleanups = [];
@@ -23,11 +23,12 @@ afterEach(() => {
   cleanups = [];
 });
 
-function setup({ turnstile = { success: true }, brevo = 201 } = {}) {
+function setup({ turnstile = { success: true }, gmail = 200 } = {}) {
   cleanups.push(fixedClock(NOW));
+  resetGmail();
   const net = stubFetch(async (url) => {
     if (url.startsWith(TURNSTILE)) return Response.json(turnstile);
-    if (url.startsWith(BREVO)) return new Response('{}', { status: brevo });
+    if (url.includes('google')) return gmailOk(gmail)(url);
     if (url.startsWith(TELEGRAM)) return new Response('{}', { status: 200 });
     throw new Error(`unexpected fetch ${url}`);
   });
@@ -57,7 +58,7 @@ async function quoteFor(db, body) {
 
 const all = async (db, sql, ...params) => (await db.prepare(sql).bind(...params).all()).results;
 const one = (db, sql, ...params) => db.prepare(sql).bind(...params).first();
-const brevoCalls = (net) => net.calls.filter((c) => c.url.startsWith(BREVO));
+const gmailCalls = sendCalls;
 
 test('creates a pending booking', async () => {
   const net = setup();
@@ -116,7 +117,7 @@ test('creates a pending booking', async () => {
     { kind: 'GUEST_RECEIVED', status: 'SENT', to_email: 'juan@example.com' },
     { kind: 'OWNER_NEW_BOOKING', status: 'SENT', to_email: 'owner@example.com' },
   ]);
-  assert.equal(brevoCalls(net).length, 2);
+  assert.equal(gmailCalls(net).length, 2);
   const tg = net.calls.filter((c) => c.url.startsWith(TELEGRAM));
   assert.equal(tg.length, 1);
   assert.match(JSON.parse(tg[0].init.body).text, new RegExp(out.reference));
@@ -238,8 +239,8 @@ test('malformed Idempotency-Key -> 422', async () => {
   assert.equal((await one(db, 'SELECT COUNT(*) AS n FROM bookings')).n, 0);
 });
 
-test('Brevo down still books; outbox rows FAILED after 1 attempt', async () => {
-  setup({ brevo: 500 });
+test('Gmail down still books; outbox rows FAILED after 1 attempt', async () => {
+  setup({ gmail: 500 });
   silence('error');
   const db = createTestDb();
   const { res } = await post(bookingEnv(db), bookingBody());
@@ -274,6 +275,7 @@ test('Turnstile posts secret, token and ip as form data', async () => {
 
 test('Turnstile network error -> 403', async () => {
   cleanups.push(fixedClock(NOW));
+  resetGmail();
   const net = stubFetch(async () => { throw new TypeError('network down'); });
   cleanups.push(() => net.restore());
   const db = createTestDb();

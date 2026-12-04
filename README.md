@@ -9,7 +9,7 @@ All changed and newly added files for **The Forts Riverside Private Resort** hav
 - **`/portal`** *(Hidden • Password-Protected)* — Owner Website Builder (Live CMS), Promo Code Master & Individual ON/OFF Switches, Reservations Manager & Monthly/Yearly Financial Analytics (CSV + Printable PDF)
 
 ## v2 backend (local)
-Copy `.dev.vars.example` to `.dev.vars` (gitignored) and set `GATEPASS_KEY`. With `ENVIRONMENT=local` and no `BREVO_API_KEY`, emails are only logged as `[mailer:local]`.
+Copy `.dev.vars.example` to `.dev.vars` (gitignored) and set `GATEPASS_KEY`. With `ENVIRONMENT=local` and no `GMAIL_*` credentials, emails are only logged as `[mailer:local]`.
 ```bash
 npm ci
 npx wrangler d1 migrations apply theforts-db --local

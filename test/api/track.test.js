@@ -7,6 +7,7 @@ import { createTestDb } from '../helpers/d1.js';
 import { countStatements } from '../helpers/countDb.js';
 import { call, callWithTasks } from '../helpers/api.js';
 import { stubFetch } from '../helpers/fetchStub.js';
+import { gmailOk, sendCalls, decodeMail, resetGmail } from '../helpers/gmail.js';
 import { bookingEnv, bookingBody, fixedClock } from '../helpers/booking.js';
 
 const NOW = '2026-12-04T02:00:00.000Z';
@@ -16,8 +17,9 @@ afterEach(() => { for (const fn of cleanups.reverse()) fn(); cleanups = []; });
 
 async function seed() {
   cleanups.push(fixedClock(NOW));
+  resetGmail();
   const net = stubFetch(async (url) => (url.startsWith('https://challenges.cloudflare.com/')
-    ? Response.json({ success: true }) : new Response('{}', { status: 201 })));
+    ? Response.json({ success: true }) : gmailOk()(url)));
   cleanups.push(() => net.restore());
   const raw = createTestDb();
   const env = bookingEnv(raw);
@@ -29,7 +31,6 @@ async function seed() {
 }
 
 const get = (env, code) => call(track, { path: `/api/public/track?code=${encodeURIComponent(code)}`, method: 'GET', env });
-const brevo = (net) => net.calls.filter((c) => c.url.startsWith('https://api.brevo.com/'));
 const outbox = async (db, kind) => (await db.prepare('SELECT * FROM email_outbox WHERE kind = ?').bind(kind).all()).results;
 
 const KEYS = ['reference', 'status', 'packageName', 'category', 'timeSlot', 'checkInDate', 'checkOutDate', 'checkInTime',
@@ -75,15 +76,15 @@ test('lookup emails the link once per hour and never reveals a match', async () 
   await settle();
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), MSG);
-  assert.equal(brevo(net).length, 1);
-  assert.ok(brevo(net)[0].init.body.includes(`https://theforts.pages.dev/track?code=${out.gatepassCode.replace(/-/g, '')}`));
+  assert.equal(sendCalls(net).length, 1);
+  assert.ok(decodeMail(sendCalls(net)[0]).html.includes(`https://theforts.pages.dev/track?code=${out.gatepassCode.replace(/-/g, '')}`));
   assert.equal((await raw.prepare("SELECT COUNT(*) n FROM activity_log WHERE action = 'TRACKER_LINK_REQUESTED'").first()).n, 1);
 
   const again = await ask(env, good);
   await again.settle();
   assert.deepEqual(await again.res.json(), MSG);
   assert.equal((await outbox(raw, 'GUEST_TRACKER_LINK')).length, 1);
-  assert.equal(brevo(net).length, 1);
+  assert.equal(sendCalls(net).length, 1);
 });
 
 test('lookup: wrong phone, junk input and missing email give the same body and no row', async () => {

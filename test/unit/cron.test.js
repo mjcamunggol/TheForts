@@ -2,6 +2,7 @@ import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestDb } from '../helpers/d1.js';
 import { stubFetch } from '../helpers/fetchStub.js';
+import { GMAIL_ENV, gmailOk, sendCalls, resetGmail, TOKEN_URL } from '../helpers/gmail.js';
 import { countStatements } from '../helpers/countDb.js';
 import { seedUser } from '../helpers/api.js';
 import { bookingEnv, seedBooking } from '../helpers/booking.js';
@@ -13,11 +14,12 @@ const realNow = clock.now;
 let stub;
 const iso = (offsetMs) => new Date(T0.getTime() + offsetMs).toISOString();
 const DAY = 86400000;
-const envFor = (db) => bookingEnv(db, { BREVO_API_KEY: 'k', SENDER_EMAIL: 's@example.com', SENDER_NAME: 'Forts' });
+const envFor = (db) => bookingEnv(db, { ...GMAIL_ENV, SENDER_EMAIL: 's@example.com', SENDER_NAME: 'Forts' });
 
 beforeEach(() => {
   clock.now = () => new Date(T0);
-  stub = stubFetch(() => new Response('{}', { status: 201 }));
+  resetGmail();
+  stub = stubFetch(gmailOk());
 });
 afterEach(() => { clock.now = realNow; stub.restore(); });
 
@@ -51,7 +53,7 @@ test('runCron expires, emails and purges', async () => {
   const out = await runCron(envFor(db));
   assert.deepEqual(out, { expired: 1, sent: 2, failed: 0, reminders: 0, reviews: 0, receiptsPurged: 0 });
   assert.equal((await db.prepare('SELECT status FROM bookings WHERE id = ?').bind(id).first()).status, 'EXPIRED');
-  assert.equal(stub.calls.length, 2);
+  assert.equal(sendCalls(stub).length, 2);
   assert.deepEqual(await ids(db, 'SELECT bucket FROM rate_limits'), ['cur']);
   assert.deepEqual(await ids(db, 'SELECT id FROM sessions'), ['new']);
   assert.deepEqual(await ids(db, 'SELECT username_tried FROM auth_events'), ['new']);
@@ -83,6 +85,10 @@ test('budget: at most 45 statements and 15 sends', async () => {
   assert.equal(out.expired, 3);
   assert.ok(out.sent <= 15);
   assert.ok(counter.n <= 45, `statements: ${counter.n}`);
+  // subrequests: one token call plus at most the 15 sends, well under the 50 limit
+  assert.equal(stub.calls.filter((c) => c.url === TOKEN_URL).length, 1);
+  assert.equal(sendCalls(stub).length, out.sent);
+  assert.ok(stub.calls.length <= 16, `subrequests: ${stub.calls.length}`);
 });
 
 const at = (isoStr) => { clock.now = () => new Date(isoStr); };

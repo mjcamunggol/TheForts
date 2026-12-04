@@ -10,6 +10,7 @@ import { sendNow } from '../../functions/lib/mailer.js';
 import { createTestDb } from '../helpers/d1.js';
 import { BASE, NOW, makeEnv, seedUser, call } from '../helpers/api.js';
 import { stubFetch } from '../helpers/fetchStub.js';
+import { GMAIL_ENV, TOKEN_URL, SEND_URL, gmailOk, sendCalls, decodeMail, resetGmail } from '../helpers/gmail.js';
 import { sha256Hex, verifyPassword } from '../../functions/lib/crypto.js';
 import { PERMISSIONS } from '../../functions/lib/permissions.js';
 import { SESSION_COOKIE } from '../../functions/lib/session.js';
@@ -22,16 +23,16 @@ const RECOVERY = 'ABCD-EFGH-JKMN-PQRS';
 // ---------- helpers ----------
 
 let fetchStub;
-// Default: any network call fails the test loudly. Tests that need Brevo install their own handler.
+// Default: any network call fails the test loudly. Tests that need Gmail install their own handler.
 const useFetch = (handler) => {
   fetchStub?.restore();
   fetchStub = stubFetch(handler);
   return fetchStub;
 };
-beforeEach(() => useFetch(() => { throw new Error('unexpected network call'); }));
+beforeEach(() => { resetGmail(); useFetch(() => { throw new Error('unexpected network call'); }); });
 afterEach(() => { fetchStub?.restore(); fetchStub = undefined; });
 
-const brevoOk = () => useFetch(() => new Response('{"messageId":"m1"}', { status: 201 }));
+const gmailStub = () => useFetch(gmailOk());
 
 async function seedRecoveryCode(db, userId, code = RECOVERY) {
   await db.prepare('INSERT INTO recovery_codes (user_id, code_hash) VALUES (?,?)').bind(userId, await sha256Hex(code)).run();
@@ -57,13 +58,13 @@ const errorOf = async (res) => (await res.json()).error;
 const count = (db, sql, ...args) => db.prepare(sql).bind(...args).first('n');
 const events = async (db) => (await db.prepare('SELECT event FROM auth_events ORDER BY id').all()).results.map((r) => r.event);
 
-// Logs the Admin in with a stubbed Brevo and returns the emailed code and the 2FA cookie token.
+// Logs the Admin in with a stubbed Gmail and returns the emailed code and the 2FA cookie token.
 async function adminPasswordStep(env, opts = {}) {
-  const stub = brevoOk();
+  const stub = gmailStub();
   const res = await doLogin(env, 'owner', ADMIN_PW, opts);
   assert.equal(res.status, 200);
-  const sent = JSON.parse(stub.calls.at(-1).init.body);
-  const code = sent.htmlContent.match(/\b\d{6}\b/)[0];
+  const sent = decodeMail(sendCalls(stub).at(-1));
+  const code = sent.html.match(/\b\d{6}\b/)[0];
   return { res, code, token: setCookies(res)[TWOFA_COOKIE].value, sent, stub };
 }
 
@@ -129,20 +130,19 @@ test('Admin login sends code to ADMIN_2FA_EMAIL and returns step 2fa', async () 
   const { res, code, token, sent, stub } = await adminPasswordStep(env);
   assert.deepEqual(await res.json(), { step: '2fa', sentTo: 'o***@gmail.com' });
 
-  assert.equal(stub.calls.length, 1);
-  const { url, init } = stub.calls[0];
-  assert.equal(url, 'https://api.brevo.com/v3/smtp/email');
+  assert.equal(stub.calls.length, 2); // token + send
+  assert.deepEqual(stub.calls.map((c) => c.url), [TOKEN_URL, SEND_URL]);
+  const { init } = stub.calls[1];
   assert.equal(init.method, 'POST');
   const h = new Headers(init.headers);
-  assert.equal(h.get('api-key'), 'test-brevo-key');
+  assert.equal(h.get('authorization'), 'Bearer at');
   assert.equal(h.get('content-type'), 'application/json');
-  assert.equal(h.get('accept'), 'application/json');
-  assert.equal(sent.to[0].email, env.ADMIN_2FA_EMAIL);
-  assert.deepEqual(sent.sender, { email: 'sender@example.com', name: 'The Forts Riverside' });
-  assert.deepEqual(sent.replyTo, { email: 'sender@example.com' });
+  assert.ok(sent.to.endsWith(`<${env.ADMIN_2FA_EMAIL}>`), sent.to);
+  assert.equal(sent.headers.From, '"The Forts Riverside" <sender@example.com>');
+  assert.equal(sent.headers['Reply-To'], 'sender@example.com');
   assert.equal(sent.subject, 'The Forts — your login code');
-  assert.match(sent.htmlContent, /valid for 10 minutes/);
-  assert.ok(sent.htmlContent.includes("If this wasn't you, change your password."));
+  assert.match(sent.html, /valid for 10 minutes/);
+  assert.ok(sent.html.includes("If this wasn't you, change your password."));
   assert.match(code, /^\d{6}$/);
 
   const c = setCookies(res)[TWOFA_COOKIE];
@@ -187,7 +187,7 @@ test('Admin wrong password -> 401, no email, no challenge', async () => {
   const db = createTestDb();
   const env = makeEnv(db);
   await seedUser(db, { username: 'owner', password: ADMIN_PW });
-  const stub = brevoOk();
+  const stub = gmailStub();
   const res = await doLogin(env, 'owner', 'not-the-admin-password');
   assert.equal(res.status, 401);
   assert.equal((await errorOf(res)).code, 'INVALID_CREDENTIALS');
@@ -201,10 +201,10 @@ test('non-system role with 2FA sends the code to the user\'s own email', async (
   const db = createTestDb();
   const env = makeEnv(db);
   await seedUser(db, { username: 'manager', password: CLERK_PW, roleName: 'Manager', requires2fa: true, email: 'mgr@yahoo.com' });
-  const stub = brevoOk();
+  const stub = gmailStub();
   const res = await doLogin(env, 'manager', CLERK_PW);
   assert.deepEqual(await res.json(), { step: '2fa', sentTo: 'm***@yahoo.com' });
-  assert.equal(JSON.parse(stub.calls[0].init.body).to[0].email, 'mgr@yahoo.com');
+  assert.ok(decodeMail(sendCalls(stub)[0]).to.endsWith('<mgr@yahoo.com>'));
 });
 
 test('verify-2fa with right code creates verified session', async () => {
@@ -279,7 +279,7 @@ test('verify-2fa: missing cookie, unknown cookie or expired challenge -> CHALLEN
   assert.equal((await call(me, { path: '/api/auth/me', method: 'GET', env, cookies: { [TWOFA_COOKIE]: token } })).status, 401);
 });
 
-test('Brevo failure -> 503 EMAIL_FAILED, no session; recovery code completes login', async () => {
+test('Gmail failure -> 503 EMAIL_FAILED, no session; recovery code completes login', async () => {
   const db = createTestDb();
   const env = makeEnv(db);
   const id = await seedUser(db, { username: 'owner', password: ADMIN_PW });
@@ -289,7 +289,7 @@ test('Brevo failure -> 503 EMAIL_FAILED, no session; recovery code completes log
   console.error = (...a) => logged.push(a.join(' '));
   let res;
   try {
-    useFetch(() => new Response('{"message":"boom"}', { status: 500 }));
+    useFetch(gmailOk(500));
     res = await doLogin(env, 'owner', ADMIN_PW);
   } finally {
     console.error = origErr;
@@ -392,7 +392,7 @@ test('wrong 2FA codes count toward the username+IP lockout', async () => {
   assert.deepEqual(rows, Array(3).fill({ user_id: id, username_tried: 'owner', ip: '1.1.1.1' }));
   for (let i = 0; i < 2; i++) assert.equal((await doLogin(env, 'owner', 'wrong-password-q', { ip: '1.1.1.1' })).status, 401);
   // 3 wrong codes + 2 wrong passwords = 5 failures -> locked, no email
-  const stub = brevoOk();
+  const stub = gmailStub();
   const res = await doLogin(env, 'owner', ADMIN_PW, { ip: '1.1.1.1' });
   assert.equal(res.status, 429);
   assert.equal((await errorOf(res)).code, 'LOCKED');
@@ -406,7 +406,7 @@ test('a 4th login while 3 challenges are live is 429 with no email sent', async 
   const env = makeEnv(db);
   await seedUser(db, { username: 'owner', password: ADMIN_PW });
   for (let i = 0; i < 3; i++) await adminPasswordStep(env, { ip: `5.5.5.${i}` });
-  const stub = brevoOk();
+  const stub = gmailStub();
   let res = await doLogin(env, 'owner', ADMIN_PW, { ip: '6.6.6.6' });
   assert.equal(res.status, 429);
   assert.equal((await errorOf(res)).code, 'LOCKED');
@@ -417,9 +417,9 @@ test('a 4th login while 3 challenges are live is 429 with no email sent', async 
   // the cap is only revealed to someone who knows the password
   res = await doLogin(env, 'owner', 'wrong-password-r', { ip: '6.6.6.6' });
   assert.equal(res.status, 401);
-  // also applies on the Brevo-down (503) path; consumed or expired challenges do not count
+  // also applies on the Gmail-down (503) path; consumed or expired challenges do not count
   await db.prepare('UPDATE auth_challenges SET consumed_at = ? WHERE id = (SELECT MIN(id) FROM auth_challenges)').bind(NOW).run();
-  useFetch(() => new Response('', { status: 500 }));
+  useFetch(gmailOk(500));
   const origErr = console.error;
   console.error = () => {};
   try {
@@ -618,11 +618,11 @@ test('mailer: local without key logs instead of sending; other environments neve
     }
     assert.equal(fetchStub.calls.length, 0);
     assert.equal(logged.length, 0);
-    // with a key, local still sends through Brevo
-    brevoOk();
-    await sendNow({ ENVIRONMENT: 'local', BREVO_API_KEY: 'k', SENDER_EMAIL: 's@x.co', SENDER_NAME: 'N' }, msg);
-    assert.equal(fetchStub.calls.length, 1);
-    assert.deepEqual(JSON.parse(fetchStub.calls[0].init.body).to, [{ email: 'a@b.co', name: 'A' }]);
+    // with credentials, local still sends through Gmail
+    gmailStub();
+    await sendNow({ ...GMAIL_ENV, ENVIRONMENT: 'local' }, msg);
+    assert.equal(fetchStub.calls.length, 2);
+    assert.equal(decodeMail(sendCalls(fetchStub)[0]).to, '"A" <a@b.co>');
     assert.equal(logged.length, 0);
   } finally {
     console.log = origLog;
@@ -630,7 +630,7 @@ test('mailer: local without key logs instead of sending; other environments neve
   }
 });
 
-test('mailer: a Brevo call that hangs is aborted after 5 s and becomes EMAIL_FAILED', async () => {
+test('mailer: a Gmail call that hangs is aborted after 5 s and becomes EMAIL_FAILED', async () => {
   // Fetch stub that never settles unless its signal aborts.
   const stub = useFetch((url, init) => new Promise((resolve, reject) => {
     if (!init.signal) return; // no signal: hangs forever (the test then times out)
@@ -648,7 +648,7 @@ test('mailer: a Brevo call that hangs is aborted after 5 s and becomes EMAIL_FAI
   const origErr = console.error;
   console.error = () => {};
   try {
-    const env = { ENVIRONMENT: 'production', BREVO_API_KEY: 'k', SENDER_EMAIL: 's@x.co', SENDER_NAME: 'N' };
+    const env = { ENVIRONMENT: 'production', ...GMAIL_ENV };
     await assert.rejects(
       sendNow(env, { to: 'a@b.co', toName: 'A', subject: 'S', html: '<p>x</p>' }),
       (e) => e.status === 503 && e.code === 'EMAIL_FAILED'
@@ -662,7 +662,7 @@ test('mailer: a Brevo call that hangs is aborted after 5 s and becomes EMAIL_FAI
   assert.ok(stub.calls[0].init.signal instanceof AbortSignal);
 });
 
-test('login: a hanging Brevo call still sets the 2FA cookie so a recovery code can finish', async () => {
+test('login: a hanging Gmail call still sets the 2FA cookie so a recovery code can finish', async () => {
   const db = createTestDb();
   const env = makeEnv(db);
   const id = await seedUser(db, { username: 'owner', password: ADMIN_PW });

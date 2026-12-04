@@ -2,6 +2,7 @@ import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestDb } from '../helpers/d1.js';
 import { stubFetch } from '../helpers/fetchStub.js';
+import { GMAIL_ENV, gmailOk, sendCalls, decodeMail, resetGmail } from '../helpers/gmail.js';
 import { countStatements } from '../helpers/countDb.js';
 import { clock } from '../../functions/lib/clock.js';
 import { encryptGatepass } from '../../functions/lib/gatepass.js';
@@ -12,14 +13,13 @@ const T0 = new Date('2026-12-04T03:00:00.000Z');
 const realNow = clock.now;
 let stub;
 const env = {
-  BREVO_API_KEY: 'k', SENDER_EMAIL: 's@example.com', SENDER_NAME: 'Forts',
+  ...GMAIL_ENV, SENDER_EMAIL: 's@example.com', SENDER_NAME: 'Forts',
   PUBLIC_SITE_URL: 'https://theforts.pages.dev', OWNER_EMAIL: 'owner@example.com',
   GATEPASS_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))),
 };
 const setNow = (d) => { clock.now = () => new Date(d); };
-const brevoOk = () => new Response('{}', { status: 201 });
 
-beforeEach(() => { setNow(T0); });
+beforeEach(() => { setNow(T0); resetGmail(); });
 afterEach(() => { clock.now = realNow; stub?.restore(); stub = null; });
 
 async function seed(db, { email = 'g@example.com', enc = null, reference = 'FORTS-123456' } = {}) {
@@ -83,12 +83,12 @@ test('deliverDue sends and marks SENT', async () => {
   const db = createTestDb();
   const id = await seed(db, { enc: await encryptGatepass(env, 'K7QM-3XRP-9DTA') });
   await enqueueBoth(db, id);
-  stub = stubFetch(brevoOk);
+  stub = stubFetch(gmailOk());
   const { db: cdb, counter } = countStatements(db);
   const res = await deliverDue(Object.assign({}, env, { DB: cdb }), {});
   assert.deepEqual(res, { sent: 2, failed: 0 });
-  assert.equal(stub.calls.filter((c) => c.url.includes('api.brevo.com')).length, 2);
-  assert.ok(stub.calls.some((c) => JSON.parse(c.init.body).htmlContent.includes('K7QM-3XRP-9DTA')));
+  assert.equal(sendCalls(stub).length, 2);
+  assert.ok(sendCalls(stub).some((c) => decodeMail(c).html.includes('K7QM-3XRP-9DTA')));
   assert.equal(counter.n, 4);
   for (const r of await rows(db)) {
     assert.equal(r.status, 'SENT');
@@ -102,7 +102,7 @@ test('failure schedules backoff and ends DEAD after 6 attempts', async () => {
   const db = createTestDb();
   const id = await seed(db);
   await db.batch([enqueueStmt(db, { kind: KINDS.GUEST_RECEIVED, recipient: 'guest', whereSql: 'b.id = ?', params: [id], now: T0.toISOString() })]);
-  stub = stubFetch(() => new Response('x', { status: 500 }));
+  stub = stubFetch(gmailOk(500));
   const e = { ...env, DB: db };
   assert.deepEqual(await deliverDue(e, {}), { sent: 0, failed: 1 });
   let r = (await rows(db))[0];
@@ -132,10 +132,10 @@ test('concurrent deliverDue sends each row once', async () => {
   const db = createTestDb();
   const id = await seed(db);
   await enqueueBoth(db, id);
-  stub = stubFetch(brevoOk);
+  stub = stubFetch(gmailOk());
   const e = { ...env, DB: db };
   const [a, b] = await Promise.all([deliverDue(e, {}), deliverDue(e, {})]);
-  assert.equal(stub.calls.length, 2);
+  assert.equal(sendCalls(stub).length, 2);
   assert.equal(a.sent + b.sent, 2);
 });
 
@@ -145,11 +145,11 @@ test('limit and bookingId filter', async () => {
   const id2 = await seed(db, { reference: 'FORTS-222222' });
   await enqueueBoth(db, id1);
   await enqueueBoth(db, id2);
-  stub = stubFetch(brevoOk);
+  stub = stubFetch(gmailOk());
   await deliverDue({ ...env, DB: db }, { bookingId: id2 });
-  assert.equal(stub.calls.length, 2);
+  assert.equal(sendCalls(stub).length, 2);
   await deliverDue({ ...env, DB: db }, { limit: 1 });
-  assert.equal(stub.calls.length, 3);
+  assert.equal(sendCalls(stub).length, 3);
 });
 
 async function fillSent(db, n) {
@@ -165,7 +165,7 @@ test('daily caps: 270 blocks guests', async () => {
   const id = await seed(db);
   await enqueueBoth(db, id);
   await fillSent(db, 270);
-  stub = stubFetch(brevoOk);
+  stub = stubFetch(gmailOk());
   assert.deepEqual(await deliverDue({ ...env, DB: db }, {}), { sent: 0, failed: 0 });
   assert.equal(stub.calls.length, 0);
 });
@@ -175,7 +175,7 @@ test('daily caps: 240 blocks owner but not guest', async () => {
   const id = await seed(db);
   await enqueueBoth(db, id);
   await fillSent(db, 240);
-  stub = stubFetch(brevoOk);
+  stub = stubFetch(gmailOk());
   assert.deepEqual(await deliverDue({ ...env, DB: db }, {}), { sent: 1, failed: 0 });
   const r = (await rows(db)).filter((x) => x.dedupe_key.startsWith('booking:'));
   assert.equal(r.find((x) => x.kind === 'GUEST_RECEIVED').status, 'SENT');
@@ -186,7 +186,7 @@ test('render failure is recorded without sending', async () => {
   const db = createTestDb();
   const id = await seed(db, { enc: 'AAAAAAAAAAAAAAAAAAAAAAAA' });
   await db.batch([enqueueStmt(db, { kind: KINDS.GUEST_RECEIVED, recipient: 'guest', whereSql: 'b.id = ?', params: [id], now: T0.toISOString() })]);
-  stub = stubFetch(brevoOk);
+  stub = stubFetch(gmailOk());
   const logged = [];
   const origErr = console.error;
   console.error = (...a) => logged.push(a);
@@ -207,7 +207,7 @@ test('a row at 6 attempts is never re-claimed', async () => {
   const id = await seed(db);
   await db.batch([enqueueStmt(db, { kind: KINDS.GUEST_RECEIVED, recipient: 'guest', whereSql: 'b.id = ?', params: [id], now: T0.toISOString() })]);
   await db.prepare(`UPDATE email_outbox SET status = 'FAILED', attempts = 6, next_attempt_at = '2026-01-01T00:00:00.000Z'`).run();
-  stub = stubFetch(brevoOk);
+  stub = stubFetch(gmailOk());
   assert.deepEqual(await deliverDue({ ...env, DB: db }, {}), { sent: 0, failed: 0 });
   assert.equal(stub.calls.length, 0);
   assert.equal((await rows(db))[0].attempts, 6);
@@ -217,7 +217,7 @@ test('corrupt gatepass only fails kinds that render it', async () => {
   const db = createTestDb();
   const id = await seed(db, { enc: 'AAAAAAAAAAAAAAAAAAAAAAAA' });
   await enqueueBoth(db, id);
-  stub = stubFetch(brevoOk);
+  stub = stubFetch(gmailOk());
   const origErr = console.error;
   console.error = () => {};
   try {
@@ -252,9 +252,9 @@ test('deliverDue renders the linked payment', async () => {
   const iso = T0.toISOString();
   await db.prepare(`INSERT INTO payments (booking_id, kind, amount, method, paid_on, created_at) VALUES (?, 'PAYMENT', 2500, 'GCASH', '2026-12-04', ?)`).bind(id, iso).run();
   await enqueueStmt(db, { kind: KINDS.GUEST_PAYMENT, recipient: 'guest', whereSql: 'b.id = ?', params: [id], now: iso, latestPayment: true }).run();
-  stub = stubFetch(brevoOk);
+  stub = stubFetch(gmailOk());
   const res = await deliverDue(Object.assign({}, env, { DB: db }), {});
   assert.deepEqual(res, { sent: 1, failed: 0 });
-  const html = JSON.parse(stub.calls.find((c) => c.url.includes('api.brevo.com')).init.body).htmlContent;
+  const html = decodeMail(sendCalls(stub)[0]).html;
   assert.ok(html.includes('₱2,500') && html.includes('GCASH'));
 });

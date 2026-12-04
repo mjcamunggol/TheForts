@@ -51,7 +51,7 @@ The resort's live site (v1) books guests into a Google Sheet through Google Apps
 | Booking statuses | PENDING, CONFIRMED, CANCELLED, EXPIRED. Event inquiries are PENDING with no price and **no expiry**. "Done" is no longer a status. |
 | Payment | A ledger of payments and refunds. The payment status (UNPAID / PARTIALLY_PAID / PAID) is derived from it. |
 | Confirming | Blocked until payments of at least the required deposit (50% of the final price) are recorded. Only Admin can override, and must give a reason. |
-| Cost | Completely free: Cloudflare Free, Brevo free, no domain. |
+| Cost | Completely free: Cloudflare Free, Gmail API free, no domain. |
 | Gatepass | **One admission per booking.** Staff enter the actual headcount, and later batches of the same group are waved in by the caretaker. |
 | Dashboard | One login. `/portal` and `/staff` merge into one dashboard with tabs filtered by role. Only Admin is pre-created (locked, always uses 2FA). The owner names and creates all other roles, and sets each staff member's username and password. |
 | Approach | **A.** Keep v2's file-per-endpoint Pages Functions, add `_middleware.js` for auth, put business logic in plain modules, and run a separate small cron Worker. |
@@ -83,7 +83,7 @@ Cloudflare Pages project "theforts"
                                          expire PENDING, send/retry email outbox,
                                          pre-arrival reminders, review emails,
                                          purge old receipts & sessions
-Brevo HTTP API  ◄── email outbox (sender = owner's Gmail, verified in Brevo)
+Gmail API  ◄── email outbox (sent from the owner's Gmail via OAuth refresh token)
 Telegram Bot API ◄── owner alerts (notify-only, see §13)
 Gemini API      ◄── chatbot (unchanged, server key)
 ```
@@ -296,7 +296,7 @@ Rows are inserted with the booking and deleted in the same batch when it becomes
 
 **Lockout recovery**
 - At Admin setup, 10 one-time recovery codes are generated and shown once. They're stored hashed. Using one counts as passing 2FA and is logged.
-- This matters because, if Brevo or Gmail fails, the owner would otherwise be locked out.
+- This matters because, if the Gmail API fails, the owner would otherwise be locked out.
 
 **First Admin:** `scripts/create-admin.mjs` prompts for the username and password **locally**, then prints the SQL, which the owner runs with `wrangler d1 execute`. There is no setup endpoint for an attacker to hit.
 
@@ -424,8 +424,8 @@ A tab is shown if the user has any of its permissions. Each endpoint declares th
 
 ## 12. Email
 
-**Provider:** Brevo HTTP API, free tier (300 emails a day), with `BREVO_API_KEY` set as a secret. The sender is the owner's Gmail, verified as a Brevo sender, with Reply-To set to the owner's Gmail.
-- **Expect Brevo to rewrite the visible From address** to a Brevo-owned address for free-mail senders, because of Gmail/Yahoo sender rules. Guests would see "The Forts Riverside <…@…brevosend.com>", and replies still reach the owner.
+**Provider:** Gmail API (owner decision 2026-12-04, replaces Brevo), free tier, with `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` and `GMAIL_REFRESH_TOKEN` set as secrets. The sender is the owner's Gmail, with Reply-To set to the same address.
+- **The From address is the owner's own Gmail**, so no sender rewriting or domain verification applies.
 - **Deliverability is tested first** with real Gmail, Yahoo and Outlook inboxes.
 - **If messages land in spam,** the $0 fallback is sending through the owner's Gmail itself with Google's mail API (OAuth refresh token as a secret). The Google OAuth app must be set to **"In production"**; in "Testing" mode the token expires every 7 days and all email, including the 2FA codes, would stop. This fallback is decided only after the test.
 
@@ -439,7 +439,7 @@ A tab is shown if the user has any of its permissions. Each endpoint declares th
 
 **Free-tier budget:**
 - Cron: each run sends at most 30 emails, well within the 50-subrequest and 50-query limits.
-- Brevo: daily volume is checked against 300, and if the limit is near, guest emails go out before owner copies.
+- Gmail: daily volume is checked against the self-imposed 300 cap, and if the limit is near, guest emails go out before owner copies.
 
 **Messages** (adapted from v2's existing templates):
 
@@ -596,7 +596,7 @@ File layout inside `functions/lib`, template HTML details, exact backoff numbers
 ## 20. Secrets and configuration
 
 All of these are set as Pages/Worker secrets or variables, never in the repo:
-- `BREVO_API_KEY`, `OWNER_EMAIL`, `ADMIN_2FA_EMAIL`, `SENDER_EMAIL`, `SENDER_NAME`
+- `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `OWNER_EMAIL`, `ADMIN_2FA_EMAIL`, `SENDER_EMAIL`, `SENDER_NAME`
 - `TURNSTILE_SECRET_KEY` (secret) and `VITE_TURNSTILE_SITE_KEY` (public)
 - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`
 - `GEMINI_API_KEY`, `PUBLIC_SITE_URL`

@@ -16,6 +16,7 @@ import { createTestDb } from '../helpers/d1.js';
 import { countStatements } from '../helpers/countDb.js';
 import { makeEnv, seedUser, call, sessionFor, cookieOf, NOW } from '../helpers/api.js';
 import { stubFetch } from '../helpers/fetchStub.js';
+import { gmailOk, resetGmail } from '../helpers/gmail.js';
 
 const PW = 'a-long-password-1';
 const ADMIN_PW = 'correct-horse-battery';
@@ -90,7 +91,8 @@ test('users PATCH (role + active + name + email) stays within 10 statements', as
 
 test('login (2FA path) stays within 10 statements', async (t) => {
   const { db, token } = await setup();
-  fetchStub = stubFetch(() => new Response('{"messageId":"m1"}', { status: 201 }));
+  resetGmail();
+  fetchStub = stubFetch(gmailOk());
   const { res, n } = await measure(t, 'login 2FA', db, (env) => call(login, {
     path: '/api/auth/login', env, cookies: cookieOf(token), body: { username: 'owner', password: ADMIN_PW },
   }));
@@ -101,7 +103,8 @@ test('login (2FA path) stays within 10 statements', async (t) => {
 
 test('recovery-code completion stays within 10 statements', async (t) => {
   const { db, token } = await setup();
-  fetchStub = stubFetch(() => new Response('{"messageId":"m1"}', { status: 201 }));
+  resetGmail();
+  fetchStub = stubFetch(gmailOk());
   const started = await call(login, { path: '/api/auth/login', env: makeEnv(db), body: { username: 'owner', password: ADMIN_PW } });
   const twofa = started.headers.getSetCookie().find((c) => c.startsWith(`${TWOFA_COOKIE}=`)).split(';')[0].split('=')[1];
   const { res, n } = await measure(t, 'recovery-code', db, (env) => call(recoveryCode, {
