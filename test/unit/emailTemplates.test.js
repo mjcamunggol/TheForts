@@ -12,13 +12,14 @@ const row = (over = {}) => ({
   guest_name: '<script>alert(1)</script>', guest_email: 'g@example.com', guest_phone: '0917-000-0000', guest_count: 8,
   customer_remarks: '<a href="x">hi</a>', internal_notes: 'SECRET-NOTE',
   original_price: 20000, discount_amount: 2000, final_price: 17998, required_deposit: 8499,
-  expires_at: '2026-12-05T06:00:00.000Z', payment_accounts_json: accounts, ...over,
+  expires_at: '2026-12-05T06:00:00.000Z', payment_accounts_json: accounts,
+  payment_kind: 'PAYMENT', payment_amount: 1500, payment_method: 'GCASH', payment_paid_on: '2026-12-04', ...over,
 });
 const opts = { siteUrl: 'https://theforts.pages.dev', gatepassCode: 'K7QM-3XRP-9DTA' };
 const ALL = Object.values(KINDS);
 
 test('KINDS and escapeHtml', () => {
-  assert.deepEqual(Object.keys(KINDS).sort(), ['GUEST_EXPIRED', 'GUEST_INQUIRY', 'GUEST_RECEIVED', 'GUEST_TRACKER_LINK', 'OWNER_EXPIRED', 'OWNER_NEW_BOOKING']);
+  assert.deepEqual(Object.keys(KINDS).sort(), ['GUEST_CANCELLED', 'GUEST_CONFIRMED', 'GUEST_EXPIRED', 'GUEST_INQUIRY', 'GUEST_PAYMENT', 'GUEST_RECEIVED', 'GUEST_REMINDER', 'GUEST_REVIEW', 'GUEST_TRACKER_LINK', 'OWNER_CANCELLED', 'OWNER_CONFIRMED', 'OWNER_EXPIRED', 'OWNER_NEW_BOOKING', 'OWNER_PAYMENT']);
   assert.equal(escapeHtml(`&<>"'`), '&amp;&lt;&gt;&quot;&#39;');
   assert.equal(escapeHtml(null), '');
 });
@@ -69,4 +70,50 @@ test('subjects are exact', () => {
   assert.equal(s(KINDS.OWNER_NEW_BOOKING), 'New booking FORTS-123456 – 22-Hour Stay (Up to 8 Guests)');
   assert.equal(s(KINDS.OWNER_NEW_BOOKING, row({ category: 'events', package_name: 'Events' })), 'New event inquiry FORTS-123456 – Events');
   assert.equal(s(KINDS.OWNER_EXPIRED), 'Expired: FORTS-123456');
+});
+
+const money3 = { amount_paid: 1500, onsite_addons_total: 500, final_price: 17998, cancel_reason: '<a href=x>',
+  payment_kind: 'PAYMENT', payment_amount: 1500, payment_method: 'GCASH', payment_paid_on: '2026-12-04' };
+
+test('new kinds: exact subjects and money lines', () => {
+  const r = row(money3);
+  const sub = (k, o = r) => renderEmail(k, o, opts).subject;
+  assert.equal(sub(KINDS.GUEST_CONFIRMED), 'Booking confirmed [FORTS-123456]');
+  assert.equal(sub(KINDS.OWNER_CONFIRMED), 'Confirmed: FORTS-123456');
+  assert.equal(sub(KINDS.GUEST_CANCELLED), 'Booking cancelled [FORTS-123456]');
+  assert.equal(sub(KINDS.OWNER_CANCELLED), 'Cancelled: FORTS-123456');
+  assert.equal(sub(KINDS.GUEST_PAYMENT), 'Payment received [FORTS-123456]');
+  assert.equal(sub(KINDS.GUEST_PAYMENT, { ...r, payment_kind: 'REFUND' }), 'Refund recorded [FORTS-123456]');
+  assert.equal(sub(KINDS.OWNER_PAYMENT), 'Payment ₱1,500: FORTS-123456');
+  assert.equal(sub(KINDS.OWNER_PAYMENT, { ...r, payment_kind: 'REFUND' }), 'Refund ₱1,500: FORTS-123456');
+  assert.equal(sub(KINDS.GUEST_REMINDER), 'See you tomorrow [FORTS-123456]');
+  assert.equal(sub(KINDS.GUEST_REVIEW), 'Thank you for staying with us [FORTS-123456]');
+  // balance = 17998 + 500 - 1500
+  for (const k of [KINDS.GUEST_CONFIRMED, KINDS.GUEST_PAYMENT, KINDS.GUEST_REMINDER]) {
+    const { html } = renderEmail(k, r, opts);
+    assert.ok(html.includes('FORTS-123456') && html.includes('₱16,998'), k);
+  }
+  const pay = renderEmail(KINDS.GUEST_PAYMENT, r, opts).html;
+  assert.ok(pay.includes('₱1,500') && pay.includes('GCASH') && pay.includes('Dec 4, 2026') && pay.includes('₱18,498'));
+  assert.ok(renderEmail(KINDS.GUEST_CONFIRMED, r, opts).html.includes('show this at the gate'));
+  assert.ok(renderEmail(KINDS.OWNER_PAYMENT, r, opts).html.includes('Payment recorded'));
+  const review = renderEmail(KINDS.GUEST_REVIEW, r, opts).html;
+  assert.ok(review.includes('https://www.google.com/maps/search/?api=1&amp;query=The+Forts+Riverside+Private+Resort+Bustos+Bulacan'));
+  assert.ok(review.includes('https://www.facebook.com/theforts.ph/reviews'));
+});
+
+test('guest text is escaped in new kinds', () => {
+  for (const k of [KINDS.GUEST_CANCELLED, KINDS.OWNER_CANCELLED]) {
+    const { html } = renderEmail(k, row({ ...money3, guest_name: '<script>x</script>' }), opts);
+    assert.ok(!html.includes('<script>x') && !html.includes('<a href=x>'), k);
+    assert.ok(html.includes('&lt;a href=x&gt;') && html.includes('&lt;script&gt;x&lt;/script&gt;'), k);
+  }
+  assert.ok(renderEmail(KINDS.GUEST_CANCELLED, row(money3), opts).html.includes('0999-888-7777'));
+});
+
+test('confirmed and reminder show the gatepass', () => {
+  for (const k of [KINDS.GUEST_CONFIRMED, KINDS.GUEST_REMINDER]) {
+    const { html } = renderEmail(k, row(money3), opts);
+    assert.ok(html.includes('K7QM-3XRP-9DTA') && html.includes('/track?code=K7QM3XRP9DTA'), k);
+  }
 });

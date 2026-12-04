@@ -245,3 +245,16 @@ test('latestPayment enqueue links the newest payment', async () => {
   const rows = (await db.prepare('SELECT payment_id, dedupe_key FROM email_outbox').all()).results;
   assert.deepEqual(rows, [{ payment_id: p2, dedupe_key: `booking:${id}:GUEST_PAYMENT:${p2}` }]);
 });
+
+test('deliverDue renders the linked payment', async () => {
+  const db = createTestDb();
+  const id = await seed(db);
+  const iso = T0.toISOString();
+  await db.prepare(`INSERT INTO payments (booking_id, kind, amount, method, paid_on, created_at) VALUES (?, 'PAYMENT', 2500, 'GCASH', '2026-12-04', ?)`).bind(id, iso).run();
+  await enqueueStmt(db, { kind: KINDS.GUEST_PAYMENT, recipient: 'guest', whereSql: 'b.id = ?', params: [id], now: iso, latestPayment: true }).run();
+  stub = stubFetch(brevoOk);
+  const res = await deliverDue(Object.assign({}, env, { DB: db }), {});
+  assert.deepEqual(res, { sent: 1, failed: 0 });
+  const html = JSON.parse(stub.calls.find((c) => c.url.includes('api.brevo.com')).init.body).htmlContent;
+  assert.ok(html.includes('₱2,500') && html.includes('GCASH'));
+});

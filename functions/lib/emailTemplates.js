@@ -9,6 +9,14 @@ export const KINDS = Object.freeze({
   GUEST_TRACKER_LINK: 'GUEST_TRACKER_LINK',
   OWNER_NEW_BOOKING: 'OWNER_NEW_BOOKING',
   OWNER_EXPIRED: 'OWNER_EXPIRED',
+  GUEST_CONFIRMED: 'GUEST_CONFIRMED',
+  OWNER_CONFIRMED: 'OWNER_CONFIRMED',
+  GUEST_CANCELLED: 'GUEST_CANCELLED',
+  OWNER_CANCELLED: 'OWNER_CANCELLED',
+  GUEST_PAYMENT: 'GUEST_PAYMENT',
+  OWNER_PAYMENT: 'OWNER_PAYMENT',
+  GUEST_REMINDER: 'GUEST_REMINDER',
+  GUEST_REVIEW: 'GUEST_REVIEW',
 });
 
 export function escapeHtml(s) {
@@ -59,18 +67,95 @@ function contactBlock(accounts) {
   return bits.length ? `<p style="font-size:13px;color:#475569;">${bits.join(' &bull; ')}</p>` : '';
 }
 
+function gatepassBlock(gatepassCode, siteUrl, linkText = 'Track your booking') {
+  return gatepassCode
+    ? `<div style="text-align:center;margin:18px 0;">
+         <p style="margin:0;font-size:12px;color:#475569;">Your gatepass code</p>
+         <p style="margin:4px 0;font-size:30px;font-weight:700;letter-spacing:0.12em;color:#0B3553;">${e(gatepassCode)}</p>
+         <p style="margin:0;font-size:13px;"><a href="${e(`${siteUrl}/track?code=${gatepassCode.replace(/-/g, '')}`)}">${e(linkText)}</a></p>
+       </div>`
+    : '';
+}
+
+const totalDue = (row) => Number(row.final_price || 0) + Number(row.onsite_addons_total || 0);
+const balanceOf = (row) => totalDue(row) - Number(row.amount_paid || 0);
+const contact = (row) => contactBlock(parseAccounts(row.payment_accounts_json));
+
+function guestConfirmed(row, { siteUrl, gatepassCode }) {
+  return {
+    subject: `Booking confirmed [${row.reference}]`,
+    html: wrap('Booking confirmed', `
+      <p>Hi ${e(row.guest_name)}, your booking is <strong>confirmed</strong>. Confirmed: show this at the gate.</p>
+      ${gatepassBlock(gatepassCode, siteUrl, 'Open your gatepass')}
+      ${summary(row)}
+      ${line('Final price', e(money(row.final_price)))}
+      ${line('Paid', e(money(row.amount_paid)))}
+      ${line('Balance', e(money(balanceOf(row))))}
+      ${contact(row)}`),
+  };
+}
+
+function guestCancelled(row) {
+  return {
+    subject: `Booking cancelled [${row.reference}]`,
+    html: wrap('Booking cancelled', `
+      <p>Hi ${e(row.guest_name)}, your booking has been cancelled.</p>
+      ${summary(row)}
+      ${row.cancel_reason ? line('Reason', e(row.cancel_reason)) : ''}
+      <p>If you would like to rebook, please get in touch.</p>
+      ${contact(row)}`),
+  };
+}
+
+function guestPayment(row) {
+  const refund = row.payment_kind === 'REFUND';
+  return {
+    subject: `${refund ? 'Refund recorded' : 'Payment received'} [${row.reference}]`,
+    html: wrap(refund ? 'Refund recorded' : 'Payment received', `
+      <p>Hi ${e(row.guest_name)}, we recorded a ${refund ? 'refund' : 'payment'} on your booking.</p>
+      ${summary(row)}
+      ${line('Amount', e(money(row.payment_amount)))}
+      ${line('Method', e(row.payment_method))}
+      ${line('Date', e(formatDateLabel(row.payment_paid_on)))}
+      ${line('Total due', e(money(totalDue(row))))}
+      ${line('Paid so far', e(money(row.amount_paid)))}
+      ${line('Balance', e(money(balanceOf(row))))}
+      ${contact(row)}`),
+  };
+}
+
+function guestReminder(row, { siteUrl, gatepassCode }) {
+  return {
+    subject: `See you tomorrow [${row.reference}]`,
+    html: wrap('See you tomorrow', `
+      <p>Hi ${e(row.guest_name)}, we look forward to welcoming you tomorrow, ${e(formatDateLabel(row.check_in_date))} at ${e(formatTimeLabel(row.check_in_time))}.</p>
+      ${gatepassBlock(gatepassCode, siteUrl, 'Open your gatepass')}
+      ${summary(row)}
+      ${line('Balance to bring', e(money(balanceOf(row))))}
+      ${contact(row)}`),
+  };
+}
+
+const MAPS_REVIEW = 'https://www.google.com/maps/search/?api=1&query=The+Forts+Riverside+Private+Resort+Bustos+Bulacan';
+const FB_REVIEW = 'https://www.facebook.com/theforts.ph/reviews';
+
+function guestReview(row) {
+  return {
+    subject: `Thank you for staying with us [${row.reference}]`,
+    html: wrap('Thank you for staying with us', `
+      <p>Hi ${e(row.guest_name)}, thank you for staying with us. If you enjoyed your stay, a short review helps other guests find us.</p>
+      <p><a href="${e(MAPS_REVIEW)}">Review us on Google</a></p>
+      <p><a href="${e(FB_REVIEW)}">Review us on Facebook</a></p>
+      ${summary(row)}`),
+  };
+}
+
 function guestReceived(row, { siteUrl, gatepassCode }) {
   const acc = parseAccounts(row.payment_accounts_json);
   const pay = [];
   if (acc.gcashNumber) pay.push(line('GCash', `${e(acc.gcashNumber)} (${e(acc.gcashAccountName)})`));
   if (acc.bdoNumber) pay.push(line('BDO', `${e(acc.bdoNumber)} (${e(acc.bdoAccountName)})`));
-  const pass = gatepassCode
-    ? `<div style="text-align:center;margin:18px 0;">
-         <p style="margin:0;font-size:12px;color:#475569;">Your gatepass code</p>
-         <p style="margin:4px 0;font-size:30px;font-weight:700;letter-spacing:0.12em;color:#0B3553;">${e(gatepassCode)}</p>
-         <p style="margin:0;font-size:13px;"><a href="${e(`${siteUrl}/track?code=${gatepassCode.replace(/-/g, '')}`)}">Track your booking</a></p>
-       </div>`
-    : '';
+  const pass = gatepassBlock(gatepassCode, siteUrl);
   return {
     subject: `Booking received – not yet confirmed [${row.reference}]`,
     html: wrap('Booking received', `
@@ -114,9 +199,10 @@ function guestTracker(row, { siteUrl, gatepassCode }) {
   };
 }
 
-function ownerBody(row, siteUrl, headline) {
+function ownerBody(row, siteUrl, headline, extra = '') {
   return wrap(headline, `
     ${summary(row)}
+    ${extra}
     ${line('Status', e(row.status))}
     ${line('Phone', e(row.guest_phone))}
     ${line('Email', e(row.guest_email))}
@@ -142,6 +228,22 @@ export function renderEmail(kind, row, { siteUrl = '', gatepassCode = null } = {
     }
     case KINDS.OWNER_EXPIRED:
       return { subject: `Expired: ${row.reference}`, html: ownerBody(row, siteUrl, 'Booking expired') };
+    case KINDS.GUEST_CONFIRMED: return guestConfirmed(row, { siteUrl, gatepassCode });
+    case KINDS.OWNER_CONFIRMED:
+      return { subject: `Confirmed: ${row.reference}`, html: ownerBody(row, siteUrl, 'Booking confirmed') };
+    case KINDS.GUEST_CANCELLED: return guestCancelled(row);
+    case KINDS.OWNER_CANCELLED:
+      return { subject: `Cancelled: ${row.reference}`, html: ownerBody(row, siteUrl, 'Booking cancelled', row.cancel_reason ? line('Reason', e(row.cancel_reason)) : '') };
+    case KINDS.GUEST_PAYMENT: return guestPayment(row);
+    case KINDS.OWNER_PAYMENT: {
+      const refund = row.payment_kind === 'REFUND';
+      return {
+        subject: `${refund ? 'Refund' : 'Payment'} ${money(row.payment_amount)}: ${row.reference}`,
+        html: ownerBody(row, siteUrl, refund ? 'Refund recorded' : 'Payment recorded'),
+      };
+    }
+    case KINDS.GUEST_REMINDER: return guestReminder(row, { siteUrl, gatepassCode });
+    case KINDS.GUEST_REVIEW: return guestReview(row);
     default:
       throw new Error(`Unknown email kind: ${kind}`);
   }
