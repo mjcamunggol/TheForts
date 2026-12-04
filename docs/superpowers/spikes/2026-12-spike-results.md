@@ -76,3 +76,31 @@ The highest quote values came from the first requests of the run, when the isola
 **Verdict: create's p95 is 11 ms, above the 10 ms rule in the plan.** The sample is too small to separate warm-up from steady state. As in the Plan 1 spike, Cloudflare did not reject any request (all `ok`). Stop and decide before Plan 3 (see the Plan 2 follow-ups).
 
 The cron Worker run was not measured in this pass (it runs on the hour; measure with `wrangler tail theforts-cron-preview --env preview`).
+
+## Plan 3 preview staff smoke and CPU (Task 15 step 4–5)
+
+Date: 2026-12-04. Preview deployment `4505463f` (branch `v2-backend` @ `3c36e2d`), D1 `theforts-db-preview`, email through the Gmail API (Task 17). Method: `node scripts/smoke-staff.mjs` run once by the owner (admin login with the emailed 2FA code), while `wrangler pages deployment tail --format json` recorded events. All 16 checks passed: manual create plus idempotent retry, detail, guest receipt upload, staff receipt view (same bytes, `nosniff`), waiver, deposit plus idempotent retry, confirm, notes edit, activity, cancel, dead-email list, logout. All 8 outbox emails for the booking (guest and owner: received, payment, confirmed, cancelled) were `SENT` through Gmail, and the 2FA email arrived.
+
+The tail captured 13 of the 16 requests (confirm, cancel, the dead-email list and logout were not captured). CPU in ms, one sample each:
+
+| Route | CPU | Wall |
+|---|---:|---:|
+| `POST /api/auth/login` (PBKDF2 + 2FA email) | 23 | 1194 |
+| `POST /api/auth/verify-2fa` | 12 | 80 |
+| `POST /api/bookings` (create, sends 2 emails in waitUntil) | 26 | 2240 |
+| `POST /api/bookings` (idempotent replay) | 3 | 219 |
+| `GET /api/bookings/:ref` | 3–4 | 240–273 |
+| `POST /api/public/track/receipt` | 4 | 355 |
+| `GET /api/bookings/:ref/receipts/:id` | 2 | 187 |
+| `POST /api/public/track/waiver` | 2 | 221 |
+| `POST /api/bookings/:ref/payments` (record, sends 2 emails) | 8 | 1771 |
+| `POST /api/bookings/:ref/payments` (replay) | 3 | 312 |
+| `PATCH /api/bookings/:ref` | 4 | 246 |
+| `GET /api/bookings/:ref/activity` | 3 | 222 |
+
+**Verdict:** every outcome was `ok`, and reads and plain writes are 2–4 ms. Three requests went over the 10 ms rule:
+- login at 23 ms, which is password hashing, known from the Plan 1 spike;
+- verify-2fa at 12 ms;
+- the first manual create at 26 ms. It was the first Gmail send in that isolate (token fetch plus MIME/base64 work in `waitUntil`), and the payment that sent 2 emails afterwards used 8 ms.
+
+The sample is one run, so warm-up can't be separated from steady state. Reported to the owner, not changed. Re-measure after more traffic, and consider moving email sending to the cron run if create stays over 10 ms.
