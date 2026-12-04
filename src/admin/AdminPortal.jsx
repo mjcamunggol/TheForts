@@ -12,6 +12,8 @@ import { api } from '../api/client.js';
 import { SESSION_ENDED, needsSignIn, visibleTabs } from './lib/portal.js';
 import SignIn from './SignIn.jsx';
 import LegacyTabs from './tabs/LegacyTabs.jsx';
+import ArrivalsTab from './tabs/ArrivalsTab.jsx';
+import InventoryTab from './tabs/InventoryTab.jsx';
 import BuilderTab from './tabs/BuilderTab.jsx';
 import PromosTab from './tabs/PromosTab.jsx';
 import ReservationsTab from './tabs/ReservationsTab.jsx';
@@ -35,6 +37,8 @@ export default function AdminPortal() {
   const [activeTab, setActiveTab] = useState('');
   const [saveBannerMsg, setSaveBannerMsg] = useState('');
   const [total, setTotal] = useState(null);
+  // eslint-disable-next-line no-unused-vars -- Task 11 passes gatepassCode to the Gatepass tab as initialCode
+  const [gatepassCode, setGatepassCode] = useState('');
 
   useEffect(() => {
     document.title = 'Staff Dashboard — The Forts Riverside';
@@ -106,6 +110,12 @@ export default function AdminPortal() {
   switch (current && current.id) {
     case 'reservations':
       body = <ReservationsTab {...tabProps} onTotal={setTotal} />;
+      break;
+    case 'arrivals':
+      body = <ArrivalsTab {...tabProps} onCheckIn={(reference) => { setGatepassCode(reference); setActiveTab('gatepass'); }} />;
+      break;
+    case 'inventory':
+      body = <InventoryTab {...tabProps} />;
       break;
     case 'builder':
       body = <BuilderTab {...tabProps} />;
