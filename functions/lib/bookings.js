@@ -12,7 +12,7 @@ export const refs = {
 export function constraintOf(err) {
   const msg = String(err?.message ?? '') + String(err?.cause?.message ?? '');
   if (msg.includes('booking_slots.')) return 'slot';
-  if (msg.includes('bookings.reference')) return 'reference';
+  if (msg.includes('bookings.reference') || msg.includes('bookings.gatepass_code')) return 'reference'; // gatepass_code = reference
   if (msg.includes('bookings.idempotency_key')) return 'idempotency';
   if (msg.includes('payments.idempotency_key')) return 'payment_idempotency';
   if (msg.includes('current_uses')) return 'promo_limit'; // promo_codes CHECK (max_uses IS NULL OR current_uses <= max_uses)
@@ -25,7 +25,7 @@ const BOOKING_COLUMNS = [
   'guest_name', 'guest_email', 'guest_phone', 'guest_count', 'customer_remarks', 'extras_json',
   'base_amount', 'upgrade_amount', 'extras_amount', 'original_price', 'promo_code', 'promo_type', 'promo_value',
   'discount_amount', 'final_price', 'required_deposit', 'amount_paid', 'payment_status', 'source', 'expires_at',
-  'gatepass_hash', 'gatepass_enc', 'gatepass_issued_at', 'idempotency_key', 'created_by_user_id', 'created_at', 'updated_at',
+  'gatepass_code', 'gatepass_issued_at', 'idempotency_key', 'created_by_user_id', 'created_at', 'updated_at',
   'internal_notes', 'price_overridden', 'confirmed_at',
 ];
 

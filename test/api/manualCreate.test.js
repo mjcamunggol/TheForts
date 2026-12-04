@@ -41,7 +41,7 @@ test('walk-in pending without email', async () => {
   const out = await res.json();
   assert.equal(out.status, 'PENDING');
   assert.equal(out.expiresAt, IN_24H);
-  assert.match(out.gatepassCode, /^[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+  assert.equal(out.gatepassCode, out.reference);
   assert.ok(out.money.finalPrice > 0);
   assert.equal(out.money.paymentStatus, 'UNPAID');
   const row = await one(raw, 'SELECT * FROM bookings WHERE reference = ?', out.reference);

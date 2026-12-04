@@ -34,7 +34,6 @@ export const PERMISSIONS = [
   p('gatepass.accept', 'Gatepass', 'Let guests in', 'Accept a valid gatepass and record the guests\' entry'),
   p('gatepass.reject', 'Gatepass', 'Turn guests away', 'Reject a gatepass, with a reason'),
   p('gatepass.reverse', 'Gatepass', 'Undo an entry', 'Reverse an entry that was recorded by mistake (the original record is kept)'),
-  p('gatepass.regenerate', 'Gatepass', 'View or replace a gatepass', 'View a booking\'s gatepass QR code, or replace it (the old code stops working and the guest is emailed the new one)'),
   p('users.manage', 'Users & Roles', 'Manage staff accounts', 'Create staff accounts, reset passwords, and turn accounts on or off'),
   p('roles.manage', 'Users & Roles', 'Manage roles', 'Create roles and choose what each role is allowed to do'),
   p('audit.view', 'Users & Roles', 'See the activity log', 'See the log of who changed what and when'),

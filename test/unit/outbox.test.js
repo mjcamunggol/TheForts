@@ -5,7 +5,6 @@ import { stubFetch } from '../helpers/fetchStub.js';
 import { GMAIL_ENV, gmailOk, sendCalls, decodeMail, resetGmail } from '../helpers/gmail.js';
 import { countStatements } from '../helpers/countDb.js';
 import { clock } from '../../functions/lib/clock.js';
-import { encryptGatepass } from '../../functions/lib/gatepass.js';
 import { enqueueStmt, deliverDue } from '../../functions/lib/outbox.js';
 import { KINDS } from '../../functions/lib/emailTemplates.js';
 
@@ -15,23 +14,22 @@ let stub;
 const env = {
   ...GMAIL_ENV, SENDER_EMAIL: 's@example.com', SENDER_NAME: 'Forts',
   PUBLIC_SITE_URL: 'https://theforts.pages.dev', OWNER_EMAIL: 'owner@example.com',
-  GATEPASS_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))),
 };
 const setNow = (d) => { clock.now = () => new Date(d); };
 
 beforeEach(() => { setNow(T0); resetGmail(); });
 afterEach(() => { clock.now = realNow; stub?.restore(); stub = null; });
 
-async function seed(db, { email = 'g@example.com', enc = null, reference = 'FORTS-123456' } = {}) {
+async function seed(db, { email = 'g@example.com', code = null, reference = 'FORTS-123456' } = {}) {
   const iso = T0.toISOString();
   await db.prepare(`INSERT INTO site_config (config_key, config_json) VALUES ('payment_accounts', ?)
     ON CONFLICT(config_key) DO UPDATE SET config_json = excluded.config_json`)
     .bind(JSON.stringify({ gcashNumber: '0917', gcashAccountName: 'A', bdoNumber: '001', bdoAccountName: 'B' })).run();
   const r = await db.prepare(`INSERT INTO bookings (reference, status, category, package_id, time_slot, check_in_date, check_out_date,
-      check_in_time, check_out_time, nights, guest_name, guest_email, guest_phone, guest_count, gatepass_enc, required_deposit,
+      check_in_time, check_out_time, nights, guest_name, guest_email, guest_phone, guest_count, gatepass_code, required_deposit,
       final_price, expires_at, created_at, updated_at)
     VALUES (?, 'PENDING', 'resort', 'overnight-family', 'overnight', '2026-12-10', '2026-12-12', '14:00', '12:00', 2, 'Ana', ?, '0917', 8, ?, 8499, 17998, ?, ?, ?)`)
-    .bind(reference, email, enc, iso, iso, iso).run();
+    .bind(reference, email, code, iso, iso, iso).run();
   return r.meta.last_row_id;
 }
 
@@ -81,14 +79,14 @@ test('owner row skipped without OWNER_EMAIL', async () => {
 
 test('deliverDue sends and marks SENT', async () => {
   const db = createTestDb();
-  const id = await seed(db, { enc: await encryptGatepass(env, 'K7QM-3XRP-9DTA') });
+  const id = await seed(db, { code: 'FORTS-123456' });
   await enqueueBoth(db, id);
   stub = stubFetch(gmailOk());
   const { db: cdb, counter } = countStatements(db);
   const res = await deliverDue(Object.assign({}, env, { DB: cdb }), {});
   assert.deepEqual(res, { sent: 2, failed: 0 });
   assert.equal(sendCalls(stub).length, 2);
-  assert.ok(sendCalls(stub).some((c) => decodeMail(c).html.includes('K7QM-3XRP-9DTA')));
+  assert.ok(sendCalls(stub).some((c) => decodeMail(c).html.includes('FORTS-123456')));
   assert.equal(counter.n, 4);
   for (const r of await rows(db)) {
     assert.equal(r.status, 'SENT');
@@ -184,8 +182,8 @@ test('daily caps: 240 blocks owner but not guest', async () => {
 
 test('render failure is recorded without sending', async () => {
   const db = createTestDb();
-  const id = await seed(db, { enc: 'AAAAAAAAAAAAAAAAAAAAAAAA' });
-  await db.batch([enqueueStmt(db, { kind: KINDS.GUEST_RECEIVED, recipient: 'guest', whereSql: 'b.id = ?', params: [id], now: T0.toISOString() })]);
+  const id = await seed(db);
+  await db.batch([enqueueStmt(db, { kind: 'NOPE', recipient: 'guest', whereSql: 'b.id = ?', params: [id], now: T0.toISOString() })]);
   stub = stubFetch(gmailOk());
   const logged = [];
   const origErr = console.error;
@@ -195,7 +193,7 @@ test('render failure is recorded without sending', async () => {
   } finally {
     console.error = origErr;
   }
-  assert.deepEqual(logged.map((a) => a.slice(0, 3)), [['[outbox] render failed', 1, 'GUEST_RECEIVED']]);
+  assert.deepEqual(logged.map((a) => a.slice(0, 3)), [['[outbox] render failed', 1, 'NOPE']]);
   assert.equal(stub.calls.length, 0);
   const r = (await rows(db))[0];
   assert.equal(r.status, 'FAILED');
@@ -213,24 +211,6 @@ test('a row at 6 attempts is never re-claimed', async () => {
   assert.equal((await rows(db))[0].attempts, 6);
 });
 
-test('corrupt gatepass only fails kinds that render it', async () => {
-  const db = createTestDb();
-  const id = await seed(db, { enc: 'AAAAAAAAAAAAAAAAAAAAAAAA' });
-  await enqueueBoth(db, id);
-  stub = stubFetch(gmailOk());
-  const origErr = console.error;
-  console.error = () => {};
-  try {
-    assert.deepEqual(await deliverDue({ ...env, DB: db }, {}), { sent: 1, failed: 1 });
-  } finally {
-    console.error = origErr;
-  }
-  const r = await rows(db);
-  assert.equal(r.find((x) => x.kind === 'OWNER_NEW_BOOKING').status, 'SENT');
-  const g = r.find((x) => x.kind === 'GUEST_RECEIVED');
-  assert.equal(g.status, 'FAILED');
-  assert.equal(g.last_error, 'RENDER_FAILED');
-});
 
 test('latestPayment enqueue links the newest payment', async () => {
   const db = createTestDb();

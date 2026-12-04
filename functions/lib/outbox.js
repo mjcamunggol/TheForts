@@ -2,7 +2,6 @@
 // deliverDue claims due rows, renders at send time and records the result.
 import { clock } from './clock.js';
 import { sendNow } from './mailer.js';
-import { decryptGatepass } from './gatepass.js';
 import { renderEmail } from './emailTemplates.js';
 
 const LEASE_MS = 10 * 60 * 1000;
@@ -80,7 +79,7 @@ export async function deliverDue(env, { bookingId = null, limit = 15 } = {}) {
     let msg;
     try {
       if (!row || row.reference == null) throw new Error('missing booking');
-      const gatepassCode = row.gatepass_enc && GATEPASS_KINDS.has(row.outbox_kind) ? await decryptGatepass(env, row.gatepass_enc) : null;
+      const gatepassCode = GATEPASS_KINDS.has(row.outbox_kind) ? row.gatepass_code : null;
       msg = renderEmail(row.outbox_kind, row, { siteUrl, gatepassCode });
     } catch (err) {
       console.error('[outbox] render failed', id, row?.outbox_kind, err?.message);

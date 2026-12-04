@@ -37,7 +37,7 @@ const KEYS = ['reference', 'status', 'packageName', 'category', 'timeSlot', 'che
   'checkOutTime', 'nights', 'guestName', 'guestCount', 'roomTierName', 'breakdown', 'promoCode', 'amountPaid', 'balance',
   'paymentStatus', 'expiresAt', 'gatepassCode', 'waiverSignedAt', 'waiverSignerName', 'receiptsUploaded'];
 
-test('GET returns the booking for canonical, compact lowercase and O/0 variants', async () => {
+test('GET returns the booking for canonical, compact lowercase, spaced and digits-only variants', async () => {
   const { raw, env, out } = await seed();
   const { db, counter } = countStatements(raw);
   const base = await (await get({ ...env, DB: db }, out.gatepassCode)).json();
@@ -50,15 +50,15 @@ test('GET returns the booking for canonical, compact lowercase and O/0 variants'
   assert.equal(base.balance, out.finalPrice);
   const compact = out.gatepassCode.replace(/-/g, '').toLowerCase();
   assert.deepEqual(await (await get(env, compact)).json(), base);
-  const confused = out.gatepassCode.replace(/0/g, 'O');
-  assert.deepEqual(await (await get(env, confused)).json(), base);
+  assert.deepEqual(await (await get(env, out.gatepassCode.slice(6))).json(), base);
+  assert.deepEqual(await (await get(env, `  ${compact.replace('forts', 'forts ')} `)).json(), base);
 });
 
 test('overdue PENDING reports EXPIRED; unknown and empty are 404', async () => {
   const { env, out } = await seed();
   cleanups.push(fixedClock('2026-12-06T00:00:00.000Z'));
   assert.equal((await (await get(env, out.gatepassCode)).json()).status, 'EXPIRED');
-  for (const code of ['ZZZZ-ZZZZ-ZZZZ', '']) {
+  for (const code of ['FORTS-000000', '']) {
     const res = await get(env, code);
     assert.equal(res.status, 404);
     const e = (await res.json()).error;
@@ -127,4 +127,26 @@ test('lookup: malformed body gets the generic 200 and counts toward the limit', 
     assert.deepEqual(await res.json(), MSG);
   }
   assert.equal((await ask(env, {})).res.status, 429);
+});
+
+test('create returns the reference as gatepassCode; track accepts the full or digits-only form', async () => {
+  const { env, out } = await seed();
+  assert.equal(env.GATEPASS_KEY, undefined); // create succeeded without a key
+  assert.equal(out.gatepassCode, out.reference);
+  for (const code of [out.reference, out.reference.slice(6)]) {
+    const res = await call(track, { path: `/api/public/track?code=${code}`, method: 'GET', env, ip: '5.5.5.5' });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.reference, out.reference);
+    assert.equal(body.gatepassCode, out.reference);
+  }
+});
+
+test('track rate limit: the 121st call from one IP in an hour is 429', async () => {
+  const { env, out } = await seed();
+  const go = () => call(track, { path: `/api/public/track?code=${out.reference}`, method: 'GET', env, ip: '6.6.6.6' });
+  for (let i = 0; i < 120; i++) assert.equal((await go()).status, 200);
+  const res = await go();
+  assert.equal(res.status, 429);
+  assert.equal((await res.json()).error.code, 'RATE_LIMITED');
 });

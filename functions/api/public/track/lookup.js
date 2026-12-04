@@ -23,7 +23,7 @@ export async function onRequestPost(context) {
 
   const booking = await db.prepare(
     `SELECT id FROM bookings WHERE reference = ? AND guest_phone = ? AND guest_email IS NOT NULL
-       AND gatepass_enc IS NOT NULL AND status IN ('PENDING','CONFIRMED')`
+       AND gatepass_code IS NOT NULL AND status IN ('PENDING','CONFIRMED')`
   ).bind(body.reference.trim().toUpperCase(), phone).first();
   if (booking) {
     const now = clock.now();

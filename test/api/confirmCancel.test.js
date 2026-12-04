@@ -208,8 +208,7 @@ test('cancel frees blocks and gatepass', async () => {
   assert.equal(r.cancel_reason, 'Guest changed plans');
   assert.ok(r.cancelled_at);
   assert.equal(r.expires_at, null);
-  assert.equal(r.gatepass_hash, null);
-  assert.equal(r.gatepass_enc, null);
+  assert.equal(r.gatepass_code, null);
   assert.equal(await db.prepare('SELECT COUNT(*) n FROM booking_slots WHERE booking_id = ?').bind(b.id).first('n'), 0);
   const t = await call(track, { path: `/api/public/track?code=${b.code}`, method: 'GET', env });
   assert.equal(t.status, 404);

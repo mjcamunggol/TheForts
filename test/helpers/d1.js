@@ -43,7 +43,7 @@ class Stmt {
   }
 }
 
-export function createTestDb({ migrations = true } = {}) {
+export function createTestDb({ migrations = true, upTo = null } = {}) {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec('PRAGMA foreign_keys = ON');
 
@@ -66,7 +66,7 @@ export function createTestDb({ migrations = true } = {}) {
   };
 
   if (migrations && existsSync(MIGRATIONS_DIR)) {
-    const files = readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort();
+    const files = readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql') && (!upTo || f <= upTo)).sort();
     for (const f of files) sqlite.exec(readFileSync(join(MIGRATIONS_DIR, f), 'utf8'));
   }
   return db;

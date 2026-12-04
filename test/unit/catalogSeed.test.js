@@ -49,7 +49,7 @@ test('every v2 package round-trips through the DB', async () => {
 test('site_config seeds match v2', async () => {
   const db = createTestDb();
   const cfg = Object.fromEntries(
-    (await all(db, 'SELECT config_key, config_json, is_public FROM site_config')).map((r) => {
+    (await all(db, "SELECT config_key, config_json, is_public FROM site_config WHERE config_key <> 'pos_catalog'")).map((r) => {
       assert.equal(r.is_public, 1, r.config_key);
       return [r.config_key, JSON.parse(r.config_json)];
     }),

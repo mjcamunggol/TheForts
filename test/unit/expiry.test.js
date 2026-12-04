@@ -9,10 +9,10 @@ const FUTURE = '2026-12-05T02:00:00.000Z';
 
 async function seed(db, { ref, status = 'PENDING', expiresAt, date }) {
   const r = await db.prepare(`INSERT INTO bookings (reference, status, category, package_id, time_slot, check_in_date, check_out_date,
-      check_in_time, check_out_time, nights, guest_name, guest_email, guest_phone, guest_count, gatepass_hash, gatepass_enc,
+      check_in_time, check_out_time, nights, guest_name, guest_email, guest_phone, guest_count, gatepass_code,
       required_deposit, final_price, expires_at, created_at, updated_at)
-    VALUES (?, ?, 'resort', 'overnight-family', 'overnight', ?, ?, '14:00', '12:00', 1, 'Ana', 'g@example.com', '0917', 8, ?, 'enc', 100, 200, ?, ?, ?)`)
-    .bind(ref, status, date, date, `hash-${ref}`, expiresAt, NOW, NOW).run();
+    VALUES (?, ?, 'resort', 'overnight-family', 'overnight', ?, ?, '14:00', '12:00', 1, 'Ana', 'g@example.com', '0917', 8, ?, 100, 200, ?, ?, ?)`)
+    .bind(ref, status, date, date, ref, expiresAt, NOW, NOW).run();
   const id = r.meta.last_row_id;
   await db.batch(['AM', 'PM'].map((b) => db.prepare('INSERT INTO booking_slots (slot_date, block, booking_id) VALUES (?, ?, ?)').bind(date, b, id)));
   return id;
@@ -23,10 +23,9 @@ test('expires an overdue hold once', async () => {
   const db = await createTestDb();
   const id = await seed(db, { ref: 'F-1', expiresAt: PAST, date: '2026-12-10' });
   for (let i = 0; i < 2; i++) await db.batch(expireStmts(db, { now: NOW, ownerEmail: 'owner@example.com' }));
-  const b = await db.prepare('SELECT status, gatepass_hash, gatepass_enc, updated_at FROM bookings WHERE id = ?').bind(id).first();
+  const b = await db.prepare('SELECT status, gatepass_code, updated_at FROM bookings WHERE id = ?').bind(id).first();
   assert.equal(b.status, 'EXPIRED');
-  assert.equal(b.gatepass_hash, null);
-  assert.equal(b.gatepass_enc, null);
+  assert.equal(b.gatepass_code, null);
   assert.equal(b.updated_at, NOW);
   assert.equal(await count(db, 'SELECT COUNT(*) c FROM booking_slots WHERE booking_id = ?', id), 0);
   assert.equal(await count(db, `SELECT COUNT(*) c FROM activity_log WHERE booking_id = ? AND action = 'BOOKING_EXPIRED'`, id), 1);
@@ -44,9 +43,9 @@ test('leaves others alone', async () => {
   const e = await seed(db, { ref: 'F-E', expiresAt: null, date: '2026-12-12' });
   await db.batch(expireStmts(db, { now: NOW, ownerEmail: 'owner@example.com' }));
   for (const [id, st] of [[a, 'PENDING'], [c, 'CONFIRMED'], [e, 'PENDING']]) {
-    const b = await db.prepare('SELECT status, gatepass_hash FROM bookings WHERE id = ?').bind(id).first();
+    const b = await db.prepare('SELECT status, gatepass_code FROM bookings WHERE id = ?').bind(id).first();
     assert.equal(b.status, st);
-    assert.ok(b.gatepass_hash);
+    assert.ok(b.gatepass_code);
     assert.equal(await count(db, 'SELECT COUNT(*) c FROM booking_slots WHERE booking_id = ?', id), 2);
   }
   assert.equal(await count(db, 'SELECT COUNT(*) c FROM activity_log'), 0);

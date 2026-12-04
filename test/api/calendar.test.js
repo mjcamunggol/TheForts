@@ -90,7 +90,7 @@ test('global activity redacts details by permission', async () => {
 test('seedBooking CANCELLED frees slots and gatepass', async () => {
   const db = createTestDb();
   const a = await seedBooking(db, bookingEnv(db), { status: 'CANCELLED' });
-  const row = await db.prepare('SELECT confirmed_at, gatepass_hash, gatepass_enc FROM bookings WHERE id = ?').bind(a.id).first();
-  assert.deepEqual(row, { confirmed_at: null, gatepass_hash: null, gatepass_enc: null });
+  const row = await db.prepare('SELECT confirmed_at, gatepass_code FROM bookings WHERE id = ?').bind(a.id).first();
+  assert.deepEqual(row, { confirmed_at: null, gatepass_code: null });
   assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM booking_slots WHERE booking_id = ?').bind(a.id).first('n'), 0);
 });

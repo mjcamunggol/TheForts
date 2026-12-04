@@ -7,7 +7,7 @@ workers_dev = false
 [triggers]
 crons = ["0 * * * *"]
 
-# Secrets (wrangler secret put): GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN, GATEPASS_KEY
+# Secrets (wrangler secret put): GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN
 # Vars: SENDER_NAME, PUBLIC_SITE_URL below; personal emails (SENDER_EMAIL, OWNER_EMAIL) as secrets so they stay out of git
 
 [[d1_databases]]

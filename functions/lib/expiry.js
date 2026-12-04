@@ -28,7 +28,7 @@ export function expireStmts(db, { now, ownerEmail, slotKeys = null }) {
   const owner = enqueueStmt(db, { kind: KINDS.OWNER_EXPIRED, recipient: 'owner', ownerEmail, whereSql: due, params: dueParams, now });
   if (owner) stmts.push(owner);
   stmts.push(
-    db.prepare(`UPDATE bookings AS b SET status = 'EXPIRED', updated_at = ?, gatepass_hash = NULL, gatepass_enc = NULL WHERE ${due}`)
+    db.prepare(`UPDATE bookings AS b SET status = 'EXPIRED', updated_at = ?, gatepass_code = NULL WHERE ${due}`)
       .bind(now, ...dueParams),
     db.prepare(`DELETE FROM booking_slots WHERE booking_id IN (SELECT id FROM bookings WHERE status IN ('EXPIRED','CANCELLED'))`),
   );

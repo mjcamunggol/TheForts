@@ -26,7 +26,7 @@ export async function onRequestPost(context) {
   const cond = { sql: "id = ? AND status IN ('PENDING','CONFIRMED')", params: [b.id] };
   const stmts = releasePromoStmts(db, { bookingId: b.id, cond, now });
   stmts.push(db.prepare(`UPDATE bookings SET status = 'CANCELLED', cancelled_at = ?, cancel_reason = ?, expires_at = NULL,
-    gatepass_hash = NULL, gatepass_enc = NULL, updated_at = ? WHERE ${cond.sql}`).bind(now, reason, now, ...cond.params));
+    gatepass_code = NULL, updated_at = ? WHERE ${cond.sql}`).bind(now, reason, now, ...cond.params));
   const updateIdx = stmts.length - 1;
   stmts.push(db.prepare("DELETE FROM booking_slots WHERE booking_id = ? AND (SELECT status FROM bookings WHERE id = ?) = 'CANCELLED'").bind(b.id, b.id));
   stmts.push(logStmt(db, {

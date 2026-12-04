@@ -12,7 +12,6 @@ import { insertBooking } from '../../lib/createBooking.js';
 import { loadPricingContext } from '../../lib/catalog.js';
 import { slotKeysFor } from '../../lib/blocks.js';
 import { clock } from '../../lib/clock.js';
-import { decryptGatepass } from '../../lib/gatepass.js';
 import { normalizePhone } from '../../lib/phone.js';
 import { redeemPromoStmts } from '../../lib/lifecycle.js';
 import { paymentStatusFor } from '../../lib/money.js';
@@ -110,7 +109,7 @@ function responseBody(auth, siteUrl, row, code) {
 async function replayOf(env, auth, siteUrl, idempotencyKey) {
   const row = await env.DB.prepare('SELECT * FROM bookings WHERE idempotency_key = ?').bind(idempotencyKey).first();
   if (!row || row.created_by_user_id !== auth.user.id) throw new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'This request was already used for a different booking.');
-  return json(responseBody(auth, siteUrl, row, row.gatepass_enc ? await decryptGatepass(env, row.gatepass_enc) : null), 200);
+  return json(responseBody(auth, siteUrl, row, row.gatepass_code), 200);
 }
 
 export async function onRequestPost(context) {

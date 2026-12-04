@@ -6,15 +6,11 @@ import { createBookingStmts, quoteColumns, refs } from '../../functions/lib/book
 import { loadPricingContext } from '../../functions/lib/catalog.js';
 import { slotKeysFor } from '../../functions/lib/blocks.js';
 import { manilaToday } from '../../functions/lib/dates.js';
-import { encryptGatepass, gatepassHash, newGatepassCode } from '../../functions/lib/gatepass.js';
 import { recomputePaidStmts } from '../../functions/lib/money.js';
 import { priceBooking } from '../../functions/lib/pricing.js';
 
-export const GATEPASS_TEST_KEY = Buffer.alloc(32, 7).toString('base64');
-
 export function bookingEnv(db, extra = {}) {
   return makeEnv(db, {
-    GATEPASS_KEY: GATEPASS_TEST_KEY,
     TURNSTILE_SECRET_KEY: 'test-secret',
     OWNER_EMAIL: 'owner@example.com',
     PUBLIC_SITE_URL: 'https://theforts.pages.dev',
@@ -52,14 +48,14 @@ export async function seedBooking(db, env, { status = 'PENDING', amountPaid = 0,
   const ctx = await loadPricingContext(db, input);
   const quote = priceBooking({ ...ctx, today: manilaToday(clock.now()), checkInDate: input.checkInDate, nights: input.nights,
     guestCount: input.guestCount, roomTierLevel: input.roomTierLevel, extras: input.extras });
-  const code = newGatepassCode();
   const reference = refs.next();
+  const code = reference;
   const stmts = createBookingStmts(db, {
     booking: {
       status: 'PENDING', ...quoteColumns(quote), guest_name: full.guestName, guest_email: full.guestEmail, guest_phone: full.guestPhone,
       guest_count: input.guestCount, amount_paid: 0, payment_status: 'UNPAID', source: 'WEBSITE', reference,
       expires_at: new Date(clock.now().getTime() + 24 * 3600 * 1000).toISOString(), gatepass_issued_at: now, created_at: now, updated_at: now,
-      gatepass_hash: await gatepassHash(code), gatepass_enc: await encryptGatepass(env, code),
+      gatepass_code: reference,
     },
     slotKeys: slotKeysFor(quote.timeSlot, quote.checkInDate, quote.nights), now, ownerEmail: null,
   });
@@ -71,7 +67,7 @@ export async function seedBooking(db, env, { status = 'PENDING', amountPaid = 0,
   if (status === 'CANCELLED' || status === 'EXPIRED') {
     await db.batch([
       db.prepare('DELETE FROM booking_slots WHERE booking_id = ?').bind(id),
-      db.prepare('UPDATE bookings SET gatepass_hash = NULL, gatepass_enc = NULL WHERE id = ?').bind(id),
+      db.prepare('UPDATE bookings SET gatepass_code = NULL WHERE id = ?').bind(id),
     ]);
   }
   if (amountPaid > 0) {

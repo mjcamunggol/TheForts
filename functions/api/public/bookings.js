@@ -7,7 +7,6 @@ import { loadPricingContext } from '../../lib/catalog.js';
 import { slotKeysFor } from '../../lib/blocks.js';
 import { clock } from '../../lib/clock.js';
 import { manilaToday } from '../../lib/dates.js';
-import { decryptGatepass } from '../../lib/gatepass.js';
 import { clientIp } from '../../lib/guard.js';
 import { ApiError, json, readJson } from '../../lib/http.js';
 import { IDEMPOTENCY_RE } from '../../lib/payments.js';
@@ -54,10 +53,10 @@ function responseBody(siteUrl, { reference, status, code, finalPrice, requiredDe
 // The replay returns the gatepass code, so it is bound to the same guest email: a guessed key alone reveals nothing.
 async function replay(env, siteUrl, { idempotencyKey, guestEmail }) {
   const row = await env.DB.prepare(
-    'SELECT reference, status, gatepass_enc, final_price, required_deposit, expires_at FROM bookings WHERE idempotency_key = ? AND guest_email = ?'
+    'SELECT reference, status, gatepass_code, final_price, required_deposit, expires_at FROM bookings WHERE idempotency_key = ? AND guest_email = ?'
   ).bind(idempotencyKey, guestEmail).first();
   if (!row) throw new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'This request was already used for a different booking.');
-  const code = row.gatepass_enc ? await decryptGatepass(env, row.gatepass_enc) : null;
+  const code = row.gatepass_code;
   return json(responseBody(siteUrl, {
     reference: row.reference, status: row.status, code,
     finalPrice: row.final_price, requiredDeposit: row.required_deposit, expiresAt: row.expires_at,

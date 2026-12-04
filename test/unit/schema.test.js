@@ -229,3 +229,42 @@ test('0003 adds outbox payment_id and receipt method/reference', async () => {
     /CHECK/
   );
 });
+
+test('gatepass_code replaces gatepass_hash/gatepass_enc', async () => {
+  const db = createTestDb();
+  const cols = (await db.prepare("SELECT name FROM pragma_table_info('bookings')").all()).results.map((r) => r.name);
+  assert.ok(cols.includes('gatepass_code'));
+  assert.ok(!cols.includes('gatepass_hash') && !cols.includes('gatepass_enc'));
+});
+
+// Source: DEFAULT_INVENTORY in src/utils/localStoreFallback.js (not exported, and the module reads browser config), hard-coded here.
+test('inventory_items seed equals v2 DEFAULT_INVENTORY', async () => {
+  const db = createTestDb();
+  const { results } = await db.prepare('SELECT item_key, item_name, unit_label, stock_count, low_stock_threshold, unit_price FROM inventory_items ORDER BY rowid').all();
+  assert.deepEqual(results, [
+    { item_key: 'lpg-tank', item_name: 'Filled LPG Cooking Tanks', unit_label: 'tanks', stock_count: 4, low_stock_threshold: 2, unit_price: 400 },
+    { item_key: 'ice-box', item_name: 'Ice Box (6 Packs)', unit_label: 'boxes', stock_count: 10, low_stock_threshold: 3, unit_price: 210 },
+    { item_key: 'ice-pack', item_name: 'Ice Pack (5kg)', unit_label: 'packs', stock_count: 25, low_stock_threshold: 8, unit_price: 35 },
+    { item_key: 'charcoal', item_name: 'Charcoal (Uling)', unit_label: 'packs', stock_count: 30, low_stock_threshold: 10, unit_price: 20 },
+    { item_key: 'pool-floater', item_name: 'Pool Floaters', unit_label: 'floaters', stock_count: 8, low_stock_threshold: 2, unit_price: 75 },
+  ]);
+});
+
+test('pos_catalog seed equals v2 ON_SITE_ADDONS_CATALOG and is not public', async () => {
+  const { ON_SITE_ADDONS_CATALOG } = await import('../../src/data/bookingData.js');
+  const db = createTestDb();
+  const row = await db.prepare("SELECT config_json, is_public FROM site_config WHERE config_key = 'pos_catalog'").first();
+  assert.deepEqual(JSON.parse(row.config_json), ON_SITE_ADDONS_CATALOG);
+  assert.equal(row.is_public, 0);
+});
+
+test('migration 0004 on existing data: gatepass_code = reference, NULL stays NULL', async () => {
+  const db = createTestDb({ upTo: '0003_booking_management.sql' });
+  const a = await insertBooking(db, 'FORTS-111111', { gatepass_hash: 'deadbeef', gatepass_enc: 'x' });
+  const b = await insertBooking(db, 'FORTS-222222');
+  const { readFileSync } = await import('node:fs');
+  await db.exec(readFileSync(new URL('../../db/migrations/0004_gatepass_operations.sql', import.meta.url), 'utf8'));
+  const get = (id) => db.prepare('SELECT gatepass_code FROM bookings WHERE id = ?').bind(id).first('gatepass_code');
+  assert.equal(await get(a), 'FORTS-111111');
+  assert.equal(await get(b), null);
+});

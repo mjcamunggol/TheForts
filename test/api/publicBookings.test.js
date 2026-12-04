@@ -4,7 +4,6 @@ import { onRequestPost as create } from '../../functions/api/public/bookings.js'
 import { constraintOf, refs } from '../../functions/lib/bookings.js';
 import { loadPricingContext } from '../../functions/lib/catalog.js';
 import { priceBooking } from '../../functions/lib/pricing.js';
-import { gatepassHash } from '../../functions/lib/gatepass.js';
 import { createTestDb } from '../helpers/d1.js';
 import { countStatements } from '../helpers/countDb.js';
 import { callWithTasks } from '../helpers/api.js';
@@ -71,8 +70,8 @@ test('creates a pending booking', async () => {
   assert.equal(res.status, 201);
   assert.match(out.reference, /^FORTS-\d{6}$/);
   assert.equal(out.status, 'PENDING');
-  assert.match(out.gatepassCode, /^[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
-  assert.equal(out.trackerUrl, `https://theforts.pages.dev/track?code=${out.gatepassCode.replace(/-/g, '')}`);
+  assert.equal(out.gatepassCode, out.reference);
+  assert.equal(out.trackerUrl, `https://theforts.pages.dev/track?code=${out.reference.replace(/-/g, '')}`);
   assert.equal(out.expiresAt, IN_24H);
   const n = counter.n;
   assert.ok(n <= 20, `statements: ${n}`);
@@ -94,8 +93,7 @@ test('creates a pending booking', async () => {
   assert.equal(row.gatepass_issued_at, NOW);
   assert.equal(row.room_tier_level, quote.roomTierLevel);
   assert.equal(row.check_out_date, '2026-12-12');
-  assert.equal(row.gatepass_hash, await gatepassHash(out.gatepassCode));
-  assert.ok(row.gatepass_enc && !row.gatepass_enc.includes(out.gatepassCode));
+  assert.equal(row.gatepass_code, out.reference);
   assert.deepEqual(JSON.parse(row.extras_json), {
     ...quote.extras, upgradeTiers: quote.upgradeTiers, excessGuests: quote.excessGuests, excessAmount: quote.excessAmount,
     mattressAmount: quote.mattressAmount, gasAmount: quote.gasAmount, extendedAmount: quote.extendedAmount,
@@ -185,17 +183,17 @@ test('lazy expiry frees an overdue hold on the same blocks', async () => {
   const db = createTestDb();
   const old = await db.prepare(
     `INSERT INTO bookings (reference, status, category, package_id, time_slot, check_in_date, check_out_date,
-       check_in_time, check_out_time, guest_name, guest_email, guest_phone, guest_count, expires_at, gatepass_hash, gatepass_enc, created_at, updated_at)
+       check_in_time, check_out_time, guest_name, guest_email, guest_phone, guest_count, expires_at, gatepass_code, created_at, updated_at)
      VALUES ('FORTS-100001','PENDING','resort','day-tour','day','2026-12-10','2026-12-10','08:00','17:00','Old','old@example.com','09170000001',4,
-       '2026-12-03T00:00:00.000Z','oldhash','oldenc','2026-12-02T00:00:00.000Z','2026-12-02T00:00:00.000Z')`
+       '2026-12-03T00:00:00.000Z','FORTS-100001','2026-12-02T00:00:00.000Z','2026-12-02T00:00:00.000Z')`
   ).run();
   const oldId = old.meta.last_row_id;
   await db.prepare('INSERT INTO booking_slots (slot_date, block, booking_id) VALUES (?,?,?)').bind('2026-12-10', 'PM', oldId).run();
 
   const { res, out } = await post(bookingEnv(db), bookingBody());
   assert.equal(res.status, 201);
-  const prev = await one(db, 'SELECT status, gatepass_hash FROM bookings WHERE id = ?', oldId);
-  assert.deepEqual(prev, { status: 'EXPIRED', gatepass_hash: null });
+  const prev = await one(db, 'SELECT status, gatepass_code FROM bookings WHERE id = ?', oldId);
+  assert.deepEqual(prev, { status: 'EXPIRED', gatepass_code: null });
   const created = await one(db, 'SELECT id FROM bookings WHERE reference = ?', out.reference);
   assert.equal((await one(db, "SELECT booking_id FROM booking_slots WHERE slot_date = '2026-12-10' AND block = 'PM'")).booking_id, created.id);
   assert.ok(await one(db, "SELECT id FROM email_outbox WHERE booking_id = ? AND kind = 'GUEST_EXPIRED'", oldId));
@@ -349,8 +347,8 @@ test('reference collision retries once with a fresh reference', async () => {
   assert.equal(res.status, 201);
   assert.equal(out.reference, 'FORTS-222222');
   assert.equal(queue.length, 0);
-  const row = await one(db, 'SELECT gatepass_hash FROM bookings WHERE reference = ?', 'FORTS-222222');
-  assert.equal(row.gatepass_hash, await gatepassHash(out.gatepassCode));
+  const row = await one(db, 'SELECT gatepass_code FROM bookings WHERE reference = ?', 'FORTS-222222');
+  assert.equal(row.gatepass_code, 'FORTS-222222');
   assert.equal((await one(db, 'SELECT COUNT(*) AS n FROM bookings')).n, 2);
 });
 
@@ -367,7 +365,7 @@ test('constraintOf matches node:sqlite and D1 messages', () => {
   assert.equal(constraintOf(e('D1_ERROR: UNIQUE constraint failed: booking_slots.slot_date, booking_slots.block: SQLITE_CONSTRAINT')), 'slot');
   assert.equal(constraintOf(e('UNIQUE constraint failed: bookings.reference')), 'reference');
   assert.equal(constraintOf(e('D1_ERROR: UNIQUE constraint failed: bookings.idempotency_key: SQLITE_CONSTRAINT')), 'idempotency');
-  assert.equal(constraintOf(e('UNIQUE constraint failed: bookings.gatepass_hash')), null);
+  assert.equal(constraintOf(e('UNIQUE constraint failed: bookings.gatepass_code')), 'reference');
   assert.equal(constraintOf(e('something else')), null);
   assert.equal(constraintOf(null), null);
 });
