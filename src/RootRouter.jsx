@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import App from './App.jsx';
 
 const AdminPortal = lazy(() => import('./admin/AdminPortal.jsx'));
-const StaffOperationsPage = lazy(() => import('./pages/StaffOperationsPage.jsx'));
 const GuestTrackerPage = lazy(() => import('./pages/GuestTrackerPage.jsx'));
 
 function readCurrentRoute() {
@@ -35,18 +34,13 @@ export default function RootRouter() {
     };
   }, []);
 
-  if (route.path === '/portal' || route.hash === '#forts-portal') {
+  const isStaff = route.path === '/staff' || route.hash === '#forts-staff';
+  if (isStaff) window.history.replaceState({}, '', '/portal');
+
+  if (route.path === '/portal' || route.hash === '#forts-portal' || isStaff) {
     return (
       <Suspense fallback={<div className="p-12 text-center text-sm">Loading Portal...</div>}>
         <AdminPortal />
-      </Suspense>
-    );
-  }
-
-  if (route.path === '/staff' || route.hash === '#forts-staff') {
-    return (
-      <Suspense fallback={<div className="p-12 text-center text-sm">Loading Staff Board...</div>}>
-        <StaffOperationsPage />
       </Suspense>
     );
   }
