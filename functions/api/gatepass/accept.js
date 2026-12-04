@@ -1,5 +1,5 @@
 // POST /api/gatepass/accept { code, guestsAdmitted }: admit a guest party; the unique partial index is the double-admission guard (P4-D6, P4-D7, P4-D15).
-// D1 statements: rate limit 1 + pass 1 + batch (insert + log) 2 + re-read 1 + middleware loadAuth 1-3 = max 8.
+// D1 statements: rate limit 1 + pass 1 + batch (insert + log) 2 + middleware loadAuth 1-3 = max 7.
 import { ApiError, json, readJson } from '../../lib/http.js';
 import { requirePermission, clientIp } from '../../lib/guard.js';
 import { clock } from '../../lib/clock.js';
@@ -44,10 +44,11 @@ export async function onRequestPost(context) {
     if (constraintOf(err) !== 'admission_active') throw err;
     const winner = await findPass(db, code);
     if (winner?.admission_id) throw alreadyAdmitted(winner);
-    throw new ApiError(409, 'INVALID_STATE', 'This gatepass cannot be accepted.');
+    throw new ApiError(409, 'INVALID_STATE', 'This gatepass cannot be accepted.', { verdict: verdictFor(winner, now) });
   }
   if (results[0].meta.changes === 0) throw new ApiError(409, 'INVALID_STATE', 'This gatepass cannot be accepted.');
 
-  const fresh = await findPass(db, code);
+  // Built from the batch result, not a re-read: the stay may have been completed or cancelled since.
+  const fresh = { ...row, admission_id: results[0].meta.last_row_id, admitted_at: now, guests_admitted: guests, admitted_by: auth.user.username };
   return json({ admission: admissionOut(fresh), booking: bookingOut(fresh, auth, { now, full: false }) }, 201);
 }
