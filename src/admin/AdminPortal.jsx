@@ -170,16 +170,7 @@ export default function AdminPortal() {
     setLoginError('');
     const { ok, data } = await apiFetchWithFallback(
       '/admin/login',
-      { method: 'POST', body: JSON.stringify({ password: passwordInput }) },
-      async () => {
-        if (passwordInput === 'fortsadmin2026' || passwordInput === 'admin123') {
-          return { status: 'success', token: 'local-demo-admin-token' };
-        }
-        return {
-          status: 'error',
-          message: 'Incorrect password'
-        };
-      }
+      { method: 'POST', body: JSON.stringify({ password: passwordInput }) }
     );
 
     if (ok && data.token) {
