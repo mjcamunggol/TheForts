@@ -6,14 +6,14 @@ import { ApiError } from './http.js';
 
 // `base` is the booking row minus reference/gatepass columns. `extraStmts(reference)` run after the owner outbox row, same batch.
 export async function insertBooking(env, {
-  base, slotKeys, ownerEmail, actor = null, ip = null, guestKind = null, extraStmts = () => [], now = clock.now().toISOString(),
+  base, slotKeys, ownerEmail, actor = null, ip = null, guestKind = null, extraStmts = () => [], logDetails = {}, now = clock.now().toISOString(),
 }) {
   const db = env.DB;
   for (let attempt = 0; ; attempt++) {
     const reference = refs.next();
     const code = newGatepassCode();
     const booking = { ...base, reference, gatepass_hash: await gatepassHash(code), gatepass_enc: await encryptGatepass(env, code) };
-    const stmts = createBookingStmts(db, { booking, slotKeys, now, ownerEmail, actor, ip, guestKind, extraStmts: extraStmts(reference) });
+    const stmts = createBookingStmts(db, { booking, slotKeys, now, ownerEmail, actor, ip, guestKind, extraStmts: extraStmts(reference), logDetails });
     let results;
     try {
       results = await db.batch(stmts);

@@ -26,6 +26,7 @@ const BOOKING_COLUMNS = [
   'base_amount', 'upgrade_amount', 'extras_amount', 'original_price', 'promo_code', 'promo_type', 'promo_value',
   'discount_amount', 'final_price', 'required_deposit', 'amount_paid', 'payment_status', 'source', 'expires_at',
   'gatepass_hash', 'gatepass_enc', 'gatepass_issued_at', 'idempotency_key', 'created_by_user_id', 'created_at', 'updated_at',
+  'internal_notes', 'price_overridden', 'confirmed_at',
 ];
 
 // Booking columns that come from a priceBooking() quote.
@@ -65,7 +66,7 @@ export function quoteColumns(quote) {
 
 // `booking` is a full row keyed by column name (only BOOKING_COLUMNS are written). Returns the statements;
 // `.bookingIndex` is the position of the booking INSERT (its meta.last_row_id is the new id).
-export function createBookingStmts(db, { booking, slotKeys, now, ownerEmail, actor = null, ip = null, guestKind = null, extraStmts = [] }) {
+export function createBookingStmts(db, { booking, slotKeys, now, ownerEmail, actor = null, ip = null, guestKind = null, extraStmts = [], logDetails = {} }) {
   const cols = BOOKING_COLUMNS.filter((c) => booking[c] !== undefined);
   const ref = booking.reference;
   const byRef = { whereSql: 'b.reference = ?', params: [ref], now };
@@ -82,7 +83,7 @@ export function createBookingStmts(db, { booking, slotKeys, now, ownerEmail, act
       .bind(
         actor?.id ?? null,
         actor ? actor.username : 'guest',
-        JSON.stringify({ source: booking.source, status: booking.status, finalPrice: booking.final_price }),
+        JSON.stringify({ source: booking.source, status: booking.status, finalPrice: booking.final_price, ...logDetails }),
         ip,
         now,
         ref,
