@@ -41,6 +41,7 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
       const res = await api('/operations/arrivals');
       if (!live) return;
       if (!res.ok) return fail(res);
+      setError('');
       setItems(res.data.items);
       setPosCatalog(res.data.posCatalog || []);
     })();
