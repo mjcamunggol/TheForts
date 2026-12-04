@@ -133,7 +133,7 @@ export function priceBooking(input) {
     discountAmount = discountFor(fixedPromo.type, fixedPromo.value, originalPrice);
     promoOut = { code: fixedPromo.code, type: fixedPromo.type, value: fixedPromo.value };
   } else if (promo) {
-    const check = checkPromo(promo, { today, category: pkg.category, subtotal: originalPrice, enabled: promoEnabled, isEvent });
+    const check = checkPromo(promo, { stayDate: checkInDate, category: pkg.category, subtotal: originalPrice, enabled: promoEnabled, isEvent });
     if (!check.ok) throw reject('PROMO_INVALID', check.message);
     discountAmount = discountFor(promo.discount_type, promo.discount_value, originalPrice);
     promoOut = { code: promo.code, type: promo.discount_type, value: promo.discount_value };

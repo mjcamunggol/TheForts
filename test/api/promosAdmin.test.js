@@ -251,3 +251,31 @@ test('every endpoint stays within 10 D1 statements', async () => {
   await run('DELETE cards', t(deleteCard, 'DELETE', '/api/promo-cards/1', undefined, cid));
   await run('DELETE promos', t(deletePromo, 'DELETE', '/api/promos/1', undefined, id));
 });
+
+test('validDays: created, listed as array, logged; PATCH null clears; resend is a no-op; [] -> 422', async () => {
+  const { db, token } = await setup();
+  const { id } = await (await create(db, token, { ...SUMMER, validDays: [7, 5, 6] })).json();
+  const row = () => list(db, token).then((r) => r.json()).then((j) => j.items.find((p) => p.id === id));
+  assert.deepEqual((await row()).validDays, [5, 6, 7]);
+  assert.equal(JSON.parse((await logs(db, 'PROMO_CREATED'))[0].details_json).after.validDays, '5,6,7');
+  assert.equal((await patch(db, token, { validDays: [5, 6, 7] }, id)).status, 200);
+  assert.equal((await logs(db, 'PROMO_UPDATED')).length, 0);
+  assert.equal((await patch(db, token, { validDays: null }, id)).status, 200);
+  assert.equal((await row()).validDays, null);
+  const res = await create(db, token, { ...SUMMER, code: 'EMPTYDAYS', validDays: [] });
+  assert.equal(res.status, 422);
+  assert.equal((await errOf(res)).code, 'VALIDATION');
+});
+
+test('quote checks validDays against the check-in weekday, not today', async () => {
+  restore = fixedClock('2026-12-04T02:00:00.000Z'); // a Friday
+  const { db, token } = await setup();
+  await create(db, token, { ...SUMMER, validDays: [1] });
+  const tue = (await quoteOf(db, { ...bookingBody({ checkInDate: '2026-12-08' }), promoCode: 'SUMMER20' }));
+  assert.equal(tue.status, 422);
+  const e = await errOf(tue);
+  assert.equal(e.code, 'PROMO_INVALID');
+  assert.equal(e.message, "This promo code isn't valid for that day.");
+  const mon = await quoteOf(db, { ...bookingBody({ checkInDate: '2026-12-14' }), promoCode: 'SUMMER20' });
+  assert.equal(mon.status, 200);
+});

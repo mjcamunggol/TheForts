@@ -19,7 +19,7 @@ export async function onRequestPatch(context) {
   const id = parseId(context.params, 'Promo code');
   const row = await load(db, id);
   if (!row) throw notFound();
-  const { next, changed, before, after } = parseFields(PROMO_SPEC, await readJson(request, { maxBytes: 8192 }), promoOut(row), promoCross);
+  const { next, changed, before, after } = parseFields(PROMO_SPEC, await readJson(request, { maxBytes: 8192 }), { ...promoOut(row), validDays: row.valid_days }, promoCross);
   if (!changed.length) return json({ ok: true });
   if (changed.includes('code') && row.redeemed) throw new ApiError(422, 'PROMO_REDEEMED', 'The code of a used promo cannot be changed.', { field: 'code' });
   if (next.maxUses !== null && next.maxUses < row.current_uses) {

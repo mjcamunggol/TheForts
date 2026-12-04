@@ -69,7 +69,7 @@ test('matches v2 calculator across the grid', () => {
                 });
                 if (code) {
                   const sub = oracle(null).subtotal;
-                  if (!checkPromo(promos[code], { today: TODAY, category: row.category, subtotal: sub, enabled: true, isEvent: row.time_slot === 'event' }).ok) continue;
+                  if (!checkPromo(promos[code], { stayDate: checkInDate, category: row.category, subtotal: sub, enabled: true, isEvent: row.time_slot === 'event' }).ok) continue;
                 }
                 const q = priceBooking(input);
                 const o = oracle(code ? promos[code] : null);

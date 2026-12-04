@@ -268,3 +268,9 @@ test('migration 0004 on existing data: gatepass_code = reference, NULL stays NUL
   assert.equal(await get(a), 'FORTS-111111');
   assert.equal(await get(b), null);
 });
+
+test('promo_codes has a valid_days column', async () => {
+  const db = createTestDb();
+  const cols = (await db.prepare('PRAGMA table_info(promo_codes)').all()).results.map((c) => c.name);
+  assert.ok(cols.includes('valid_days'));
+});

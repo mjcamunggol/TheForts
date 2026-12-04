@@ -11,14 +11,19 @@ export function discountFor(type, value, subtotal) {
   return Math.min(subtotal, Number(value));
 }
 
-// `promo` is a promo_codes row or null. today is the Manila booking date (D5), not the stay date.
-export function checkPromo(promo, { today, category, subtotal, enabled, isEvent }) {
+import { isoWeekday } from './promoDays.js';
+
+// `promo` is a promo_codes row or null. Date and weekday limits check the stay date (Plan 5b design §6.1, reverses D5).
+export function checkPromo(promo, { stayDate, category, subtotal, enabled, isEvent }) {
   const fail = (message) => ({ ok: false, message });
   if (!enabled) return fail('Promo codes are currently turned off.');
   if (!promo || !promo.is_active) return fail('Invalid or inactive promo code.');
   if (isEvent) return fail('Promo codes do not apply to event inquiries.');
-  if (promo.valid_from && today < promo.valid_from) return fail('This promo code is not valid yet.');
-  if (promo.valid_until && today > promo.valid_until) return fail('This promo code has expired.');
+  if (promo.valid_from && stayDate < promo.valid_from) return fail('This promo code is not valid yet.');
+  if (promo.valid_until && stayDate > promo.valid_until) return fail('This promo code has expired.');
+  if (promo.valid_days && !promo.valid_days.split(',').map(Number).includes(isoWeekday(stayDate))) {
+    return fail("This promo code isn't valid for that day.");
+  }
   if (promo.applicable_category !== 'all' && promo.applicable_category !== category) {
     return fail('This promo code does not apply to this package.');
   }

@@ -7,7 +7,7 @@ const promo = (over = {}) => ({
   applicable_category: 'resort', valid_from: null, valid_until: '2027-03-31',
   max_uses: 100, current_uses: 0, is_active: 1, ...over,
 });
-const ctx = (over = {}) => ({ today: '2026-12-01', category: 'resort', subtotal: 8000, enabled: true, isEvent: false, ...over });
+const ctx = (over = {}) => ({ stayDate: '2026-12-01', category: 'resort', subtotal: 8000, enabled: true, isEvent: false, ...over });
 
 test('ok when everything passes', () => {
   assert.deepEqual(checkPromo(promo(), ctx()), { ok: true });
@@ -40,4 +40,10 @@ test('normalizePromoCode', () => {
   assert.equal(normalizePromoCode('bad code!'), null);
   assert.equal(normalizePromoCode('a'.repeat(33)), null);
   assert.equal(normalizePromoCode(42), null);
+});
+test('days limit and stay-date checks', () => {
+  assert.deepEqual(checkPromo(promo({ valid_days: '1,2,3,4' }), ctx({ stayDate: '2026-12-06' })), { ok: false, message: "This promo code isn't valid for that day." });
+  assert.deepEqual(checkPromo(promo({ valid_days: '1,2,3,4' }), ctx({ stayDate: '2026-12-03' })), { ok: true });
+  assert.deepEqual(checkPromo(promo({ valid_until: '2026-12-01' }), ctx({ stayDate: '2026-12-01' })), { ok: true });
+  assert.deepEqual(checkPromo(promo({ valid_until: '2026-12-01' }), ctx({ stayDate: '2026-12-02' })), { ok: false, message: 'This promo code has expired.' });
 });

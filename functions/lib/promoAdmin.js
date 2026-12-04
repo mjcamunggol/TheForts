@@ -3,6 +3,7 @@ import { ApiError } from './http.js';
 import { v } from './validate.js';
 import { isDateKey } from './dates.js';
 import { normalizePromoCode } from './promos.js';
+import { parseValidDays, validDaysOut } from './promoDays.js';
 
 const bad = (message, field) => new ApiError(422, 'VALIDATION', message, { field });
 const dateOrNull = (x, f) => {
@@ -22,6 +23,7 @@ export const PROMO_SPEC = {
   applicableCategory: ['applicable_category', (x) => v.oneOf(x, 'applicableCategory', ['all', 'resort', 'events']), 'all'],
   validFrom: ['valid_from', (x) => dateOrNull(x, 'validFrom'), null],
   validUntil: ['valid_until', (x) => dateOrNull(x, 'validUntil'), null],
+  validDays: ['valid_days', parseValidDays, null],
   maxUses: ['max_uses', (x) => (x === null ? null : v.int(x, 'maxUses', { min: 1, max: 100_000 })), null],
   isActive: ['is_active', (x) => v.bool(x, 'isActive'), true],
 };
@@ -83,6 +85,7 @@ export const REDEEMED_SQL = `(EXISTS (SELECT 1 FROM promo_redemptions r WHERE r.
 export const promoOut = (r) => ({
   id: r.id, code: r.code, description: r.description ?? '', discountType: r.discount_type, discountValue: r.discount_value,
   minSpend: r.min_spend, applicableCategory: r.applicable_category, validFrom: r.valid_from, validUntil: r.valid_until,
+  validDays: validDaysOut(r.valid_days),
   maxUses: r.max_uses, currentUses: r.current_uses, isActive: !!r.is_active,
 });
 export const cardOut = (r) => ({
