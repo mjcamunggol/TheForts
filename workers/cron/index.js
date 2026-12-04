@@ -23,7 +23,7 @@ export async function runCron(env) {
   if (hour >= 9) mail.push(['reminders', guest('GUEST_REMINDER', "b.status = 'CONFIRMED' AND b.check_in_date = ? AND b.completed_at IS NULL", tomorrow)]);
   if (hour >= 20) mail.push(['reviews', guest('GUEST_REVIEW', "b.status = 'CONFIRMED' AND b.check_out_date = ?", today)]);
   // Passes of stays nobody completed are deleted 7 days after checkout (P4-D13); log first, while the rows are still due.
-  const dueSql = "status = 'CONFIRMED' AND completed_at IS NULL AND gatepass_code IS NOT NULL AND check_out_date <= ?";
+  const dueSql = "status IN ('PENDING','CONFIRMED') AND completed_at IS NULL AND gatepass_code IS NOT NULL AND check_out_date <= ?";
   const cutoff = addDays(today, -7);
   const mailStmts = [...mail.map(([, s]) => s),
     db.prepare(`INSERT INTO activity_log (booking_id, entity_type, entity_id, action, actor_user_id, actor_label, details_json, ip, created_at)

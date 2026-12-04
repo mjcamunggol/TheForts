@@ -180,7 +180,7 @@ test('scheduled hands runCron to waitUntil', async () => {
   assert.deepEqual(await p, { expired: 1, sent: 2, failed: 0, reminders: 0, reviews: 0, receiptsPurged: 0, gatepassesPurged: 0 });
 });
 
-test('gatepass purge: 7 days after checkout, logged once, only live unfinished CONFIRMED rows', async () => {
+test('gatepass purge: 7 days after checkout, logged once, only live unfinished PENDING/CONFIRMED rows', async () => {
   const db = await createTestDb();
   at('2026-11-20T00:00:00Z');
   const mk = async (out) => {
@@ -192,14 +192,17 @@ test('gatepass purge: 7 days after checkout, logged once, only live unfinished C
   const kept = await mk('2026-11-28');
   const done = await mk('2026-11-27');
   const cancelled = await mk('2026-11-27');
-  await db.prepare("UPDATE bookings SET completed_at = '2026-11-27T05:00:00Z', gatepass_code = NULL WHERE id = ?").bind(done).run();
-  await db.prepare("UPDATE bookings SET status = 'CANCELLED', gatepass_code = NULL WHERE id = ?").bind(cancelled).run();
+  await db.prepare("UPDATE bookings SET completed_at = '2026-11-27T05:00:00Z' WHERE id = ?").bind(done).run();
+  await db.prepare("UPDATE bookings SET status = 'CANCELLED' WHERE id = ?").bind(cancelled).run(); // codes stay set so the guards are what protect them
+  const pending = await mk('2026-11-27');
+  await db.prepare("UPDATE bookings SET status = 'PENDING', expires_at = NULL WHERE id = ?").bind(pending).run();
   at('2026-12-04T03:00:00Z');
-  assert.equal((await runCron(envFor(db))).gatepassesPurged, 1);
+  assert.equal((await runCron(envFor(db))).gatepassesPurged, 2);
   const c = Object.fromEntries((await db.prepare('SELECT id, gatepass_code FROM bookings').all()).results.map((r) => [r.id, r.gatepass_code]));
   assert.equal(c[due], null);
-  assert.ok(c[kept]);
-  assert.deepEqual(await ids(db, "SELECT booking_id FROM activity_log WHERE action = 'GATEPASS_PURGED'"), [due]);
+  assert.equal(c[pending], null);
+  assert.ok(c[kept] && c[done] && c[cancelled]);
+  assert.deepEqual((await ids(db, "SELECT booking_id FROM activity_log WHERE action = 'GATEPASS_PURGED'")).sort(), [due, pending].sort());
   assert.equal((await runCron(envFor(db))).gatepassesPurged, 0);
-  assert.equal((await ids(db, "SELECT id FROM activity_log WHERE action = 'GATEPASS_PURGED'")).length, 1);
+  assert.equal((await ids(db, "SELECT id FROM activity_log WHERE action = 'GATEPASS_PURGED'")).length, 2);
 });
