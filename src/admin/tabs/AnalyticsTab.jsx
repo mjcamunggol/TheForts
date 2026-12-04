@@ -1,13 +1,8 @@
-// Temporary holder: the analytics tab, moved out of AdminPortal verbatim.
-// Task 12 replaces it; the old token/localStorage data layer goes with them.
-import { useState, useEffect, useMemo, useCallback } from 'react';
+// Financial Analytics tab. Plan 6 replaces it (past months, expenses, exports).
+import { useState, useEffect, useMemo } from 'react';
 import { Download, Printer } from 'lucide-react';
+import { api } from '../../api/client.js';
 import { formatPHP } from '../../utils/dateUtils.js';
-import {
-  apiFetchWithFallback,
-  getLocalDemoState,
-  saveLocalDemoState
-} from '../../utils/localStoreFallback.js';
 
 const MONTH_OPTIONS = [
   { value: 'all', label: 'Full Yearly Report (Jan–Dec)' },
@@ -25,13 +20,36 @@ const MONTH_OPTIONS = [
   { value: '12', label: 'December' }
 ];
 
-export default function LegacyTabs({ activeTab, flash }) {
-  const flashSaved = flash;
-  const adminToken = ''; // legacy: cookies replace the bearer token; rewired in later tasks
-  const [bookings, setBookings] = useState([]);
-  const [expenses, setExpenses] = useState([]);
+const SOON = 'Coming in the next update';
 
-  // Analytics States
+// Maps the /admin/analytics response into the shape the markup below reads.
+function toReport(data, year) {
+  const k = data?.kpis || {};
+  const n = (v) => Number(v || 0);
+  const byYm = Object.fromEntries((data?.monthlySeries || []).map((r) => [r.ym, n(r.gross_revenue)]));
+  const monthlyBars = Array.from({ length: 12 }, (_, idx) => {
+    const m = String(idx + 1).padStart(2, '0');
+    return { monthNum: m, label: MONTH_OPTIONS[idx + 1].label.slice(0, 3), revenue: byYm[`${year}-${m}`] || 0 };
+  });
+  return {
+    confirmedCount: n(k.confirmed_count),
+    totalGuests: n(k.total_guests_hosted),
+    grossRevenue: n(k.gross_revenue),
+    upgradeRevenue: n(k.room_upgrade_revenue),
+    addonsRev: n(k.addons_pos_revenue),
+    totalExpenses: n(k.total_expenses),
+    promoDiscounts: n(k.promo_discounts_given),
+    netProfit: n(k.net_profit),
+    depositsCollected: n(k.deposits_collected),
+    byPackage: (data?.byPackage || []).map((r) => ({ name: r.package_name, count: n(r.bookings_count), revenue: n(r.revenue) })),
+    monthlyBars,
+    maxBar: Math.max(1, ...monthlyBars.map((b) => b.revenue))
+  };
+}
+
+export default function AnalyticsTab() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
   const [reportYear, setReportYear] = useState(() => String(new Date().getFullYear()));
   const [reportMonth, setReportMonth] = useState('all');
   const [expenseForm, setExpenseForm] = useState({
@@ -41,192 +59,34 @@ export default function LegacyTabs({ activeTab, flash }) {
     amount: ''
   });
 
-  const fetchAdminBundle = useCallback(async (token) => {
-    const headers = { Authorization: `Bearer ${token}` };
-
-    const bRes = await apiFetchWithFallback('/admin/bookings', { method: 'GET', headers }, async () => {
-      const local = getLocalDemoState();
-      return { status: 'success', bookings: local.bookings, expenses: local.expenses };
-    });
-    return { bRes };
-  }, []);
-
-  const applyAdminBundle = useCallback(({ bRes }) => {
-    if (bRes.ok) {
-      setBookings(bRes.data.bookings || []);
-      setExpenses(bRes.data.expenses || []);
-    }
-  }, []);
-
-  const loadAllAdminData = useCallback(
-    async (token = adminToken) => {
-      const bundle = await fetchAdminBundle(token);
-      applyAdminBundle(bundle);
-    },
-    [adminToken, fetchAdminBundle, applyAdminBundle]
-  );
-
   useEffect(() => {
-    let cancelled = false;
-    fetchAdminBundle(adminToken).then((bundle) => {
-      if (!cancelled) applyAdminBundle(bundle);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [adminToken, fetchAdminBundle, applyAdminBundle]);
+    let live = true;
+    (async () => {
+      const res = await api(`/admin/analytics?year=${reportYear}&month=${reportMonth}`);
+      if (!live) return;
+      if (res.ok) { setData(res.data); setError(''); return; }
+      setData(null);
+      // shortcut: the endpoint still wants the old bearer token, so it answers 401 to cookies and signing out would loop. Plan 6 moves it to cookie auth.
+      if (res.status === 401) setError("Analytics isn't connected to the new sign-in yet. It arrives in the next update.");
+      else setError(res.status === 403 && res.error.code === 'FORBIDDEN' ? "You don't have permission to do that." : res.error.message);
+    })();
+    return () => { live = false; };
+  }, [reportYear, reportMonth]);
 
-  // --- EXPENSE HANDLER ---
-  const handleAddExpense = async (e) => {
-    e.preventDefault();
-    if (!expenseForm.amount) return;
-    await apiFetchWithFallback(
-      '/admin/bookings',
-      {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${adminToken}` },
-        body: JSON.stringify({ type: 'expense', ...expenseForm })
-      },
-      async () => {
-        const local = getLocalDemoState();
-        local.expenses = [
-          {
-            id: Date.now(),
-            expense_date: expenseForm.expenseDate,
-            category: expenseForm.category,
-            description: expenseForm.description,
-            amount: Number(expenseForm.amount)
-          },
-          ...(local.expenses || [])
-        ];
-        saveLocalDemoState(local);
-        return { status: 'success' };
-      }
-    );
-    setExpenseForm((prev) => ({ ...prev, description: '', amount: '' }));
-    flashSaved('Expense recorded in Financial Report!');
-    loadAllAdminData();
-  };
-
-  // --- COMPUTED FINANCIAL ANALYTICS (MONTHLY / YEARLY) ---
-  const financialReport = useMemo(() => {
-    const prefix = reportMonth === 'all' ? `${reportYear}-` : `${reportYear}-${reportMonth}`;
-    const periodBookings = bookings.filter((b) => String(b.check_in_date || '').startsWith(prefix));
-    const confirmed = periodBookings.filter((b) => b.status === 'Booked' || b.status === 'Done');
-    const canceledCount = periodBookings.filter((b) => b.status === 'Canceled').length;
-
-    const packageRev = confirmed.reduce((s, b) => s + Number(b.total_rate || 0), 0);
-    const addonsRev = confirmed.reduce((s, b) => s + Number(b.on_site_addons_total || 0), 0);
-    const grossRevenue = packageRev + addonsRev;
-    const depositsCollected = confirmed.reduce((s, b) => s + Number(b.down_payment_50 || 0), 0);
-    const upgradeRevenue = confirmed.reduce((s, b) => s + Number(b.room_upgrade_fee || 0), 0);
-    const promoDiscounts = confirmed.reduce((s, b) => s + Number(b.discount_amount || 0), 0);
-    const totalGuests = confirmed.reduce((s, b) => s + Number(b.guest_count || 0), 0);
-
-    const periodExpenses = expenses.filter((ex) => String(ex.expense_date || '').startsWith(prefix));
-    const totalExpenses = periodExpenses.reduce((s, ex) => s + Number(ex.amount || 0), 0);
-
-    // Package Breakdown
-    const pkgMap = {};
-    for (const b of confirmed) {
-      const key = b.package_name || b.package_id;
-      if (!pkgMap[key]) pkgMap[key] = { name: key, count: 0, revenue: 0 };
-      pkgMap[key].count += 1;
-      pkgMap[key].revenue += Number(b.total_rate || 0) + Number(b.on_site_addons_total || 0);
-    }
-
-    // 12-Month Bar Series for Selected Year
-    const monthlyBars = Array.from({ length: 12 }, (_, idx) => {
-      const m = String(idx + 1).padStart(2, '0');
-      const ym = `${reportYear}-${m}`;
-      const rev = bookings
-        .filter(
-          (b) =>
-            (b.status === 'Booked' || b.status === 'Done') &&
-            String(b.check_in_date || '').startsWith(ym)
-        )
-        .reduce(
-          (sum, b) => sum + Number(b.total_rate || 0) + Number(b.on_site_addons_total || 0),
-          0
-        );
-      return { monthNum: m, label: MONTH_OPTIONS[idx + 1].label.slice(0, 3), revenue: rev };
-    });
-
-    const maxBar = Math.max(1, ...monthlyBars.map((m) => m.revenue));
-
-    return {
-      confirmedBookings: confirmed,
-      confirmedCount: confirmed.length,
-      canceledCount,
-      grossRevenue,
-      depositsCollected,
-      arrivalBalance: Math.max(0, grossRevenue - depositsCollected),
-      upgradeRevenue,
-      addonsRev,
-      promoDiscounts,
-      totalGuests,
-      totalExpenses,
-      netProfit: grossRevenue - totalExpenses,
-      byPackage: Object.values(pkgMap).sort((a, b) => b.revenue - a.revenue),
-      monthlyBars,
-      maxBar,
-      periodExpenses
-    };
-  }, [bookings, expenses, reportYear, reportMonth]);
-
-  const handleExportCsv = () => {
-    const headers = [
-      'BookingID',
-      'CheckInDate',
-      'CheckOutDate',
-      'Status',
-      'Category',
-      'Package',
-      'RoomTier',
-      'Guests',
-      'RoomUpgradeFee',
-      'PromoCode',
-      'PromoDiscount',
-      'PackageTotal',
-      'OnSiteAddOns',
-      'GrossTotal',
-      'DownPayment50'
-    ];
-    const rows = financialReport.confirmedBookings.map((b) => [
-      b.booking_id,
-      b.check_in_date,
-      b.check_out_date,
-      b.status,
-      b.category,
-      `"${(b.package_name || '').replace(/"/g, '""')}"`,
-      `"${(b.room_tier_name || '').replace(/"/g, '""')}"`,
-      b.guest_count,
-      b.room_upgrade_fee || 0,
-      b.promo_code || '',
-      b.discount_amount || 0,
-      b.total_rate || 0,
-      b.on_site_addons_total || 0,
-      Number(b.total_rate || 0) + Number(b.on_site_addons_total || 0),
-      b.down_payment_50 || 0
-    ]);
-
-    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `TheForts-Financial-Report-${reportYear}-${reportMonth}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const financialReport = useMemo(() => toReport(data, reportYear), [data, reportYear]);
 
   return (
     <>
         {/* =========================================================
             TAB 4: MONTHLY & YEARLY FINANCIAL ANALYTICS REPORTS
         ========================================================= */}
-        {activeTab === 'analytics' && (
+        {(
           <div className="space-y-6">
+            {error && (
+              <div className="bg-rose-50 border border-rose-200 text-rose-800 text-sm font-semibold rounded-2xl px-4 py-3">
+                {error}
+              </div>
+            )}
             {/* Report Filter & Export Controls */}
             <div className="bg-white rounded-3xl border border-[#E6DBC8] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 print:border-0 print:p-0">
               <div>
@@ -269,8 +129,9 @@ export default function LegacyTabs({ activeTab, flash }) {
 
                 <button
                   type="button"
-                  onClick={handleExportCsv}
-                  className="px-3.5 py-2 rounded-xl bg-[#F5EFE6] hover:bg-[#ebe1d1] text-[#0B3553] border border-[#E6DBC8] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  disabled
+                  title={SOON}
+                  className="px-3.5 py-2 rounded-xl bg-[#F5EFE6] hover:bg-[#ebe1d1] text-[#0B3553] border border-[#E6DBC8] text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Export CSV
@@ -399,7 +260,9 @@ export default function LegacyTabs({ activeTab, flash }) {
                 <h3 className="text-base font-bold text-[#0B3553]">
                   Log Resort Expense (For Net Profit)
                 </h3>
-                <form onSubmit={handleAddExpense} className="space-y-2.5 text-xs">
+                <p className="text-xs text-slate-500">{SOON}</p>
+                <form onSubmit={(e) => e.preventDefault()} className="text-xs">
+                  <fieldset disabled className="space-y-2.5 disabled:opacity-60">
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       type="date"
@@ -448,6 +311,7 @@ export default function LegacyTabs({ activeTab, flash }) {
                   >
                     Record Expense
                   </button>
+                  </fieldset>
                 </form>
               </div>
             </div>
