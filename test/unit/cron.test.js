@@ -51,7 +51,7 @@ test('runCron expires, emails and purges', async () => {
   const id = await seedHold(db, 'F-1', '2026-12-10');
   await seedPurgeRows(db);
   const out = await runCron(envFor(db));
-  assert.deepEqual(out, { expired: 1, sent: 2, failed: 0, reminders: 0, reviews: 0, receiptsPurged: 0 });
+  assert.deepEqual(out, { expired: 1, sent: 2, failed: 0, reminders: 0, reviews: 0, receiptsPurged: 0, gatepassesPurged: 0 });
   assert.equal((await db.prepare('SELECT status FROM bookings WHERE id = ?').bind(id).first()).status, 'EXPIRED');
   assert.equal(sendCalls(stub).length, 2);
   assert.deepEqual(await ids(db, 'SELECT bucket FROM rate_limits'), ['cur']);
@@ -66,7 +66,7 @@ test('second run does nothing new', async () => {
   const n = async () => [await ids(db, 'SELECT id FROM activity_log'), await ids(db, 'SELECT id FROM email_outbox')];
   const before = await n();
   stub.calls.length = 0;
-  assert.deepEqual(await runCron(envFor(db)), { expired: 0, sent: 0, failed: 0, reminders: 0, reviews: 0, receiptsPurged: 0 });
+  assert.deepEqual(await runCron(envFor(db)), { expired: 0, sent: 0, failed: 0, reminders: 0, reviews: 0, receiptsPurged: 0, gatepassesPurged: 0 });
   assert.deepEqual(await n(), before);
   assert.equal(stub.calls.length, 0);
 });
@@ -177,5 +177,29 @@ test('scheduled hands runCron to waitUntil', async () => {
   await seedHold(db, 'F-1', '2026-12-10');
   let p;
   cron.scheduled({}, envFor(db), { waitUntil: (x) => { p = x; } });
-  assert.deepEqual(await p, { expired: 1, sent: 2, failed: 0, reminders: 0, reviews: 0, receiptsPurged: 0 });
+  assert.deepEqual(await p, { expired: 1, sent: 2, failed: 0, reminders: 0, reviews: 0, receiptsPurged: 0, gatepassesPurged: 0 });
+});
+
+test('gatepass purge: 7 days after checkout, logged once, only live unfinished CONFIRMED rows', async () => {
+  const db = await createTestDb();
+  at('2026-11-20T00:00:00Z');
+  const mk = async (out) => {
+    const b = await seedStay(db, { body: { checkInDate: '2026-11-25', nights: 1 } });
+    await db.prepare('UPDATE bookings SET check_out_date = ? WHERE id = ?').bind(out, b.id).run();
+    return b.id;
+  };
+  const due = await mk('2026-11-27');
+  const kept = await mk('2026-11-28');
+  const done = await mk('2026-11-27');
+  const cancelled = await mk('2026-11-27');
+  await db.prepare("UPDATE bookings SET completed_at = '2026-11-27T05:00:00Z', gatepass_code = NULL WHERE id = ?").bind(done).run();
+  await db.prepare("UPDATE bookings SET status = 'CANCELLED', gatepass_code = NULL WHERE id = ?").bind(cancelled).run();
+  at('2026-12-04T03:00:00Z');
+  assert.equal((await runCron(envFor(db))).gatepassesPurged, 1);
+  const c = Object.fromEntries((await db.prepare('SELECT id, gatepass_code FROM bookings').all()).results.map((r) => [r.id, r.gatepass_code]));
+  assert.equal(c[due], null);
+  assert.ok(c[kept]);
+  assert.deepEqual(await ids(db, "SELECT booking_id FROM activity_log WHERE action = 'GATEPASS_PURGED'"), [due]);
+  assert.equal((await runCron(envFor(db))).gatepassesPurged, 0);
+  assert.equal((await ids(db, "SELECT id FROM activity_log WHERE action = 'GATEPASS_PURGED'")).length, 1);
 });
