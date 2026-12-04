@@ -184,9 +184,9 @@ test('lazy expiry frees an overdue hold on the same blocks', async () => {
   const db = createTestDb();
   const old = await db.prepare(
     `INSERT INTO bookings (reference, status, category, package_id, time_slot, check_in_date, check_out_date,
-       check_in_time, check_out_time, guest_name, guest_email, guest_phone, guest_count, expires_at, gatepass_hash, gatepass_enc, created_at, updated_at, required_deposit)
+       check_in_time, check_out_time, guest_name, guest_email, guest_phone, guest_count, expires_at, gatepass_hash, gatepass_enc, created_at, updated_at)
      VALUES ('FORTS-100001','PENDING','resort','day-tour','day','2026-12-10','2026-12-10','08:00','17:00','Old','old@example.com','09170000001',4,
-       '2026-12-03T00:00:00.000Z','oldhash','oldenc','2026-12-02T00:00:00.000Z','2026-12-02T00:00:00.000Z',100)`
+       '2026-12-03T00:00:00.000Z','oldhash','oldenc','2026-12-02T00:00:00.000Z','2026-12-02T00:00:00.000Z')`
   ).run();
   const oldId = old.meta.last_row_id;
   await db.prepare('INSERT INTO booking_slots (slot_date, block, booking_id) VALUES (?,?,?)').bind('2026-12-10', 'PM', oldId).run();

@@ -41,7 +41,7 @@ test('isOverdue: covered deposit, short deposit, zero deposit', () => {
   assert.equal(isOverdue(r, NOW), true);
   assert.equal(isOverdue({ ...r, amount_paid: 100 }, NOW), false);
   assert.equal(isOverdue({ ...r, amount_paid: 99 }, NOW), true);
-  assert.equal(isOverdue({ ...r, amount_paid: 0, required_deposit: 0 }, NOW), false); // zero deposit is covered: never expires
+  assert.equal(isOverdue({ ...r, amount_paid: 0, required_deposit: 0 }, NOW), true); // nothing recorded: not covered, even at zero deposit
 });
 
 test('sweep: covered hold is kept, one peso short is expired', async () => {
@@ -58,11 +58,11 @@ test('sweep: covered hold is kept, one peso short is expired', async () => {
   assert.equal(await slotCount(db, b.id), 0);
 });
 
-test('zero-deposit hold never expires', async () => {
+test('zero-deposit hold with nothing paid expires', async () => {
   const { db, b } = await setup(0);
   await db.prepare('UPDATE bookings SET amount_paid = 0, required_deposit = 0 WHERE id = ?').bind(b.id).run();
   await db.batch(expireStmts(db, { now: NOW, ownerEmail: null }));
-  assert.equal(await status(db, b.id), 'PENDING');
+  assert.equal(await status(db, b.id), 'EXPIRED');
 });
 
 test('paid overdue hold keeps its dates taken; a short one frees them', async () => {

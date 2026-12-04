@@ -18,8 +18,8 @@ async function seedBooking(db, { status, expiresAt = null, slots, name = 'Juan D
   const ref = `FORTS-${100000 + ++seq}`;
   const r = await db.prepare(
     `INSERT INTO bookings (reference, status, category, package_id, time_slot, check_in_date, check_out_date,
-       check_in_time, check_out_time, guest_name, guest_phone, guest_count, expires_at, created_at, updated_at, required_deposit)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,100)`
+       check_in_time, check_out_time, guest_name, guest_phone, guest_count, expires_at, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
   ).bind(ref, status, 'resort', 'day-tour', 'day', '2026-12-10', '2026-12-10', '08:00', '17:00', name, '09170000000', 4, expiresAt, NOW_ISO, NOW_ISO).run();
   const id = r.meta.last_row_id;
   for (const [date, block] of slots) {
