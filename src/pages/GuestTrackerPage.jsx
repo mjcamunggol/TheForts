@@ -11,15 +11,32 @@ import {
 } from 'lucide-react';
 import QrCodeSvg from '../components/QrCodeSvg.jsx';
 import { formatPHP } from '../utils/dateUtils.js';
-import {
-  apiFetchWithFallback,
-  getLocalDemoState,
-  saveLocalDemoState
-} from '../utils/localStoreFallback.js';
+import { api } from '../api/client.js';
+import { compressToLimit, toTrackerBooking, trackerCodeFromSearch } from '../api/guest.js';
 import { DEFAULT_PAYMENT_ACCOUNTS } from '../data/siteContent.js';
 
+function encodeJpeg(file, maxSide, quality) {
+  return createImageBitmap(file).then((bmp) => {
+    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close();
+    return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+  });
+}
+
+const blobToDataUrl = (blob) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+
 export default function GuestTrackerPage() {
-  const initialRef = new URLSearchParams(window.location.search).get('ref') || '';
+  const initialRef = trackerCodeFromSearch(window.location.search);
   const [searchRef, setSearchRef] = useState(initialRef);
   const [booking, setBooking] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
@@ -27,7 +44,7 @@ export default function GuestTrackerPage() {
 
   const [paymentRef, setPaymentRef] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('GCash');
-  const [receiptDataUrl, setReceiptDataUrl] = useState('');
+  const [receiptFile, setReceiptFile] = useState(null);
   const [uploadNotice, setUploadNotice] = useState('');
 
   const [signerName, setSignerName] = useState('');
@@ -35,21 +52,22 @@ export default function GuestTrackerPage() {
   const [waiverNotice, setWaiverNotice] = useState('');
   const [copiedKey, setCopiedKey] = useState('');
 
-  const fetchBookingByRef = useCallback(async (refToFind) => {
-    const clean = String(refToFind || '').trim().toUpperCase();
-    if (!clean) return null;
-    return apiFetchWithFallback(
-      `/public/track?ref=${encodeURIComponent(clean)}`,
-      { method: 'GET' },
-      async () => {
-        const local = getLocalDemoState();
-        const found = local.bookings.find((b) => String(b.booking_id).toUpperCase() === clean);
-        return found
-          ? { status: 'success', booking: found }
-          : { status: 'error', message: 'Reference ID not found.' };
-      }
-    );
+  const fetchBookingByRef = useCallback(async (code) => {
+    const { ok, data, error } = await api('/public/track?code=' + encodeURIComponent(code));
+    if (!ok) return { error: error.message };
+    return { booking: toTrackerBooking(data) };
   }, []);
+
+  const showResult = (res) => {
+    if (res.booking) {
+      setBooking(res.booking);
+      setPaymentRef('');
+      setSignerName(res.booking.waiver_signer_name || res.booking.guest_name || '');
+    } else {
+      setBooking(null);
+      setErrorMsg(res.error);
+    }
+  };
 
   const lookupBooking = async (refToFind) => {
     const clean = String(refToFind || '').trim().toUpperCase();
@@ -58,16 +76,7 @@ export default function GuestTrackerPage() {
     setErrorMsg('');
     setUploadNotice('');
     setWaiverNotice('');
-
-    const res = await fetchBookingByRef(clean);
-    if (res?.ok && res.data?.booking) {
-      setBooking(res.data.booking);
-      setPaymentRef(res.data.booking.payment_ref || '');
-      setSignerName(res.data.booking.waiver_signer_name || res.data.booking.guest_name || '');
-    } else {
-      setBooking(null);
-      setErrorMsg(res?.data?.message || 'Booking Reference ID not found.');
-    }
+    showResult(await fetchBookingByRef(clean));
     setLoading(false);
   };
 
@@ -76,14 +85,7 @@ export default function GuestTrackerPage() {
     if (!initialRef) return;
     let cancelled = false;
     fetchBookingByRef(initialRef).then((res) => {
-      if (cancelled || !res) return;
-      if (res.ok && res.data?.booking) {
-        setBooking(res.data.booking);
-        setPaymentRef(res.data.booking.payment_ref || '');
-        setSignerName(res.data.booking.waiver_signer_name || res.data.booking.guest_name || '');
-      } else {
-        setErrorMsg(res.data?.message || 'Booking Reference ID not found.');
-      }
+      if (!cancelled) showResult(res);
     });
     return () => {
       cancelled = true;
@@ -91,55 +93,38 @@ export default function GuestTrackerPage() {
   }, [initialRef, fetchBookingByRef]);
 
   const handleFileChange = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setReceiptDataUrl(String(reader.result || ''));
-    };
-    reader.readAsDataURL(file);
+    setReceiptFile(e.target.files?.[0] || null);
   };
 
   const handleUploadReceipt = async (e) => {
     e.preventDefault();
     if (!booking) return;
+    setUploadNotice('');
 
-    const { ok, data } = await apiFetchWithFallback(
-      '/public/track',
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'upload_receipt',
-          bookingId: booking.booking_id,
-          paymentMethod,
-          paymentRef,
-          receiptDataUrl
-        })
-      },
-      async () => {
-        const local = getLocalDemoState();
-        local.bookings = local.bookings.map((b) =>
-          b.booking_id === booking.booking_id
-            ? {
-                ...b,
-                payment_method: paymentMethod,
-                payment_ref: paymentRef,
-                receipt_url: receiptDataUrl || 'uploaded-demo',
-                has_receipt: true
-              }
-            : b
-        );
-        saveLocalDemoState(local);
-        return {
-          status: 'success',
-          message: 'Payment proof uploaded! Our team has been alerted to verify your deposit.'
-        };
+    if (!receiptFile) {
+      setUploadNotice('Please attach your payment screenshot.');
+      return;
+    }
+    const blob = await compressToLimit((maxSide, q) => encodeJpeg(receiptFile, maxSide, q));
+    if (!blob) {
+      setUploadNotice('This photo is too large. Please send a screenshot of the receipt instead.');
+      return;
+    }
+    const { ok, error } = await api('/public/track/receipt', {
+      method: 'POST',
+      body: {
+        code: booking.booking_id,
+        image: await blobToDataUrl(blob),
+        method: paymentMethod === 'GCash' ? 'GCASH' : 'BDO',
+        reference: paymentRef || undefined
       }
-    );
+    });
 
     if (ok) {
-      setUploadNotice(data.message);
-      setBooking((prev) => ({ ...prev, payment_ref: paymentRef, has_receipt: true }));
+      setUploadNotice('Payment proof uploaded! Our team has been alerted to verify your deposit.');
+      setBooking((prev) => ({ ...prev, has_receipt: true }));
+    } else {
+      setUploadNotice(error.message);
     }
   };
 
@@ -147,40 +132,20 @@ export default function GuestTrackerPage() {
     e.preventDefault();
     if (!booking || !agreedRules || !signerName.trim()) return;
 
-    const { ok, data } = await apiFetchWithFallback(
-      '/public/track',
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'sign_waiver',
-          bookingId: booking.booking_id,
-          signerName: signerName.trim()
-        })
-      },
-      async () => {
-        const signedAt = new Date().toISOString();
-        const local = getLocalDemoState();
-        local.bookings = local.bookings.map((b) =>
-          b.booking_id === booking.booking_id
-            ? { ...b, waiver_signed_at: signedAt, waiver_signer_name: signerName.trim() }
-            : b
-        );
-        saveLocalDemoState(local);
-        return {
-          status: 'success',
-          waiverSignedAt: signedAt,
-          message: 'Digital House Rules & Pool Safety Waiver signed!'
-        };
-      }
-    );
+    const { ok, data, error } = await api('/public/track/waiver', {
+      method: 'POST',
+      body: { code: booking.booking_id, signerName: signerName.trim() }
+    });
 
     if (ok) {
-      setWaiverNotice(data.message);
+      setWaiverNotice('Digital House Rules & Pool Safety Waiver signed!');
       setBooking((prev) => ({
         ...prev,
-        waiver_signed_at: data.waiverSignedAt || new Date().toISOString(),
+        waiver_signed_at: data.waiverSignedAt,
         waiver_signer_name: signerName.trim()
       }));
+    } else {
+      setWaiverNotice(error.message);
     }
   };
 
@@ -189,15 +154,6 @@ export default function GuestTrackerPage() {
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(''), 2000);
   };
-
-  const remainingBalance = booking
-    ? Math.max(
-        0,
-        Number(booking.total_rate || 0) -
-          Number(booking.down_payment_50 || 0) +
-          Number(booking.on_site_addons_total || 0)
-      )
-    : 0;
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-slate-800 py-10 px-4">
@@ -283,10 +239,23 @@ export default function GuestTrackerPage() {
 
               <div className="p-6 sm:p-8 grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
                 <div className="sm:col-span-5 flex flex-col items-center">
-                  <QrCodeSvg value={booking.booking_id} size={136} />
-                  <p className="text-[11px] text-slate-500 text-center mt-2">
-                    Show this QR pass at the gate upon arrival
-                  </p>
+                  {booking.raw_status === 'CONFIRMED' && booking.gatepass_code ? (
+                    <>
+                      <QrCodeSvg value={booking.gatepass_code} size={136} />
+                      <p className="text-[11px] text-slate-500 text-center mt-2">
+                        Show this QR pass at the gate upon arrival
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <span className="font-mono text-xs font-extrabold tracking-widest text-[#0B3553]">
+                        {booking.booking_id}
+                      </span>
+                      <p className="text-[11px] text-slate-500 text-center mt-2">
+                        Your QR gate pass appears here once your booking is confirmed.
+                      </p>
+                    </>
+                  )}
                 </div>
 
                 <div className="sm:col-span-7 space-y-2 text-xs sm:text-sm">
@@ -331,7 +300,7 @@ export default function GuestTrackerPage() {
                       <div className="flex justify-between">
                         <span className="text-slate-500">Payable Upon Arrival:</span>
                         <span className="font-bold text-slate-800">
-                          {formatPHP(remainingBalance)}
+                          {formatPHP(booking.balance)}
                         </span>
                       </div>
                     </div>
