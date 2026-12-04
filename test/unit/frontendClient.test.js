@@ -62,3 +62,15 @@ test('fetch throwing returns status 0, UNAVAILABLE', async () => {
   const r = await api('/x');
   assert.deepEqual(r, { ok: false, status: 0, data: null, error: { code: 'UNAVAILABLE', message: SERVICE_DOWN_MESSAGE, details: {} } });
 });
+
+test('200 text/html returns UNAVAILABLE, ok false', async () => {
+  stub(200, '<html>spa</html>', 'text/html');
+  const r = await api('/public/nope');
+  assert.deepEqual(r, { ok: false, status: 200, data: null, error: { code: 'UNAVAILABLE', message: SERVICE_DOWN_MESSAGE, details: {} } });
+});
+
+test('4xx JSON error without message falls back to the down error, keeping the code', async () => {
+  stub(400, { error: { code: 'BAD' } });
+  const r = await api('/x');
+  assert.deepEqual(r.error, { code: 'BAD', message: SERVICE_DOWN_MESSAGE, details: {} });
+});
