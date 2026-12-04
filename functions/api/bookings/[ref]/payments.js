@@ -72,7 +72,9 @@ export async function onRequestPost(context) {
     ? { sql: 'EXISTS (SELECT 1 FROM bookings WHERE id = ? AND amount_paid >= ?)', params: [b.id, input.amount] }
     : { sql: `EXISTS (SELECT 1 FROM bookings WHERE id = ? AND status IN ('PENDING','CONFIRMED')${gate ? ' AND final_price + onsite_addons_total - amount_paid >= ?' : ''})`,
       params: gate ? [b.id, input.amount] : [b.id] };
-  const mine = { sql: 'EXISTS (SELECT 1 FROM payments WHERE booking_id = ? AND recorded_by_user_id = ? AND created_at = ?)', params: [b.id, auth.user.id, now] };
+  // Matches on every input field so a same-millisecond payment by the same user (identical only if it is a true twin) can't stand in.
+  const mine = { sql: 'EXISTS (SELECT 1 FROM payments WHERE booking_id = ? AND recorded_by_user_id = ? AND created_at = ? AND kind = ? AND amount = ? AND method = ? AND paid_on = ? AND idempotency_key IS ?)',
+    params: [b.id, auth.user.id, now, input.kind, input.amount, input.method, input.paidOn, idempotencyKey] };
   const stmts = [
     paymentInsertStmt(db, { bookingIdSql: { sql: 'SELECT ?', params: [b.id] }, input, userId: auth.user.id, idempotencyKey, now, when }),
     ...recomputePaidStmts(db, { whereSql: `id = ? AND ${mine.sql}`, params: [b.id, ...mine.params], now }),

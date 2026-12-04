@@ -321,3 +321,19 @@ test('a refund raced by a void is refused; a raced retry still replays', async (
   assert.equal(res.status, 200);
   assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM payments WHERE booking_id = ?').bind(c.id).first()).n, 1);
 });
+
+// Ruling P15: the gate must match this request's own row, not another payment by the same user in the same millisecond.
+test('a same-millisecond earlier payment does not satisfy the race gate of a cancelled-out payment', async () => {
+  const { db, env, admin } = await setup();
+  const b = await seedBooking(db, env);
+  assert.equal((await postPay(db, b.reference, admin, { amount: 500, method: 'CASH' })).status, 201); // A, same fixed clock instant as B
+  const count = (sql) => db.prepare(sql).bind(b.id).first().then((r) => r.n);
+  const logs = () => count("SELECT COUNT(*) AS n FROM activity_log WHERE booking_id = ? AND action = 'PAYMENT_RECORDED'");
+  const mails = () => count("SELECT COUNT(*) AS n FROM email_outbox WHERE booking_id = ? AND kind LIKE '%_PAYMENT'");
+  const [l, m] = [await logs(), await mails()];
+  const res = await postPay(db, b.reference, admin, { amount: 300, method: 'CASH' }, { env: racing(db, ["UPDATE bookings SET status = 'CANCELLED' WHERE id = ?", [b.id]]) });
+  assert.equal(res.status, 409);
+  assert.equal(await logs(), l);
+  assert.equal(await mails(), m);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM payments WHERE booking_id = ?').bind(b.id).first()).n, 1);
+});
