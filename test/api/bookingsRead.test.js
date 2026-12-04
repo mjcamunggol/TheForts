@@ -147,3 +147,36 @@ test('detail includes addons and admissions, money only with payments.view', asy
   assert.deepEqual(Object.keys(plain.addons[0]).sort(), ['addedBy', 'createdAt', 'id', 'itemKey', 'label', 'qty']);
   assert.equal(plain.admissions.length, 2);
 });
+
+test('completed and unpaid filters', async () => {
+  let restoreDay = () => {};
+  try {
+    const db = createTestDb();
+    const env = bookingEnv(db);
+    const mk = async (checkInDate, finalPrice, paid, completed) => {
+      const r = await seedBooking(db, env, { status: 'CONFIRMED', body: { checkInDate } });
+      await db.prepare('UPDATE bookings SET final_price = ?, amount_paid = ?, onsite_addons_total = 0, completed_at = ? WHERE id = ?')
+        .bind(finalPrice, paid, completed ? '2026-12-09T10:00:00.000Z' : null, r.id).run();
+      return r.reference;
+    };
+    const A = await mk('2026-12-05', 2250, 0, true);
+    const B = await mk('2026-12-09', 1000, 0, false);
+    const C = await mk('2026-12-20', 2000, 1000, false);
+    const D = await mk('2026-12-07', 1500, 1500, true);
+    const refs = async (qs, cookies) => (await (await get(list, db, `/api/bookings?${qs}`, cookies)).json()).items.map((i) => i.reference).sort();
+    restoreDay = fixedClock('2026-12-10T02:00:00.000Z'); // Manila 2026-12-10; seeded earlier because past dates are not bookable
+    const pay = await staffCookie(db, ['bookings.view', 'payments.view']);
+    assert.deepEqual(await refs('completed=1', pay), [A, D].sort());
+    assert.deepEqual(await refs('unpaid=1', pay), [A, B].sort());
+    assert.equal((await refs('completed=', pay)).length, 4);
+    const view = await staffCookie(db, ['bookings.view'], 'staff2');
+    const res = await get(list, db, '/api/bookings?unpaid=1', view);
+    assert.equal(res.status, 403);
+    assert.equal((await res.json()).error.code, 'FORBIDDEN');
+    const bad = await get(list, db, '/api/bookings?completed=2', pay);
+    assert.equal(bad.status, 422);
+    const err = (await bad.json()).error;
+    assert.equal(err.code, 'VALIDATION');
+    assert.equal(err.details?.field ?? err.field, 'completed');
+  } finally { restoreDay(); }
+});

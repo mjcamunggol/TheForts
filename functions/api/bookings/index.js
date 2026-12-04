@@ -1,5 +1,5 @@
 // POST /api/bookings: staff manual create (see onRequestPost). D1 statements: max 25 incl. middleware loadAuth.
-// GET /api/bookings?q=&status=&paymentStatus=&source=&category=&from=&to=&page=&pageSize=
+// GET /api/bookings?q=&status=&paymentStatus=&source=&category=&from=&to=&completed=1&unpaid=1&page=&pageSize=
 // D1 statements: rows + COUNT 2 + middleware loadAuth 1-3 = max 5.
 import { ApiError, json, readJson } from '../../lib/http.js';
 import { requirePermission, clientIp } from '../../lib/guard.js';
@@ -49,6 +49,18 @@ export async function onRequestGet(context) {
     if (!isDateKey(val)) throw bad(name);
     where.push(`b.check_in_date ${op} ?`);
     params.push(val);
+  }
+  for (const name of ['completed', 'unpaid']) {
+    const val = q.get(name);
+    if (val === null || val === '') continue;
+    if (val !== '1') throw bad(name);
+    if (name === 'completed') where.push('b.completed_at IS NOT NULL');
+    else {
+      if (!can(auth, 'payments.view')) throw forbidden();
+      // An accepted admission always happens on or after the check-in date, so the date clause covers it; no admission EXISTS subquery is needed.
+      where.push("b.status = 'CONFIRMED' AND b.final_price + b.onsite_addons_total - b.amount_paid > 0 AND (b.completed_at IS NOT NULL OR b.check_in_date <= ?)");
+      params.push(manilaToday(clock.now()));
+    }
   }
   const text = (q.get('q') ?? '').trim();
   if (text.length > 100) throw bad('q');

@@ -1,7 +1,8 @@
 // GET /api/operations/arrivals?from=YYYY-MM-DD (operations.view): the week's live bookings (P4-D14).
-// D1 statements: bookings 1 + add-ons 1 + middleware loadAuth 1-3 = max 5.
+// D1 statements: bookings 1 + add-ons 1 + pos_catalog 1 (pos.add only) + middleware loadAuth 1-3 = max 6.
 import { ApiError, json } from '../../lib/http.js';
 import { requirePermission } from '../../lib/guard.js';
+import { can } from '../../lib/permissions.js';
 import { clock } from '../../lib/clock.js';
 import { addDays, isDateKey, manilaToday } from '../../lib/dates.js';
 import { overdueSql } from '../../lib/expiry.js';
@@ -33,8 +34,14 @@ export async function onRequestGet(context) {
     const { results: addons } = await db.prepare(`${ADDONS_SQL} WHERE a.booking_id IN (SELECT value FROM json_each(?)) ORDER BY a.id`).bind(ids).all();
     for (const a of addons) (byBooking.get(a.booking_id) ?? byBooking.set(a.booking_id, []).get(a.booking_id)).push(addonOut(a, auth));
   }
+  let posCatalog;
+  if (can(auth, 'pos.add')) {
+    const raw = await db.prepare("SELECT config_json FROM site_config WHERE config_key = 'pos_catalog'").first('config_json');
+    posCatalog = (raw ? JSON.parse(raw) : []).map(({ itemKey, label, unitPrice }) => ({ itemKey, label, unitPrice }));
+  }
   return json({
     from,
+    ...(posCatalog && { posCatalog }),
     items: results.map((r) => ({
       ...bookingOut(r, auth, { now, full: true }),
       checklist: checklistOut(r.turnover_checklist_json),
