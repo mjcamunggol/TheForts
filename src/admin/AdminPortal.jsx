@@ -12,6 +12,8 @@ import { api } from '../api/client.js';
 import { SESSION_ENDED, needsSignIn, visibleTabs } from './lib/portal.js';
 import SignIn from './SignIn.jsx';
 import LegacyTabs from './tabs/LegacyTabs.jsx';
+import BuilderTab from './tabs/BuilderTab.jsx';
+import PromosTab from './tabs/PromosTab.jsx';
 import ReservationsTab from './tabs/ReservationsTab.jsx';
 import UsersRolesTab from './tabs/UsersRolesTab.jsx';
 
@@ -106,7 +108,11 @@ export default function AdminPortal() {
       body = <ReservationsTab {...tabProps} onTotal={setTotal} />;
       break;
     case 'builder':
+      body = <BuilderTab {...tabProps} />;
+      break;
     case 'promos':
+      body = <PromosTab {...tabProps} />;
+      break;
     case 'analytics':
       body = <LegacyTabs activeTab={current.id} {...tabProps} />;
       break;
