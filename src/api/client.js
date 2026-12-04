@@ -14,11 +14,13 @@ export async function api(path, { method = 'GET', body, headers } = {}) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const json = (res.headers.get('content-type') || '').includes('json')
-      ? await res.json().catch(() => null)
-      : null;
+      ? await res.json().catch(() => undefined)
+      : undefined;
+    if (json === undefined) return { ok: false, status: res.status, data: null, error: down() };
     if (res.ok) return { ok: true, status: res.status, data: json, error: null };
     const e = json && json.error;
-    const error = res.status >= 500 || !e ? down(e && e.code) : { code: e.code, message: e.message, details: e.details };
+    const usable = res.status < 500 && e && typeof e.message === 'string' && e.message;
+    const error = usable ? { code: e.code, message: e.message, details: e.details || {} } : down(e && e.code);
     return { ok: false, status: res.status, data: null, error };
   } catch {
     return { ok: false, status: 0, data: null, error: down() };
