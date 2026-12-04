@@ -93,7 +93,7 @@ export function bookingOut(row, auth, { now = clock.now().toISOString(), full = 
 export const REDACT_KEYS = {
   money: ['baseAmount', 'upgradeAmount', 'extrasAmount', 'originalPrice', 'promoCode', 'promoType', 'promoValue', 'discountAmount',
     'finalPrice', 'calculatedPrice', 'requiredDeposit', 'amountPaid', 'outstanding', 'paymentStatus', 'amount', 'method', 'priceReason',
-    'onsiteAddonsTotal', 'priceOverridden', 'collectible', 'upgradeTiers', 'excessAmount', 'mattressAmount', 'gasAmount', 'extendedAmount', 'due'],
+    'onsiteAddonsTotal', 'priceOverridden', 'collectible', 'upgradeTiers', 'excessAmount', 'mattressAmount', 'gasAmount', 'extendedAmount', 'due', 'unitPrice', 'lineTotal'],
   contact: ['guestPhone', 'guestEmail'],
   notes: ['internalNotes'],
 };

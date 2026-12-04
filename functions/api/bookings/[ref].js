@@ -1,11 +1,12 @@
 // PATCH /api/bookings/:ref: staff edit with re-pricing, block re-claim and price override.
 // D1 statements: read 1 + pricing 3 + promo 1 + batch (expiry 5 + update + slots 2 + redeem 2 + payment status + log + select) 13 + middleware loadAuth 1-3 = max 21.
 // GET /api/bookings/:ref -> booking plus (with payments.view) payments, receipts and promo redemption.
-// D1 statements: booking 1 + batch 3 + middleware loadAuth 1-3 = max 7.
+// D1 statements: booking 1 + batch 5 + middleware loadAuth 1-3 = max 9.
 import { ApiError, json, readJson } from '../../lib/http.js';
 import { requirePermission, clientIp } from '../../lib/guard.js';
 import { can } from '../../lib/permissions.js';
 import { BOOKING_SELECT, bookingOr404, bookingOut } from '../../lib/bookingView.js';
+import { ADDONS_SQL, ADMISSIONS_SQL, addonOut, admissionRecordOut } from '../../lib/operations.js';
 import { parseBookingInput } from '../public/quote.js';
 import { constraintOf, quoteColumns } from '../../lib/bookings.js';
 import { loadPricingContext } from '../../lib/catalog.js';
@@ -25,17 +26,24 @@ export async function onRequestGet(context) {
   const db = context.env.DB;
   const row = await bookingOr404(db, context.params.ref);
   const out = { booking: bookingOut(row, auth) };
-  if (!can(auth, 'payments.view')) return json(out);
-  const [pays, recs, red] = await db.batch([
-    db.prepare(
-      `SELECT p.id, p.kind, p.amount, p.method, p.reference, p.paid_on, p.notes, u.username, p.created_at, p.voided_at, p.void_reason
-         FROM payments p LEFT JOIN users u ON u.id = p.recorded_by_user_id WHERE p.booking_id = ? ORDER BY p.created_at DESC, p.id DESC`
-    ).bind(row.id),
-    db.prepare('SELECT id, mime, size, method, reference, uploaded_at, purged_at FROM booking_receipts WHERE booking_id = ? ORDER BY id DESC').bind(row.id),
-    db.prepare(
-      `SELECT c.code, r.redeemed_at, r.released_at FROM promo_redemptions r JOIN promo_codes c ON c.id = r.promo_code_id WHERE r.booking_id = ?`
-    ).bind(row.id),
+  const money = can(auth, 'payments.view');
+  const [adds, adms, pays, recs, red] = await db.batch([
+    db.prepare(`${ADDONS_SQL} WHERE a.booking_id = ? ORDER BY a.id`).bind(row.id),
+    db.prepare(`${ADMISSIONS_SQL} WHERE a.booking_id = ? ORDER BY a.created_at DESC, a.id DESC`).bind(row.id),
+    ...(money ? [
+      db.prepare(
+        `SELECT p.id, p.kind, p.amount, p.method, p.reference, p.paid_on, p.notes, u.username, p.created_at, p.voided_at, p.void_reason
+           FROM payments p LEFT JOIN users u ON u.id = p.recorded_by_user_id WHERE p.booking_id = ? ORDER BY p.created_at DESC, p.id DESC`
+      ).bind(row.id),
+      db.prepare('SELECT id, mime, size, method, reference, uploaded_at, purged_at FROM booking_receipts WHERE booking_id = ? ORDER BY id DESC').bind(row.id),
+      db.prepare(
+        `SELECT c.code, r.redeemed_at, r.released_at FROM promo_redemptions r JOIN promo_codes c ON c.id = r.promo_code_id WHERE r.booking_id = ?`
+      ).bind(row.id),
+    ] : []),
   ]);
+  out.addons = adds.results.map((a) => addonOut(a, auth));
+  out.admissions = adms.results.map(admissionRecordOut);
+  if (!money) return json(out);
   const r = red.results[0];
   return json({
     ...out,

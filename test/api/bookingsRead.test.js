@@ -129,3 +129,21 @@ test('statement budgets', async () => {
   await run(detail, `/api/bookings/${a.reference}`, { ref: a.reference });
   await run(activity, `/api/bookings/${a.reference}/activity`, { ref: a.reference });
 });
+
+test('detail includes addons and admissions, money only with payments.view', async () => {
+  const { db, env, admin, a } = await setup();
+  const uid = await db.prepare('SELECT id FROM users WHERE username = ?').bind('owner').first('id');
+  await db.prepare("INSERT INTO booking_addons (booking_id, item_key, label, qty, unit_price, line_total, added_by_user_id, created_at) VALUES (?, 'ice', 'Ice', 2, 50, 100, ?, '2026-12-04T01:00:00.000Z')").bind(a.id, uid).run();
+  await db.batch([
+    db.prepare("INSERT INTO gatepass_admissions (booking_id, action, guests_admitted, staff_user_id, created_at, reversed_at, reversed_by_user_id, reverse_reason) VALUES (?, 'ACCEPTED', 3, ?, '2026-12-04T01:00:00.000Z', '2026-12-04T01:05:00.000Z', ?, 'wrong pass')").bind(a.id, uid, uid),
+    db.prepare("INSERT INTO gatepass_admissions (booking_id, action, guests_admitted, staff_user_id, created_at) VALUES (?, 'ACCEPTED', 4, ?, '2026-12-04T01:10:00.000Z')").bind(a.id, uid),
+  ]);
+  const body = await (await get(detail, db, `/api/bookings/${a.reference}`, admin, { ref: a.reference })).json();
+  assert.deepEqual(body.addons, [{ id: 1, itemKey: 'ice', label: 'Ice', qty: 2, addedBy: 'owner', createdAt: '2026-12-04T01:00:00.000Z', unitPrice: 50, lineTotal: 100 }]);
+  assert.deepEqual(body.admissions.map((x) => x.guestsAdmitted), [4, 3]);
+  assert.equal(body.admissions[1].reversedBy, 'owner');
+  assert.equal(body.admissions[1].reverseReason, 'wrong pass');
+  const plain = await (await get(detail, db, `/api/bookings/${a.reference}`, await staffCookie(db, ['bookings.view']), { ref: a.reference })).json();
+  assert.deepEqual(Object.keys(plain.addons[0]).sort(), ['addedBy', 'createdAt', 'id', 'itemKey', 'label', 'qty']);
+  assert.equal(plain.admissions.length, 2);
+});
