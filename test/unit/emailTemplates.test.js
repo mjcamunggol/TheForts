@@ -15,7 +15,7 @@ const row = (over = {}) => ({
   expires_at: '2026-12-05T06:00:00.000Z', payment_accounts_json: accounts,
   payment_kind: 'PAYMENT', payment_amount: 1500, payment_method: 'GCASH', payment_paid_on: '2026-12-04', ...over,
 });
-const opts = { siteUrl: 'https://theforts.pages.dev', gatepassCode: 'K7QM-3XRP-9DTA' };
+const opts = { siteUrl: 'https://theforts.pages.dev', gatepassCode: 'FORTS-482910' };
 const ALL = Object.values(KINDS);
 
 test('KINDS and escapeHtml', () => {
@@ -40,8 +40,8 @@ test('guest text escaped and internal notes never appear in any kind', () => {
 
 test('GUEST_RECEIVED content', () => {
   const { html } = renderEmail(KINDS.GUEST_RECEIVED, row(), opts);
-  assert.ok(html.includes('K7QM-3XRP-9DTA'));
-  assert.ok(html.includes('https://theforts.pages.dev/track?code=K7QM3XRP9DTA'));
+  assert.ok(html.includes('FORTS-482910'));
+  assert.ok(html.includes('https://theforts.pages.dev/track?code=FORTS-482910'));
   assert.ok(html.includes('₱8,499'));
   assert.ok(/not yet confirmed/i.test(html));
   assert.ok(html.includes('Dec 5, 2026 2:00 PM'));
@@ -51,7 +51,7 @@ test('GUEST_RECEIVED content', () => {
 test('no code means no track link', () => {
   const { html } = renderEmail(KINDS.GUEST_RECEIVED, row(), { ...opts, gatepassCode: null });
   assert.ok(!html.includes('/track'));
-  assert.ok(!html.includes('K7QM'));
+  assert.ok(!html.includes('FORTS-482910'));
 });
 
 test('owner emails carry contact, prices and portal link', () => {
@@ -121,6 +121,13 @@ test('guest text is escaped in new kinds', () => {
 test('confirmed and reminder show the gatepass', () => {
   for (const k of [KINDS.GUEST_CONFIRMED, KINDS.GUEST_REMINDER]) {
     const { html } = renderEmail(k, row(money3), opts);
-    assert.ok(html.includes('K7QM-3XRP-9DTA') && html.includes('/track?code=K7QM3XRP9DTA'), k);
+    assert.ok(html.includes('FORTS-482910') && html.includes('/track?code=FORTS-482910'), k);
   }
+});
+
+test('gatepass emails embed the hosted QR image; others have no image', () => {
+  const { html } = renderEmail(KINDS.GUEST_CONFIRMED, row(), opts);
+  assert.ok(html.includes('<img src="https://theforts.pages.dev/api/public/qr.png?code=FORTS-482910"'));
+  assert.ok(html.includes('alt="Gatepass QR code for FORTS-482910"') && html.includes('Your gatepass<'));
+  assert.ok(!renderEmail(KINDS.GUEST_EXPIRED, row(), opts).html.includes('<img'));
 });

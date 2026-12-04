@@ -70,9 +70,10 @@ function contactBlock(accounts) {
 function gatepassBlock(gatepassCode, siteUrl, linkText = 'Track your booking') {
   return gatepassCode
     ? `<div style="text-align:center;margin:18px 0;">
-         <p style="margin:0;font-size:12px;color:#475569;">Your gatepass code</p>
+         <img src="${e(`${siteUrl}/api/public/qr.png?code=${gatepassCode}`)}" width="200" height="200" alt="Gatepass QR code for ${e(gatepassCode)}" style="display:block;margin:0 auto;">
+         <p style="margin:0;font-size:12px;color:#475569;">Your gatepass</p>
          <p style="margin:4px 0;font-size:30px;font-weight:700;letter-spacing:0.12em;color:#0B3553;">${e(gatepassCode)}</p>
-         <p style="margin:0;font-size:13px;"><a href="${e(`${siteUrl}/track?code=${gatepassCode.replace(/-/g, '')}`)}">${e(linkText)}</a></p>
+         <p style="margin:0;font-size:13px;"><a href="${e(`${siteUrl}/track?code=${gatepassCode}`)}">${e(linkText)}</a></p>
        </div>`
     : '';
 }
