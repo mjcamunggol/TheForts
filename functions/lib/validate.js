@@ -1,6 +1,8 @@
 import { ApiError } from './http.js';
 
 const fail = (field, msg) => new ApiError(422, 'VALIDATION', `${field} ${msg}`, { field });
+export const invalid = fail;
+export const blank = (x) => x === undefined || x === null || (typeof x === 'string' && x.trim() === '');
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const v = {
@@ -39,3 +41,9 @@ export const v = {
     return value;
   },
 };
+
+// { finalPrice, reason } for a staff price override (create and edit).
+export function parsePriceOverride(o) {
+  if (o === null || typeof o !== 'object' || Array.isArray(o)) throw fail('priceOverride', 'must be an object');
+  return { finalPrice: v.int(o.finalPrice, 'priceOverride.finalPrice', { min: 0, max: 10_000_000 }), reason: v.string(o.reason, 'priceOverride.reason', { min: 3, max: 500 }) };
+}

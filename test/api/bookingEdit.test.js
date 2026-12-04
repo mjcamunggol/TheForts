@@ -19,6 +19,7 @@ async function setup() {
 const edit = (env, cookies, ref, body) => call(patch, { path: `/api/bookings/${ref}`, method: 'PATCH', body, env, cookies, params: { ref } });
 const row = (db, id) => db.prepare('SELECT * FROM bookings WHERE id = ?').bind(id).first();
 const slots = (db, id) => db.prepare('SELECT slot_date || \':\' || block AS k FROM booking_slots WHERE booking_id = ? ORDER BY 1').bind(id).all().then((r) => r.results.map((x) => x.k));
+const updates = (db, id) => db.prepare("SELECT COUNT(*) n FROM activity_log WHERE booking_id = ? AND action = 'BOOKING_UPDATED'").bind(id).first('n');
 const code = async (res) => (await res.json()).error.code;
 
 test('guest count change re-prices with stored promo', async () => {
@@ -101,6 +102,7 @@ test('override kept across re-price, cleared on request', async () => {
 test('stale edit', async () => {
   const { db, env, admin } = await setup();
   const b = await seedBooking(db, env);
+  const old = await slots(db, b.id);
   const wrapped = Object.create(db);
   wrapped.batch = async (stmts) => {
     wrapped.batch = (s) => db.batch(s);
@@ -111,6 +113,8 @@ test('stale edit', async () => {
   assert.equal(res.status, 409);
   assert.equal(await code(res), 'CONFLICT');
   assert.equal((await row(db, b.id)).guest_name, 'Juan Dela Cruz');
+  assert.deepEqual(await slots(db, b.id), old);
+  assert.equal(await updates(db, b.id), 0);
 });
 
 test('permission gates', async () => {
@@ -173,4 +177,18 @@ test('statement budget', async () => {
   const res = await edit(bookingEnv(counted), admin, b.reference, { checkInDate: '2026-12-20', guestCount: 6, guestName: 'New Name' });
   assert.equal(res.status, 200);
   assert.ok(counter.n <= 25, `used ${counter.n}`);
+});
+
+test('overdue unswept booking moved onto its own blocks: conflict, no slots or log for the expired row', async () => {
+  const { db, env, admin } = await setup();
+  const b = await seedBooking(db, env);
+  await db.prepare("UPDATE bookings SET expires_at = '2026-12-03T00:00:00.000Z' WHERE id = ?").bind(b.id).run();
+  const old = await slots(db, b.id);
+  const res = await edit(env, admin, b.reference, { checkInDate: '2026-12-11' });
+  assert.equal(res.status, 409);
+  assert.equal(await code(res), 'CONFLICT');
+  assert.deepEqual(await slots(db, b.id), []);
+  assert.equal(old.length, 6);
+  assert.equal(await updates(db, b.id), 0);
+  assert.equal((await row(db, b.id)).status, 'EXPIRED');
 });

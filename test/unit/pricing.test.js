@@ -207,7 +207,6 @@ test('rejections', () => {
   rejects(base('day-tour', { promo: promos.FORTSEARLY10 }), 'PROMO_INVALID');
 });
 
-
 test('fixedPromo applies stored terms even when the code is off', () => {
   const input = base('overnight-family', { guestCount: 4, promoEnabled: false, promo: null });
   const plain = priceBooking(input);

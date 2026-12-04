@@ -17,7 +17,7 @@ import { logStmt } from '../../lib/activity.js';
 import { recomputePaidStmts } from '../../lib/money.js';
 import { normalizePhone } from '../../lib/phone.js';
 import { priceBooking } from '../../lib/pricing.js';
-import { v } from '../../lib/validate.js';
+import { v, blank, invalid, parsePriceOverride } from '../../lib/validate.js';
 
 export async function onRequestGet(context) {
   const auth = requirePermission(context, 'bookings.view');
@@ -49,9 +49,7 @@ export async function onRequestGet(context) {
   });
 }
 
-const invalid = (field, msg) => new ApiError(422, 'VALIDATION', `${field} ${msg}`, { field });
 const has = (body, k) => body[k] !== undefined;
-const blank = (x) => x === null || (typeof x === 'string' && x.trim() === '');
 const STAY = ['packageId', 'checkInDate', 'nights', 'guestCount', 'roomTierLevel', 'extras'];
 const camel = (c) => c.replace(/_(\w)/g, (_, ch) => ch.toUpperCase());
 const jsonOr = (s) => { try { return JSON.parse(s) ?? {}; } catch { return {}; } };
@@ -90,12 +88,7 @@ export async function onRequestPatch(context) {
     cols.expires_at = body.expiresAt === null ? null : v.futureIso(body.expiresAt, 'expiresAt', nowDate);
   }
 
-  let override = null;
-  if (has(body, 'priceOverride') && body.priceOverride !== null) {
-    const o = body.priceOverride;
-    if (typeof o !== 'object' || Array.isArray(o)) throw invalid('priceOverride', 'must be an object');
-    override = { finalPrice: v.int(o.finalPrice, 'priceOverride.finalPrice', { min: 0, max: 10_000_000 }), reason: v.string(o.reason, 'priceOverride.reason', { min: 3, max: 500 }) };
-  }
+  const override = has(body, 'priceOverride') && body.priceOverride !== null ? parsePriceOverride(body.priceOverride) : null;
   const clear = has(body, 'clearPriceOverride') && v.bool(body.clearPriceOverride, 'clearPriceOverride');
   if (override && clear) throw invalid('clearPriceOverride', 'cannot be combined with priceOverride');
 
@@ -134,8 +127,8 @@ export async function onRequestPatch(context) {
   if (override) details.priceReason = override.reason;
 
   const sets = [...changed.map((c) => `${c} = ?`), 'updated_at = ?'];
-  const fresh = { sql: 'SELECT updated_at FROM bookings WHERE id = ?', params: [row.id] };
-  const guard = `(${fresh.sql}) = ?`;
+  // status check: this booking's own expiry (same batch, same updated_at) must not pass the guard
+  const guard = "(SELECT updated_at FROM bookings WHERE id = ? AND status IN ('PENDING','CONFIRMED')) = ?";
   const stmts = moved ? expireStmts(db, { now, ownerEmail: env.OWNER_EMAIL || null, slotKeys: newKeys }) : [];
   const updateIdx = stmts.length;
   stmts.push(db.prepare(`UPDATE bookings SET ${sets.join(', ')} WHERE id = ? AND status IN ('PENDING','CONFIRMED') AND updated_at = ?`)
@@ -151,7 +144,7 @@ export async function onRequestPatch(context) {
     recomputePaidStmts(db, { whereSql: 'id = ?', params: [row.id], now })[1],
     logStmt(db, {
       bookingId: row.id, entityType: 'booking', entityId: row.id, action: 'BOOKING_UPDATED', actor: auth.user, ip: clientIp(request), details,
-      when: { sql: 'EXISTS (SELECT 1 FROM bookings WHERE id = ? AND updated_at = ?)', params: [row.id, now] },
+      when: { sql: "EXISTS (SELECT 1 FROM bookings WHERE id = ? AND updated_at = ? AND status IN ('PENDING','CONFIRMED'))", params: [row.id, now] },
     }),
     db.prepare(`${BOOKING_SELECT} WHERE b.id = ?`).bind(row.id),
   );

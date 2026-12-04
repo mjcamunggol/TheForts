@@ -20,7 +20,7 @@ import { deliverDue } from '../../lib/outbox.js';
 import { KINDS } from '../../lib/emailTemplates.js';
 import { IDEMPOTENCY_RE, parsePaymentInput, paymentInsertStmt } from '../../lib/payments.js';
 import { priceBooking } from '../../lib/pricing.js';
-import { v } from '../../lib/validate.js';
+import { v, blank, invalid, parsePriceOverride } from '../../lib/validate.js';
 
 const ENUMS = {
   status: ['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'],
@@ -91,8 +91,6 @@ export async function onRequestGet(context) {
 }
 
 const HOLD_MS = 24 * 3600 * 1000;
-const blank = (x) => x === undefined || x === null || (typeof x === 'string' && x.trim() === '');
-const invalid = (field, msg) => new ApiError(422, 'VALIDATION', `${field} ${msg}`, { field });
 
 function responseBody(auth, siteUrl, row, code) {
   const out = {
@@ -157,12 +155,7 @@ export async function onRequestPost(context) {
     if (confirmed) throw invalid('expiresAt', 'applies to pending bookings only');
     expiresInput = body.expiresAt === null ? null : v.futureIso(body.expiresAt, 'expiresAt', nowDate);
   }
-  let override = null;
-  if (body.priceOverride !== undefined && body.priceOverride !== null) {
-    const o = body.priceOverride;
-    if (typeof o !== 'object' || Array.isArray(o)) throw invalid('priceOverride', 'must be an object');
-    override = { finalPrice: v.int(o.finalPrice, 'priceOverride.finalPrice', { min: 0, max: 10_000_000 }), reason: v.string(o.reason, 'priceOverride.reason', { min: 3, max: 500 }) };
-  }
+  const override = body.priceOverride === undefined || body.priceOverride === null ? null : parsePriceOverride(body.priceOverride);
   let payment = null;
   if (body.payment !== undefined && body.payment !== null) {
     if (typeof body.payment !== 'object' || Array.isArray(body.payment)) throw invalid('payment', 'must be an object');
