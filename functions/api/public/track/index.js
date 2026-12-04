@@ -6,7 +6,8 @@ import { ApiError, json } from '../../../lib/http.js';
 export async function onRequestGet({ request, env }) {
   const code = normalizeGatepassCode(new URL(request.url).searchParams.get('code') || '');
   const row = code && await env.DB.prepare(
-    `SELECT b.*, p.name AS package_name FROM bookings b JOIN packages p ON p.id = b.package_id WHERE b.gatepass_hash = ?`
+    `SELECT b.*, p.name AS package_name,
+       (SELECT COUNT(*) FROM booking_receipts r WHERE r.booking_id = b.id AND r.purged_at IS NULL) AS receipts FROM bookings b JOIN packages p ON p.id = b.package_id WHERE b.gatepass_hash = ?`
   ).bind(await gatepassHash(code)).first();
   if (!row) throw new ApiError(404, 'NOT_FOUND', 'Booking not found');
 
@@ -40,5 +41,8 @@ export async function onRequestGet({ request, env }) {
     paymentStatus: row.payment_status,
     expiresAt: row.expires_at,
     gatepassCode: code,
+    waiverSignedAt: row.waiver_signed_at,
+    waiverSignerName: row.waiver_signer_name,
+    receiptsUploaded: row.receipts,
   });
 }

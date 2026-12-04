@@ -34,7 +34,7 @@ const outbox = async (db, kind) => (await db.prepare('SELECT * FROM email_outbox
 
 const KEYS = ['reference', 'status', 'packageName', 'category', 'timeSlot', 'checkInDate', 'checkOutDate', 'checkInTime',
   'checkOutTime', 'nights', 'guestName', 'guestCount', 'roomTierName', 'breakdown', 'promoCode', 'amountPaid', 'balance',
-  'paymentStatus', 'expiresAt', 'gatepassCode'];
+  'paymentStatus', 'expiresAt', 'gatepassCode', 'waiverSignedAt', 'waiverSignerName', 'receiptsUploaded'];
 
 test('GET returns the booking for canonical, compact lowercase and O/0 variants', async () => {
   const { raw, env, out } = await seed();
