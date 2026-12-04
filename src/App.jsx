@@ -671,7 +671,9 @@ export default function App() {
   };
 
   const openBookingModal = async () => {
-    const key = crypto.randomUUID();
+    const key = crypto.randomUUID
+      ? crypto.randomUUID()
+      : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
     idempotencyKeyRef.current = key;
     submitStartedRef.current = false;
     setServerQuote(null);
@@ -696,6 +698,7 @@ export default function App() {
   };
 
   const closeBookingModal = () => {
+    if (isSubmittingBooking) return;
     idempotencyKeyRef.current = null;
     setServerQuote(null);
     setBookingModalOpen(false);
@@ -2510,6 +2513,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={closeBookingModal}
+                disabled={isSubmittingBooking}
                 className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />

@@ -21,6 +21,7 @@ export function toTrackerBooking(t) {
     total_rate: t.breakdown.finalPrice,
     down_payment_50: t.breakdown.requiredDeposit,
     balance: t.balance,
+    arrival_balance: Math.max(0, t.balance - Math.max(0, t.breakdown.requiredDeposit - t.amountPaid)),
     amount_paid: t.amountPaid,
     has_receipt: t.receiptsUploaded > 0,
     waiver_signed_at: t.waiverSignedAt,
@@ -33,13 +34,15 @@ export const isSlotFree = (taken, timeSlot, checkInDate, nights = 1) =>
   !slotKeysFor(timeSlot, checkInDate, nights).some((k) => taken.has(k));
 
 export function bookingRequest(sel) {
-  const extras = {
-    singleMattresses: sel.singleMattresses,
-    doubleMattresses: sel.doubleMattresses,
-    extendedHours: sel.extendedHours,
-    includeGas: sel.includeGas
-  };
-  if (sel.isEvent) extras.eventDuration = sel.eventDuration;
+  // Event inquiries carry only their duration: no resort extras, no promo (server prices them).
+  const extras = sel.isEvent
+    ? { eventDuration: sel.eventDuration }
+    : {
+        singleMattresses: sel.singleMattresses,
+        doubleMattresses: sel.doubleMattresses,
+        extendedHours: sel.extendedHours,
+        includeGas: sel.includeGas
+      };
   const body = {
     packageId: sel.packageId,
     checkInDate: sel.checkInDate,
@@ -49,7 +52,7 @@ export function bookingRequest(sel) {
   };
   if (!sel.isEvent) body.roomTierLevel = sel.roomTierLevel;
   const promo = (sel.promoCode || '').trim();
-  if (promo) body.promoCode = promo;
+  if (promo && !sel.isEvent) body.promoCode = promo;
   return body;
 }
 

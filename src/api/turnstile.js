@@ -41,7 +41,7 @@ export async function getTurnstileToken() {
           callback: resolve,
           'error-callback': () => reject(new Error('turnstile error'))
         });
-        turnstile.execute(widgetId);
+        turnstile.execute(box);
       }),
       timeout
     ]);

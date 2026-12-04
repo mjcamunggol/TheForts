@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -15,20 +15,15 @@ import { api } from '../api/client.js';
 import { compressToLimit, toTrackerBooking, trackerCodeFromSearch } from '../api/guest.js';
 import { DEFAULT_PAYMENT_ACCOUNTS } from '../data/siteContent.js';
 
-async function encodeJpeg(file, maxSide, quality) {
-  const bmp = await createImageBitmap(file);
-  try {
-    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bmp.width * scale);
-    canvas.height = Math.round(bmp.height * scale);
-    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
-    if (!blob) throw new Error('toBlob failed');
-    return blob;
-  } finally {
-    bmp.close();
-  }
+async function encodeJpeg(bmp, maxSide, quality) {
+  const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+  if (!blob) throw new Error('toBlob failed');
+  return blob;
 }
 
 const blobToDataUrl = (blob) =>
@@ -50,10 +45,14 @@ export default function GuestTrackerPage() {
   const [paymentMethod, setPaymentMethod] = useState('GCash');
   const [receiptFile, setReceiptFile] = useState(null);
   const [uploadNotice, setUploadNotice] = useState('');
+  const [uploadError, setUploadError] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const uploadingRef = useRef(false);
 
   const [signerName, setSignerName] = useState('');
   const [agreedRules, setAgreedRules] = useState(false);
   const [waiverNotice, setWaiverNotice] = useState('');
+  const [waiverError, setWaiverError] = useState('');
   const [copiedKey, setCopiedKey] = useState('');
 
   const fetchBookingByRef = useCallback(async (code) => {
@@ -79,7 +78,9 @@ export default function GuestTrackerPage() {
     setLoading(true);
     setErrorMsg('');
     setUploadNotice('');
+    setUploadError('');
     setWaiverNotice('');
+    setWaiverError('');
     showResult(await fetchBookingByRef(clean));
     setLoading(false);
   };
@@ -96,60 +97,82 @@ export default function GuestTrackerPage() {
     };
   }, [initialRef, fetchBookingByRef]);
 
+  // Re-run the lookup quietly so the notices/errors just set stay visible.
+  const refreshBooking = async (code) => {
+    const res = await fetchBookingByRef(code);
+    if (res.booking) setBooking(res.booking);
+  };
+
   const handleFileChange = (e) => {
     setReceiptFile(e.target.files?.[0] || null);
   };
 
   const handleUploadReceipt = async (e) => {
     e.preventDefault();
-    if (!booking) return;
+    if (!booking || uploadingRef.current) return;
     setUploadNotice('');
+    setUploadError('');
 
     if (!receiptFile) {
-      setUploadNotice('Please attach your payment screenshot.');
+      setUploadError('Please attach your payment screenshot.');
       return;
     }
-    let blob;
+    uploadingRef.current = true;
+    setUploading(true);
     try {
-      blob = await compressToLimit((maxSide, q) => encodeJpeg(receiptFile, maxSide, q));
-    } catch {
-      setUploadNotice("We couldn't read that image. Please send a screenshot instead.");
-      return;
-    }
-    if (!blob) {
-      setUploadNotice('This photo is too large. Please send a screenshot of the receipt instead.');
-      return;
-    }
-    let image;
-    try {
-      image = await blobToDataUrl(blob);
-    } catch {
-      setUploadNotice("We couldn't read that image. Please send a screenshot instead.");
-      return;
-    }
-    const { ok, error } = await api('/public/track/receipt', {
-      method: 'POST',
-      body: {
-        code: booking.booking_id,
-        image,
-        method: paymentMethod === 'GCash' ? 'GCASH' : 'BDO',
-        reference: paymentRef || undefined
+      let blob;
+      let bmp;
+      try {
+        bmp = await createImageBitmap(receiptFile);
+        blob = await compressToLimit((maxSide, q) => encodeJpeg(bmp, maxSide, q));
+      } catch {
+        setUploadError("We couldn't read that image. Please send a screenshot instead.");
+        return;
+      } finally {
+        bmp?.close();
       }
-    });
+      if (!blob) {
+        setUploadError('This photo is too large. Please send a screenshot of the receipt instead.');
+        return;
+      }
+      let image;
+      try {
+        image = await blobToDataUrl(blob);
+      } catch {
+        setUploadError("We couldn't read that image. Please send a screenshot instead.");
+        return;
+      }
+      const { ok, status, error } = await api('/public/track/receipt', {
+        method: 'POST',
+        body: {
+          code: booking.booking_id,
+          image,
+          method: paymentMethod === 'GCash' ? 'GCASH' : 'BDO',
+          reference: paymentRef || undefined
+        }
+      });
 
-    if (ok) {
-      setUploadNotice('Payment proof uploaded! Our team has been alerted to verify your deposit.');
-      setBooking((prev) => ({ ...prev, has_receipt: true }));
-    } else {
-      setUploadNotice(error.message);
+      if (ok) {
+        setUploadNotice('Payment proof uploaded! Our team has been alerted to verify your deposit.');
+        setBooking((prev) => ({ ...prev, has_receipt: true }));
+      } else {
+        setUploadError(error.message);
+        // Hold may have expired while the page was open: refresh so the pill and uploader update.
+        if (status === 404) refreshBooking(booking.booking_id);
+      }
+    } finally {
+      uploadingRef.current = false;
+      setUploading(false);
     }
   };
 
   const handleSignWaiver = async (e) => {
     e.preventDefault();
     if (!booking || !agreedRules || !signerName.trim()) return;
+    setWaiverNotice('');
+    setWaiverError('');
 
-    const { ok, data, error } = await api('/public/track/waiver', {
+    const { ok, status, data, error } = await api('/public/track/waiver', {
       method: 'POST',
       body: { code: booking.booking_id, signerName: signerName.trim() }
     });
@@ -162,7 +185,8 @@ export default function GuestTrackerPage() {
         waiver_signer_name: signerName.trim()
       }));
     } else {
-      setWaiverNotice(error.message);
+      setWaiverError(error.message);
+      if (status === 404 || status === 409) refreshBooking(booking.booking_id);
     }
   };
 
@@ -317,7 +341,7 @@ export default function GuestTrackerPage() {
                       <div className="flex justify-between">
                         <span className="text-slate-500">Payable Upon Arrival:</span>
                         <span className="font-bold text-slate-800">
-                          {formatPHP(booking.balance)}
+                          {formatPHP(booking.arrival_balance)}
                         </span>
                       </div>
                     </div>
@@ -411,6 +435,11 @@ export default function GuestTrackerPage() {
                   />
                 </div>
 
+                {uploadError && (
+                  <p className="mt-3 text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3">
+                    {uploadError}
+                  </p>
+                )}
                 {uploadNotice && (
                   <p className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -420,6 +449,7 @@ export default function GuestTrackerPage() {
 
                 <button
                   type="submit"
+                  disabled={uploading}
                   className="w-full py-3 rounded-xl bg-[#0B3553] hover:bg-[#16486B] text-white text-xs sm:text-sm font-bold cursor-pointer"
                 >
                   Submit Payment Proof for Verification
@@ -485,6 +515,11 @@ export default function GuestTrackerPage() {
                       Sign Digital Waiver
                     </button>
                   </div>
+                  {waiverError && (
+                    <p className="mt-3 text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3">
+                      {waiverError}
+                    </p>
+                  )}
                   {waiverNotice && (
                     <p className="text-xs font-semibold text-emerald-700">{waiverNotice}</p>
                   )}

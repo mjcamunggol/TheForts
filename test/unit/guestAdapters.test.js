@@ -29,9 +29,16 @@ test('toTrackerBooking', () => {
     package_name: 'Overnight', check_in_date: '2026-12-05', check_in_time: '2:00 PM',
     check_out_date: '2026-12-06', check_out_time: '12:00 PM', guest_name: 'Ana', guest_count: 4,
     room_tier_name: 'Deluxe', total_rate: 5000, down_payment_50: 2500, balance: 2500, amount_paid: 2500,
-    has_receipt: false, waiver_signed_at: '2026-12-05T01:00:00Z', waiver_signer_name: 'Ana', gatepass_code: 'GP1'
+    arrival_balance: 2500, has_receipt: false, waiver_signed_at: '2026-12-05T01:00:00Z', waiver_signer_name: 'Ana', gatepass_code: 'GP1'
   });
   assert.equal(toTrackerBooking({ ...track, receiptsUploaded: 2 }).has_receipt, true);
+});
+
+test('toTrackerBooking arrival_balance excludes the unpaid deposit', () => {
+  const t = (amountPaid, balance) => toTrackerBooking({ ...track, amountPaid, balance }).arrival_balance;
+  assert.equal(t(0, 5000), 2500);
+  assert.equal(t(2500, 2500), 2500);
+  assert.equal(t(5000, 0), 0);
 });
 
 test('isSlotFree', () => {
@@ -47,8 +54,8 @@ const sel = { packageId: 'p1', isEvent: false, checkInDate: '2026-12-05', nights
 test('bookingRequest', () => {
   const ev = bookingRequest({ ...sel, isEvent: true, promoCode: ' X1 ' });
   assert.equal('roomTierLevel' in ev, false);
-  assert.equal(ev.extras.eventDuration, 8);
-  assert.equal(ev.promoCode, 'X1');
+  assert.deepEqual(ev.extras, { eventDuration: 8 });
+  assert.equal('promoCode' in ev, false);
   assert.equal(ev.nights, 1);
   const r = bookingRequest(sel);
   assert.equal('eventDuration' in r.extras, false);
@@ -65,6 +72,10 @@ test('eventDurationHours', () => {
 
 test('remarksFor', () => {
   assert.equal(remarksFor({ paymentRef: 'GC123', notes: 'hello' }), 'Payment ref: GC123 | hello');
+  assert.equal(
+    remarksFor({ paymentRef: 'GC1', eventLabel: '8 Hours', notes: 'hi' }),
+    'Payment ref: GC1 | Event duration: 8 Hours | hi'
+  );
   assert.equal(remarksFor({ eventLabel: '8 Hours' }), 'Event duration: 8 Hours');
   assert.equal(remarksFor({ paymentRef: '', eventLabel: '', notes: ' ' }), undefined);
 });
@@ -72,6 +83,7 @@ test('remarksFor', () => {
 test('trackerCodeFromSearch', () => {
   assert.equal(trackerCodeFromSearch('?code=forts-482910'), 'FORTS-482910');
   assert.equal(trackerCodeFromSearch('?ref=FORTS-1'), 'FORTS-1');
+  assert.equal(trackerCodeFromSearch('?ref=FORTS-1&code=forts-2'), 'FORTS-2');
   assert.equal(trackerCodeFromSearch(''), '');
 });
 
@@ -83,4 +95,6 @@ test('compressToLimit', async () => {
   let n = 0;
   assert.equal(await compressToLimit(async () => { n++; return { size: 999 }; }, 150), null);
   assert.equal(n, 5);
+  assert.equal(await compressToLimit(async () => ({ size: 153600 })) !== null, true);
+  assert.equal(await compressToLimit(async () => ({ size: 153601 })), null);
 });
