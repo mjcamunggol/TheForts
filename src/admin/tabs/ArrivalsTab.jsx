@@ -28,7 +28,7 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
   const [payFor, setPayFor] = useState(null); // reference whose gate payment form is open
   const [pay, setPay] = useState(EMPTY_PAY);
   const [completing, setCompleting] = useState(null); // reference
-  const payKey = useRef(crypto.randomUUID());
+  const payKeys = useRef({}); // one idempotency key per booking, so a lost response on one card cannot block another
 
   const fail = useCallback((res) => {
     if (res.status === 401) onSignedOut(true);
@@ -71,10 +71,10 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
     const body = { kind: 'PAYMENT', amount: Number(pay.amount), method: pay.method };
     if (pay.method === 'GCASH' && pay.reference.trim()) body.reference = pay.reference.trim();
     // paidOn is left out: the server fills in today's date in Manila.
-    if (await act({ ref: b.reference, to: 'payments' }, 'POST', body, { 'Idempotency-Key': payKey.current })) {
+    if (await act({ ref: b.reference, to: 'payments' }, 'POST', body, { 'Idempotency-Key': (payKeys.current[b.reference] ??= crypto.randomUUID()) })) {
       setPayFor(null);
       setPay(EMPTY_PAY);
-      payKey.current = crypto.randomUUID();
+      delete payKeys.current[b.reference];
     }
   };
 
@@ -168,7 +168,7 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
                         {cardError && cardError.ref === b.reference && cardError.where === 'pay' && <div role="alert" className={noticeCls}>{cardError.text}</div>}
                         <div className="flex gap-2">
                           <button type="submit" disabled={busy} className="flex-1 py-3 rounded-xl bg-[#0B3553] text-white font-bold cursor-pointer disabled:opacity-40">{busy ? 'Saving…' : 'Save payment'}</button>
-                          <button type="button" disabled={busy} onClick={() => { setPayFor(null); setPay(EMPTY_PAY); }} className="px-4 py-3 rounded-xl border border-[#E6DBC8] font-bold cursor-pointer disabled:opacity-40">Cancel</button>
+                          <button type="button" disabled={busy} onClick={() => { setPayFor(null); setPay(EMPTY_PAY); setCardError(null); }} className="px-4 py-3 rounded-xl border border-[#E6DBC8] font-bold cursor-pointer disabled:opacity-40">Cancel</button>
                         </div>
                       </form>
                     ) : (

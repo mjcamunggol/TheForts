@@ -25,7 +25,9 @@ function banner(r) {
   }
 }
 
-export default function GatepassTab({ onSignedOut, flash, initialCode = '', onInitialCodeUsed }) {
+const fitGuests = (n) => Math.min(200, Math.max(1, Number.isFinite(n) ? n : 1));
+
+export default function GatepassTab({ session, onSignedOut, flash, initialCode = '', onInitialCodeUsed }) {
   const [code, setCode] = useState(initialCode);
   const [result, setResult] = useState(null); // {verdict, booking, admission, window, code}
   const [scanning, setScanning] = useState(false);
@@ -69,7 +71,7 @@ export default function GatepassTab({ onSignedOut, flash, initialCode = '', onIn
     if (!res) return;
     if (!res.ok) return fail(res, setScanErr);
     setResult({ ...res.data, code: c });
-    setGuests(res.data.booking?.guestCount || 1);
+    setGuests(fitGuests(res.data.booking?.guestCount));
     setAcceptErr('');
     setSheet(false);
   };
@@ -107,7 +109,7 @@ export default function GatepassTab({ onSignedOut, flash, initialCode = '', onIn
 
   const accept = async () => {
     setAcceptErr('');
-    const res = await send('/gatepass/accept', { code: result.code, guestsAdmitted: guests });
+    const res = await send('/gatepass/accept', { code: result.code, guestsAdmitted: fitGuests(parseInt(guests, 10)) });
     if (!res) return;
     if (!res.ok) return fail(res, setAcceptErr);
     flash(`Admitted ${res.data.admission.guestsAdmitted} guests · ${res.data.booking.reference}`);
@@ -135,7 +137,8 @@ export default function GatepassTab({ onSignedOut, flash, initialCode = '', onIn
     const b = result.booking;
     const ban = banner(result);
     const due = b ? outstandingOf(b) : null;
-    const clamp = (n) => setGuests(Math.min(200, Math.max(1, Number.isFinite(n) ? n : 1)));
+    const can = (p) => session.permissions.includes(p);
+    const step = (d) => setGuests(fitGuests((parseInt(guests, 10) || 0) + d));
     return (
       <div className="max-w-md mx-auto space-y-3">
         <div className={`rounded-2xl border p-4 ${ban.box}`}>
@@ -150,27 +153,27 @@ export default function GatepassTab({ onSignedOut, flash, initialCode = '', onIn
             <div><p className="text-slate-500">Booked guests</p><p className="font-bold">{b.guestCount} pax</p></div>
             <div><p className="text-slate-500">Check-in</p><p className="font-bold">{slot(b.checkInDate, b.checkInTime)}</p></div>
             <div><p className="text-slate-500">Check-out</p><p className="font-bold">{slot(b.checkOutDate, b.checkOutTime)}</p></div>
-            {due !== null && <div className="col-span-2 bg-amber-100 rounded-xl px-3 py-2 text-amber-800 font-extrabold">Balance to collect: {formatPHP(due)}</div>}
+            {due > 0 && <div className="col-span-2 bg-amber-100 rounded-xl px-3 py-2 text-amber-800 font-extrabold">Balance to collect: {formatPHP(due)}</div>}
           </section>
         )}
         {result.verdict === 'OK' && (
           <>
             <label className="flex flex-col gap-1 text-xs font-bold text-[#0B3553]">Guests arriving now (actual headcount)
               <span className="flex items-center gap-2.5">
-                <button type="button" aria-label="Fewer guests" onClick={() => clamp(guests - 1)} className="w-11 h-11 rounded-xl border border-[#E6DBC8] bg-white text-xl text-[#0B3553] cursor-pointer">−</button>
-                <input type="number" inputMode="numeric" min={1} max={200} value={guests} onChange={(e) => clamp(parseInt(e.target.value, 10))}
+                <button type="button" aria-label="Fewer guests" onClick={() => step(-1)} className="w-11 h-11 rounded-xl border border-[#E6DBC8] bg-white text-xl text-[#0B3553] cursor-pointer">−</button>
+                <input type="number" inputMode="numeric" min={1} max={200} value={guests} onChange={(e) => { const n = parseInt(e.target.value, 10); setGuests(Number.isFinite(n) ? Math.min(200, Math.max(0, n)) : ''); }} onBlur={() => setGuests(fitGuests(parseInt(guests, 10)))}
                   className="flex-1 min-w-0 p-2.5 rounded-xl border border-slate-200 bg-white text-xl font-extrabold text-center text-[#0B3553]" />
-                <button type="button" aria-label="More guests" onClick={() => clamp(guests + 1)} className="w-11 h-11 rounded-xl bg-[#0B3553] text-xl text-white cursor-pointer">+</button>
+                <button type="button" aria-label="More guests" onClick={() => step(1)} className="w-11 h-11 rounded-xl bg-[#0B3553] text-xl text-white cursor-pointer">+</button>
               </span>
             </label>
-            <button type="button" disabled={busy} onClick={accept} className="w-full p-4 rounded-xl bg-emerald-700 text-white text-base font-extrabold cursor-pointer disabled:opacity-50">
+            {can('gatepass.accept') && <button type="button" disabled={busy} onClick={accept} className="w-full p-4 rounded-xl bg-emerald-700 text-white text-base font-extrabold cursor-pointer disabled:opacity-50">
               {busy ? 'Admitting…' : 'Accept Admission'}
-            </button>
+            </button>}
             {acceptErr && <div className={noticeCls}>{acceptErr}</div>}
           </>
         )}
-        <button type="button" disabled={busy} onClick={() => { setRejectErr(''); setSheet(true); }}
-          className="w-full p-3 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-sm font-bold cursor-pointer disabled:opacity-50">Reject…</button>
+        {can('gatepass.reject') && <button type="button" disabled={busy} onClick={() => { setRejectErr(''); setSheet(true); }}
+          className="w-full p-3 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-sm font-bold cursor-pointer disabled:opacity-50">Reject…</button>}
         <button type="button" onClick={() => setResult(null)} className="w-full text-xs font-bold text-[#1D5B8C] cursor-pointer">Scan another</button>
 
         {sheet && (

@@ -88,6 +88,7 @@ export default function AnalyticsTab() {
                 {error}
               </div>
             )}
+            {!error && (<>
             {/* Report Filter & Export Controls */}
             <div className="bg-white rounded-3xl border border-[#E6DBC8] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 print:border-0 print:p-0">
               <div>
@@ -316,6 +317,7 @@ export default function AnalyticsTab() {
                 </form>
               </div>
             </div>
+            </>)}
           </div>
         )}
     </>
