@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Arrivals with gate payment and stay completed</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#FAF8F5}
+a{color:#1D5B8C}a:hover{color:#0B3553}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1320px; box-sizing: border-box; background: #FAF8F5; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #1e293b">
+  <header style="background: #0B3553; color: #fff; padding: 14px 18px; border-bottom: 2px solid #C8AD7F">
+    <span style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.18em; color: #C8AD7F; font-weight: 700">Staff Dashboard · caretaker1</span>
+    <h1 style="margin: 2px 0 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; font-weight: 700">Arrivals &amp; Checklists</h1>
+  </header>
+  <nav aria-label="Dashboard tabs" style="display: flex; gap: 6px; padding: 12px 16px 0; overflow-x: auto">
+    <a href="GatepassScan.dc.html" style="padding: 8px 12px; border-radius: 12px; background: #fff; border: 1px solid #E6DBC8; color: #475569; font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap">Gatepass</a>
+    <span style="padding: 8px 12px; border-radius: 12px; background: #0B3553; color: #fff; font-size: 12px; font-weight: 700; white-space: nowrap">Arrivals (3)</span>
+    <span style="padding: 8px 12px; border-radius: 12px; background: #fff; border: 1px solid #E6DBC8; color: #475569; font-size: 12px; font-weight: 700; white-space: nowrap">Inventory &amp; POS</span>
+  </nav>
+
+  <article style="margin: 14px 16px; background: #fff; border-radius: 24px; border: 1px solid #E6DBC8; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+    <div style="padding-bottom: 12px; border-bottom: 1px solid #f1f5f9">
+      <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center">
+        <span style="font-family: ui-monospace, monospace; font-size: 12px; font-weight: 800; background: #F5EFE6; color: #0B3553; padding: 4px 10px; border-radius: 8px; border: 1px solid #E6DBC8">FORTS-207731</span>
+        <span style="font-size: 11px; font-weight: 800; text-transform: uppercase; padding: 2px 10px; border-radius: 99px; background: #d1fae5; color: #065f46">Booked</span>
+        <span style="font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: 99px; background: #f0f9ff; color: #0369a1">Waiver Signed ✓</span>
+      </div>
+      <h2 style="margin: 8px 0 2px; font-size: 17px; font-weight: 700; color: #0B3553">Day Tour Package (Exclusive) • Cozy Den</h2>
+      <p style="margin: 0; font-size: 12px; color: #475569"><b>In:</b> Dec 13 (8:00 AM) → <b>Out:</b> Dec 13 (5:00 PM)</p>
+      <p style="margin: 6px 0 0; font-size: 12px; font-weight: 700; color: #0B3553">Paolo Reyes • 20 Pax</p>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px">
+        <span style="font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 99px; background: #e0f2fe; color: #075985">{{stayBadge}}</span>
+        <span style="{{payBadgeStyle}}">{{payBadge}}</span>
+      </div>
+    </div>
+
+    <div style="padding: 14px; border-radius: 18px; background: #FAF8F5; border: 1px solid #E6DBC8; display: flex; flex-direction: column; gap: 10px; font-size: 12px">
+      <p style="margin: 0; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #8A6D3B">Gate Collection &amp; Prep Notes</p>
+      <p style="margin: 0; font-size: 14px; font-weight: 700; color: #0B3553">Collect Upon Arrival: <span style="font-size: 18px">{{balance}}</span></p>
+      <sc-if value="{{showForm}}" hint-placeholder-val="{{true}}">
+        <form aria-label="Record gate payment" style="background: #fff; border: 2px solid #0B3553; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px">
+          <p style="margin: 0; font-weight: 800; color: #0B3553">Record gate payment</p>
+          <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 700; color: #0B3553">Amount received (part payment is fine, up to ₱2,250)
+            <input type="number" value="2250" style="padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit; font-size: 16px; font-weight: 800"></label>
+          <fieldset style="margin: 0; padding: 0; border: 0; display: flex; gap: 6px">
+            <legend style="padding: 0 0 4px; font-weight: 700; color: #0B3553">Paid by</legend>
+            <sc-for list="{{methods}}" as="m" hint-placeholder-count="2">
+              <button type="button" aria-pressed="{{m.on}}" onClick="{{m.pick}}" style="{{m.style}}">{{m.name}}</button>
+            </sc-for>
+          </fieldset>
+          <sc-if value="{{isGcash}}" hint-placeholder-val="{{false}}">
+            <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 700; color: #0B3553">GCash reference #
+              <input type="text" placeholder="e.g. 9012345678" style="padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit"></label>
+          </sc-if>
+          <div style="display: flex; gap: 8px">
+            <button type="button" onClick="{{save}}" style="flex: 1; padding: 12px; border-radius: 12px; border: 0; background: #047857; color: #fff; font: inherit; font-weight: 800">Save payment</button>
+            <button type="button" onClick="{{close}}" style="padding: 12px 14px; border-radius: 12px; border: 1px solid #E6DBC8; background: #fff; color: #0B3553; font: inherit; font-weight: 700">Cancel</button>
+          </div>
+          <p style="margin: 0; font-size: 11px; color: #64748b">Saved under your name and emailed to the guest as a receipt.</p>
+        </form>
+      </sc-if>
+      <sc-if value="{{showButton}}" hint-placeholder-val="{{false}}">
+        <button type="button" onClick="{{open}}" style="align-self: flex-start; padding: 10px 14px; border-radius: 12px; border: 0; background: #0B3553; color: #fff; font: inherit; font-size: 12px; font-weight: 700">+ Record gate payment</button>
+      </sc-if>
+      <sc-if value="{{paid}}" hint-placeholder-val="{{false}}">
+        <p style="margin: 0; padding: 8px 10px; border-radius: 10px; background: #d1fae5; color: #065f46; font-weight: 700">₱2,250 Cash recorded by caretaker1 · fully paid</p>
+      </sc-if>
+      <p style="margin: 0; padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px solid #e2e8f0; color: #475569"><b>Prep / Add-Ons:</b> 2 bags charcoal, 1 pool floater</p>
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+        <span style="font-weight: 600; color: #475569">₱100 Floater Deposit:</span>
+        <span style="display: flex; gap: 4px"><span style="padding: 4px 8px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; font-size: 11px; font-weight: 700; color: #475569">None</span><span style="padding: 4px 8px; border-radius: 8px; background: #0B3553; color: #fff; font-size: 11px; font-weight: 700">Held</span><span style="padding: 4px 8px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; font-size: 11px; font-weight: 700; color: #475569">Refunded</span></span>
+      </div>
+    </div>
+
+    <div style="padding: 14px; border-radius: 18px; background: #f8fafc; border: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 6px; font-size: 12px">
+      <p style="margin: 0 0 4px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #0B3553">Room &amp; Grounds Turnover Checklist</p>
+      <sc-for list="{{checklist}}" as="c" hint-placeholder-count="6">
+        <label style="display: flex; gap: 8px; align-items: flex-start"><input type="checkbox" checked="{{c.on}}" style="width: 16px; height: 16px; margin: 1px 0 0; flex: 0 0 auto">{{c.label}}</label>
+      </sc-for>
+    </div>
+
+    <div style="border-top: 1px solid #f1f5f9; padding-top: 14px; display: flex; flex-direction: column; gap: 6px">
+      <sc-if value="{{warnOpen}}" hint-placeholder-val="{{false}}">
+        <div role="alertdialog" aria-label="Unpaid balance" style="padding: 12px; border-radius: 14px; background: #fff7ed; border: 1px solid #fdba74; display: flex; flex-direction: column; gap: 10px">
+          <p style="margin: 0; font-size: 14px; font-weight: 800; color: #9a3412">₱2,250 is still unpaid.</p>
+          <p style="margin: 0; font-size: 12px; color: #7c2d12">Complete anyway? The booking stays flagged "Completed · ₱2,250 unpaid" until someone records the payment.</p>
+          <div style="display: flex; gap: 8px">
+            <button type="button" onClick="{{completeAnyway}}" style="flex: 1; padding: 12px; border-radius: 12px; border: 0; background: #c2410c; color: #fff; font: inherit; font-weight: 800">Complete anyway</button>
+            <button type="button" onClick="{{cancelWarn}}" style="padding: 12px 14px; border-radius: 12px; border: 1px solid #E6DBC8; background: #fff; color: #0B3553; font: inherit; font-weight: 700">Go back</button>
+          </div>
+        </div>
+      </sc-if>
+      <sc-if value="{{showComplete}}" hint-placeholder-val="{{true}}">
+        <button type="button" onClick="{{complete}}" style="padding: 13px; border-radius: 12px; border: 0; background: #0B3553; color: #fff; font: inherit; font-size: 14px; font-weight: 800">Mark stay completed</button>
+        <p style="margin: 0; font-size: 11px; color: #64748b; text-align: center">Ends the stay and switches off the guest's QR code. Available once the stay has started.</p>
+      </sc-if>
+      <sc-if value="{{completed}}" hint-placeholder-val="{{false}}">
+        <p style="margin: 0; padding: 10px; border-radius: 12px; background: #e2e8f0; color: #334155; font-size: 12px; font-weight: 700; text-align: center">Stay completed by caretaker1 · QR switched off</p>
+      </sc-if>
+    </div>
+  </article>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1320}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { form: false, method: 'Cash', paid: false, warn: false, done: false }; }
+  renderVals() {
+    const s = this.state;
+    const methods = ['Cash', 'GCash'].map((name) => ({
+      name, on: s.method === name ? 'true' : 'false', pick: () => this.setState({ method: name }),
+      style: 'flex: 1; padding: 10px; border-radius: 12px; font: inherit; font-weight: 700; border: 1px solid ' + (s.method === name ? '#0B3553; background: #0B3553; color: #fff' : '#E6DBC8; background: #FAF8F5; color: #0B3553'),
+    }));
+    const done = ['pool_skimmed', 'rooms_ac_linens', 'cr_sanitized', 'karaoke_wifi', 'lpg_kitchen'];
+    const checklist = [
+      ['pool_skimmed', 'Swimming pool skimmed & water clarity checked'],
+      ['rooms_ac_linens', 'Assigned rooms sanitized, fresh linens & AC pre-cooled'],
+      ['cr_sanitized', 'Bathrooms / CR cleaned & tissue/soap restocked'],
+      ['karaoke_wifi', 'Karaoke microphones & Wi-Fi router tested'],
+      ['lpg_kitchen', 'Kitchen counter cleaned & LPG valve safety checked'],
+      ['checkout_inspection', 'Post-stay room & floater inspection cleared'],
+    ].map(([k, label]) => ({ label, on: done.includes(k) }));
+    return {
+      methods, checklist, isGcash: s.method === 'GCash',
+      showForm: s.form && !s.paid, showButton: !s.form && !s.paid, paid: s.paid,
+      balance: s.paid ? '₱0' : '₱2,250',
+      open: () => this.setState({ form: true }), close: () => this.setState({ form: false }),
+      save: () => this.setState({ paid: true }),
+      stayBadge: s.done ? 'Completed' : 'Arrived · 18 guests',
+      payBadge: s.paid ? 'Paid' : 'Partially paid · ₱2,250 due',
+      payBadgeStyle: 'font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 99px; background: ' + (s.paid ? '#d1fae5; color: #065f46' : '#ffedd5; color: #9a3412'),
+      warnOpen: s.warn && !s.done, showComplete: !s.warn && !s.done, completed: s.done,
+      complete: () => this.setState(s.paid ? { done: true } : { warn: true }),
+      completeAnyway: () => this.setState({ done: true, warn: false }),
+      cancelWarn: () => this.setState({ warn: false }),
+    };
+  }
+}
+</script>
+</body>
+</html>

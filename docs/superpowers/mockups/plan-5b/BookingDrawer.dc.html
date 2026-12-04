@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Booking detail drawer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#FAF8F5}
+a{color:#1D5B8C}a:hover{color:#0B3553}
+</style>
+</helmet>
+<div style="min-height: 100%; display: flex; flex-wrap: wrap; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #1e293b">
+  <a href="Main.dc.html" aria-label="Close and go back to Reservations" style="flex: 999 1 360px; min-height: 120px; background: rgba(11,53,83,0.55); display: block"></a>
+
+  <aside aria-label="Booking FORTS-168385" style="flex: 1 1 560px; max-width: 640px; background: #FAF8F5; border-left: 2px solid #C8AD7F; display: flex; flex-direction: column">
+    <div style="background: #0B3553; color: #fff; padding: 18px 24px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+      <div>
+        <span style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.18em; color: #C8AD7F; font-weight: 700">Reservation</span>
+        <h1 style="margin: 2px 0 6px; font-family: ui-monospace, monospace; font-size: 22px; font-weight: 800; letter-spacing: 0.04em">FORTS-168385</h1>
+        <span style="display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 10px; font-weight: 800; text-transform: uppercase; background: #fef3c7; color: #92400e">Reserved · hold ends Dec 5, 8:09 PM</span>
+      </div>
+      <a href="Main.dc.html" aria-label="Close" style="width: 36px; height: 36px; border-radius: 10px; background: rgba(255,255,255,0.12); color: #fff; display: flex; align-items: center; justify-content: center; text-decoration: none; font-size: 18px">✕</a>
+    </div>
+
+    <div style="padding: 20px 24px; display: flex; flex-direction: column; gap: 16px">
+      <section style="background: #fff; border: 1px solid #E6DBC8; border-radius: 18px; padding: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; font-size: 12px">
+        <div><p style="margin: 0; color: #64748b">Guest</p><p style="margin: 2px 0 0; font-weight: 700">Maria Santos · 8 pax</p></div>
+        <div><p style="margin: 0; color: #64748b">Contact</p><p style="margin: 2px 0 0; font-weight: 700">0917 555 0421 · maria.s@example.com</p></div>
+        <div><p style="margin: 0; color: #64748b">Package &amp; room</p><p style="margin: 2px 0 0; font-weight: 700; color: #0B3553">22-Hour Stay (Up to 8)</p><p style="margin: 0; color: #8A6D3B; font-weight: 600">Hideout + Family Room</p></div>
+        <div><p style="margin: 0; color: #64748b">Stay</p><p style="margin: 2px 0 0; font-weight: 700">Mon, Dec 14 · 2:00 PM</p><p style="margin: 0; font-weight: 600; color: #475569">→ Tue, Dec 15 · 12:00 NN</p></div>
+        <div><p style="margin: 0; color: #64748b">Source</p><p style="margin: 2px 0 0; font-weight: 700">Website · promo RIVERSIDE500</p></div>
+        <div><p style="margin: 0; color: #64748b">Waiver</p><p style="margin: 2px 0 0; font-weight: 700; color: #047857">Signed by Maria Santos, Dec 4</p></div>
+      </section>
+
+      <section style="background: #fff; border: 1px solid #E6DBC8; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap">
+          <h2 style="margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 20px; font-weight: 700; color: #0B3553">Payments</h2>
+          <span style="font-size: 10px; font-weight: 800; text-transform: uppercase; padding: 3px 10px; border-radius: 99px; background: #F5EFE6; color: #8A6D3B">Partially paid</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; font-size: 11px">
+          <div style="background: #FAF8F5; border-radius: 12px; padding: 10px"><p style="margin: 0; color: #64748b">Total</p><p style="margin: 2px 0 0; font-size: 15px; font-weight: 800; color: #0B3553">₱7,499</p></div>
+          <div style="background: #FAF8F5; border-radius: 12px; padding: 10px"><p style="margin: 0; color: #64748b">Deposit due</p><p style="margin: 2px 0 0; font-size: 15px; font-weight: 800; color: #0B3553">₱3,750</p></div>
+          <div style="background: #FAF8F5; border-radius: 12px; padding: 10px"><p style="margin: 0; color: #64748b">Paid</p><p style="margin: 2px 0 0; font-size: 15px; font-weight: 800; color: #047857">₱3,750</p></div>
+          <div style="background: #FAF8F5; border-radius: 12px; padding: 10px"><p style="margin: 0; color: #64748b">Balance</p><p style="margin: 2px 0 0; font-size: 15px; font-weight: 800; color: #0B3553">₱3,749</p></div>
+        </div>
+        <table style="width: 100%; border-collapse: collapse; font-size: 12px; text-align: left">
+          <thead><tr style="color: #8A6D3B; font-size: 10px; text-transform: uppercase"><th style="padding: 6px 4px">Date</th><th style="padding: 6px 4px">Method</th><th style="padding: 6px 4px">Amount</th><th style="padding: 6px 4px">By</th><th style="padding: 6px 4px"></th></tr></thead>
+          <tbody><tr style="border-top: 1px solid #f1f5f9"><td style="padding: 8px 4px">Dec 4, 8:40 PM</td><td style="padding: 8px 4px">GCash · ref 9012345678</td><td style="padding: 8px 4px; font-weight: 800">₱3,750</td><td style="padding: 8px 4px">owner</td><td style="padding: 8px 4px; text-align: right"><button type="button" style="background: none; border: 0; padding: 0; font: inherit; color: #be123c; font-weight: 700; text-decoration: underline; cursor: pointer">Void</button></td></tr></tbody>
+        </table>
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: #FAF8F5; border-radius: 12px; padding: 10px">
+          <span style="font-size: 12px; font-weight: 700; color: #0B3553">Guest receipt:</span>
+          <button type="button" style="padding: 6px 10px; border-radius: 10px; border: 1px solid #E6DBC8; background: #fff; font: inherit; font-size: 12px; font-weight: 700; color: #1D5B8C; cursor: pointer">View screenshot (GCash, Dec 4)</button>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <button type="button" style="padding: 10px 14px; border-radius: 12px; border: 0; background: #0B3553; color: #fff; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer">+ Record payment</button>
+          <button type="button" style="padding: 10px 14px; border-radius: 12px; border: 1px solid #E6DBC8; background: #fff; color: #0B3553; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer">Record refund</button>
+        </div>
+      </section>
+
+      <section style="background: #fff; border: 1px solid #E6DBC8; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+        <h2 style="margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 20px; font-weight: 700; color: #0B3553">Notes</h2>
+        <p style="margin: 0; font-size: 12px; color: #475569"><b>Guest's note:</b> Celebrating a birthday, will bring a cake.</p>
+        <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #0B3553">Internal notes (staff only)
+          <textarea rows="2" style="padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit; font-size: 13px; resize: vertical">Asked for an extra ice box.</textarea></label>
+      </section>
+
+      <section style="background: #fff; border: 1px solid #E6DBC8; border-radius: 18px; padding: 16px">
+        <h2 style="margin: 0 0 10px; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 20px; font-weight: 700; color: #0B3553">Activity</h2>
+        <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 12px">
+          <sc-for list="{{log}}" as="e" hint-placeholder-count="5">
+            <li style="display: flex; gap: 10px"><span style="flex: 0 0 8px; height: 8px; margin-top: 4px; border-radius: 8px; background: #C8AD7F"></span><span><b>{{e.what}}</b><span style="display: block; color: #64748b">{{e.when}}</span></span></li>
+          </sc-for>
+        </ol>
+      </section>
+    </div>
+
+    <div style="margin-top: auto; position: sticky; bottom: 0; background: #fff; border-top: 1px solid #E6DBC8; padding: 14px 24px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+      <button type="button" style="flex: 1 1 200px; padding: 13px; border-radius: 12px; border: 0; background: #047857; color: #fff; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer">Confirm booking &amp; send gate pass</button>
+      <button type="button" style="padding: 13px 16px; border-radius: 12px; border: 1px solid #fecdd3; background: #fff1f2; color: #be123c; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Cancel booking…</button>
+      <p style="flex-basis: 100%; margin: 0; font-size: 11px; color: #64748b">Deposit met (₱3,750 of ₱3,750). Without it, Confirm stays off, and only Admin sees "Confirm without full deposit", which asks for a reason.</p>
+    </div>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { log: [
+      { what: 'Payment recorded · ₱3,750 GCash · owner', when: 'Dec 4, 8:40 PM' },
+      { what: 'Receipt uploaded by guest · GCash', when: 'Dec 4, 8:15 PM' },
+      { what: 'Waiver signed by Maria Santos', when: 'Dec 4, 8:09 PM' },
+      { what: 'Booking email sent to guest', when: 'Dec 4, 8:06 PM' },
+      { what: 'Booked on the website · promo RIVERSIDE500', when: 'Dec 4, 8:05 PM' },
+    ] };
+  }
+}
+</script>
+</body>
+</html>

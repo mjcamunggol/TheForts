@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Create Booking</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#FAF8F5}
+a{color:#1D5B8C}a:hover{color:#0B3553}
+</style>
+</helmet>
+<div style="min-height: 100%; background: rgba(11,53,83,0.55); padding: 40px 16px; box-sizing: border-box; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #1e293b; display: flex; justify-content: center; align-items: flex-start">
+  <form aria-label="Create booking" style="width: 100%; max-width: 760px; background: #fff; border-radius: 24px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.25)">
+    <div style="background: #0B3553; color: #fff; padding: 18px 24px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+      <div>
+        <span style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.18em; color: #C8AD7F; font-weight: 700">Walk-in, phone or Facebook booking</span>
+        <h1 style="margin: 2px 0 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 26px; font-weight: 700">Create Booking</h1>
+      </div>
+      <a href="Main.dc.html" aria-label="Close" style="width: 36px; height: 36px; border-radius: 10px; background: rgba(255,255,255,0.12); color: #fff; display: flex; align-items: center; justify-content: center; text-decoration: none; font-size: 18px">✕</a>
+    </div>
+
+    <div style="padding: 20px 24px; display: flex; flex-direction: column; gap: 18px">
+      <fieldset style="margin: 0; border: 1px solid #E6DBC8; border-radius: 18px; padding: 14px 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+        <legend style="padding: 0 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #8A6D3B">Stay</legend>
+        <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #0B3553; grid-column: span 2">Package
+          <select style="padding: 11px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit; font-size: 13px"><option>22-Hour Stay (9–15 Guests)</option><option>Day Tour Package (Exclusive)</option><option>Night Tour Package (Exclusive)</option><option>Birthday &amp; Milestone (event inquiry)</option></select></label>
+        <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #0B3553">Check-in date
+          <input type="date" value="2026-12-16" style="padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit; font-size: 13px"></label>
+        <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #0B3553">Nights
+          <select style="padding: 11px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit; font-size: 13px"><option>1 night</option><option>2 nights</option><option>3 nights</option></select></label>
+        <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #0B3553">Guests
+          <input type="number" value="12" style="padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit; font-size: 13px"></label>
+        <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #0B3553">Room tier
+          <select style="padding: 11px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit; font-size: 13px"><option>River Loft (included)</option><option>Barkada + Family Room (+₱1,000/night)</option><option>All 4 Rooms (+₱2,000/night)</option></select></label>
+        <p style="grid-column: span 2; margin: 0; padding: 10px 12px; border-radius: 12px; background: #d1fae5; color: #065f46; font-size: 12px; font-weight: 700">Dec 16, 2:00 PM → Dec 17, 12:00 NN is free.</p>
+      </fieldset>
+
+      <fieldset style="margin: 0; border: 1px solid #E6DBC8; border-radius: 18px; padding: 14px 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+        <legend style="padding: 0 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #8A6D3B">Guest</legend>
+        <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #0B3553">Full name
+          <input type="text" value="Jessa Ramos" style="padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit; font-size: 13px"></label>
+        <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #0B3553">Mobile number
+          <input type="tel" value="0919 555 0188" style="padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit; font-size: 13px"></label>
+        <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #0B3553">Email (optional, for the gate pass)
+          <input type="email" placeholder="guest@gmail.com" style="padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit; font-size: 13px"></label>
+        <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #0B3553">Booked through
+          <select style="padding: 11px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit; font-size: 13px"><option>Facebook</option><option>Phone call</option><option>Walk-in</option><option>Other</option></select></label>
+      </fieldset>
+
+      <fieldset style="margin: 0; border: 1px solid #E6DBC8; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+        <legend style="padding: 0 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #8A6D3B">Price</legend>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-size: 11px">
+          <div style="background: #FAF8F5; border-radius: 12px; padding: 10px"><p style="margin: 0; color: #64748b">Package rate (Wed)</p><p style="margin: 2px 0 0; font-size: 16px; font-weight: 800; color: #0B3553">₱10,999</p></div>
+          <div style="background: #FAF8F5; border-radius: 12px; padding: 10px"><p style="margin: 0; color: #64748b">50% deposit</p><p style="margin: 2px 0 0; font-size: 16px; font-weight: 800; color: #0B3553">₱5,500</p></div>
+          <div style="background: #FAF8F5; border-radius: 12px; padding: 10px"><p style="margin: 0; color: #64748b">On arrival</p><p style="margin: 2px 0 0; font-size: 16px; font-weight: 800; color: #0B3553">₱5,499</p></div>
+        </div>
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #0B3553"><input type="checkbox" style="width: 18px; height: 18px">Set a different price (needs a reason; owner and admins only)</label>
+        <p style="margin: 0; font-size: 11px; color: #64748b">Prices come from the server, same as the website. Staff without price access don't see this box.</p>
+      </fieldset>
+
+      <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #0B3553">Internal notes (staff only)
+        <textarea rows="2" placeholder="e.g. Paid deposit by GCash on Messenger, will send screenshot" style="padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit; font-size: 13px; resize: vertical"></textarea></label>
+    </div>
+
+    <div style="background: #FAF8F5; border-top: 1px solid #E6DBC8; padding: 14px 24px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between">
+      <p style="margin: 0; font-size: 11px; color: #64748b; flex: 1 1 260px">Saved as Reserved with a 24-hour hold. Record the deposit in the booking to confirm it.</p>
+      <div style="display: flex; gap: 8px">
+        <a href="Main.dc.html" style="padding: 12px 16px; border-radius: 12px; border: 1px solid #E6DBC8; background: #fff; color: #0B3553; font-size: 13px; font-weight: 700; text-decoration: none">Cancel</a>
+        <a href="BookingDrawer.dc.html" style="padding: 12px 18px; border-radius: 12px; background: #0B3553; color: #fff; font-size: 13px; font-weight: 800; text-decoration: none">Create Booking</a>
+      </div>
+    </div>
+  </form>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1000}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

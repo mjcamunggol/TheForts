@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gatepass check and admit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#FAF8F5}
+a{color:#1D5B8C}a:hover{color:#0B3553}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FAF8F5; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #1e293b; display: flex; flex-direction: column">
+  <header style="background: #0B3553; color: #fff; padding: 14px 18px; border-bottom: 2px solid #C8AD7F">
+    <span style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.18em; color: #C8AD7F; font-weight: 700">Staff Dashboard · caretaker1</span>
+    <h1 style="margin: 2px 0 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; font-weight: 700">Gatepass</h1>
+  </header>
+  <div style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+    <div style="border-radius: 18px; background: #d1fae5; border: 1px solid #6ee7b7; padding: 14px; color: #065f46">
+      <p style="margin: 0; font-size: 18px; font-weight: 800">Valid: OK to admit</p>
+      <p style="margin: 2px 0 0; font-size: 12px; font-weight: 600">Booked · inside today's entry window</p>
+    </div>
+    <section style="background: #fff; border: 1px solid #E6DBC8; border-radius: 18px; padding: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; font-size: 12px">
+      <div><p style="margin: 0; color: #64748b">Reference</p><p style="margin: 2px 0 0; font-family: ui-monospace, monospace; font-weight: 800; color: #0B3553">FORTS-207731</p></div>
+      <div><p style="margin: 0; color: #64748b">Guest</p><p style="margin: 2px 0 0; font-weight: 700">Paolo Reyes</p></div>
+      <div><p style="margin: 0; color: #64748b">Package</p><p style="margin: 2px 0 0; font-weight: 700">Day Tour (Exclusive)</p></div>
+      <div><p style="margin: 0; color: #64748b">Booked guests</p><p style="margin: 2px 0 0; font-weight: 700">20 pax</p></div>
+      <div><p style="margin: 0; color: #64748b">Check-in</p><p style="margin: 2px 0 0; font-weight: 700">Dec 13 · 8:00 AM</p></div>
+      <div><p style="margin: 0; color: #64748b">Check-out</p><p style="margin: 2px 0 0; font-weight: 700">Dec 13 · 5:00 PM</p></div>
+      <div style="grid-column: span 2; background: #fef3c7; border-radius: 10px; padding: 8px 10px; color: #92400e; font-weight: 800">Balance to collect: ₱2,250</div>
+    </section>
+    <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #0B3553">Guests arriving now (actual headcount)
+      <span style="display: flex; align-items: center; gap: 10px">
+        <button type="button" aria-label="Fewer guests" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #E6DBC8; background: #fff; font-size: 20px; color: #0B3553">−</button>
+        <input type="number" value="18" style="flex: 1; padding: 10px; border-radius: 12px; border: 1px solid #e2e8f0; background: #fff; font: inherit; font-size: 20px; font-weight: 800; text-align: center; color: #0B3553">
+        <button type="button" aria-label="More guests" style="width: 44px; height: 44px; border-radius: 12px; border: 0; background: #0B3553; font-size: 20px; color: #fff">+</button>
+      </span></label>
+    <button type="button" style="padding: 15px; border-radius: 12px; border: 0; background: #047857; color: #fff; font: inherit; font-size: 15px; font-weight: 800">Accept Admission</button>
+    <a href="GatepassReject.dc.html" style="padding: 12px; border-radius: 12px; border: 1px solid #fecdd3; background: #fff1f2; color: #be123c; font-size: 13px; font-weight: 700; text-align: center; text-decoration: none">Reject…</a>
+    <a href="GatepassScan.dc.html" style="font-size: 12px; font-weight: 700; text-align: center">Scan another</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

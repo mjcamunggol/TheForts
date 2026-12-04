@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Promo codes with limits</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#FAF8F5}
+a{color:#1D5B8C}a:hover{color:#0B3553}
+</style>
+</helmet>
+<div style="min-height: 100%; background: #FAF8F5; color: #1e293b; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; padding-bottom: 40px">
+  <header style="background: #0B3553; color: #fff; padding: 16px 32px; border-bottom: 2px solid #C8AD7F">
+    <div style="max-width: 1216px; margin: 0 auto">
+      <span style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.18em; color: #C8AD7F; font-weight: 700">The Forts Riverside • Staff Dashboard</span>
+      <h1 style="margin: 2px 0 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 26px; font-weight: 700">Promo Codes &amp; Promos Tab</h1>
+    </div>
+  </header>
+
+  <main style="max-width: 1216px; margin: 0 auto; padding: 24px 32px 0; display: flex; flex-direction: column; gap: 24px">
+    <section style="background: #fff; border-radius: 24px; border: 1px solid #E6DBC8; padding: 24px; display: flex; flex-direction: column; gap: 16px; max-width: 760px">
+      <h2 style="margin: 0; font-size: 16px; font-weight: 700; color: #0B3553">Promo Codes (Individual ON/OFF Control)</h2>
+
+      <form aria-label="New promo code" style="padding: 16px; border-radius: 16px; background: #FAF8F5; border: 1px solid #E6DBC8; display: flex; flex-direction: column; gap: 14px; font-size: 12px">
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+          <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 700; color: #0B3553">Code
+            <input type="text" value="DECWEEKDAY" style="padding: 9px 12px; border-radius: 12px; background: #fff; border: 1px solid #e2e8f0; font-family: ui-monospace, monospace; font-weight: 800; text-transform: uppercase"></label>
+          <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 700; color: #0B3553">Discount
+            <select style="padding: 9px 12px; border-radius: 12px; background: #fff; border: 1px solid #e2e8f0; font: inherit; font-weight: 600"><option>Fixed Peso (₱)</option><option>Percentage (%)</option></select></label>
+          <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 700; color: #0B3553">Amount
+            <input type="number" value="500" style="padding: 9px 12px; border-radius: 12px; background: #fff; border: 1px solid #e2e8f0; font: inherit; font-weight: 700"></label>
+          <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 700; color: #0B3553">Min Spend ₱
+            <input type="number" placeholder="0" style="padding: 9px 12px; border-radius: 12px; background: #fff; border: 1px solid #e2e8f0; font: inherit"></label>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <p style="margin: 0; font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #8A6D3B">Limits (tick any, they all must pass)</p>
+
+          <div style="background: #fff; border: 1px solid #E6DBC8; border-radius: 14px; padding: 12px">
+            <label style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: #0B3553"><input type="checkbox" checked="{{useLimit}}" onChange="{{toggleUses}}" style="width: 18px; height: 18px">Number of uses</label>
+            <sc-if value="{{useLimit}}" hint-placeholder-val="{{true}}">
+              <label style="display: flex; align-items: center; gap: 8px; margin: 10px 0 0 26px; color: #475569">Stop after
+                <input type="number" value="50" aria-label="Maximum uses" style="width: 90px; padding: 8px 10px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit; font-weight: 700">bookings</label>
+            </sc-if>
+          </div>
+
+          <div style="background: #fff; border: 1px solid #E6DBC8; border-radius: 14px; padding: 12px">
+            <label style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: #0B3553"><input type="checkbox" checked="{{useRange}}" onChange="{{toggleRange}}" style="width: 18px; height: 18px">Date range</label>
+            <sc-if value="{{useRange}}" hint-placeholder-val="{{true}}">
+              <div style="display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 0 26px; color: #475569; align-items: center">
+                <label style="display: flex; align-items: center; gap: 6px">From <input type="date" value="2026-12-01" style="padding: 8px 10px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit"></label>
+                <label style="display: flex; align-items: center; gap: 6px">To <input type="date" value="2026-12-31" style="padding: 8px 10px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit"></label>
+              </div>
+            </sc-if>
+          </div>
+
+          <div style="background: #fff; border: 1px solid #E6DBC8; border-radius: 14px; padding: 12px">
+            <label style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: #0B3553"><input type="checkbox" checked="{{useDays}}" onChange="{{toggleDays}}" style="width: 18px; height: 18px">Days</label>
+            <sc-if value="{{useDays}}" hint-placeholder-val="{{true}}">
+              <fieldset style="margin: 10px 0 0 26px; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center">
+                <legend style="float: left; margin-right: 6px; padding: 0; font-weight: 700; color: #475569">Every</legend>
+                <sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+                  <button type="button" aria-pressed="{{d.on}}" onClick="{{d.flip}}" style="{{d.style}}">{{d.name}}</button>
+                </sc-for>
+              </fieldset>
+            </sc-if>
+          </div>
+          <p style="margin: 0; font-size: 11px; color: #64748b">{{summary}}</p>
+        </div>
+
+        <button type="submit" style="align-self: flex-start; padding: 10px 16px; border-radius: 12px; border: 0; background: #0B3553; color: #fff; font: inherit; font-weight: 700; cursor: pointer">+ Save Code</button>
+      </form>
+
+      <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12px">
+        <sc-for list="{{codes}}" as="c" hint-placeholder-count="3">
+          <div style="padding: 14px; border-radius: 16px; border: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+            <div>
+              <span style="font-family: ui-monospace, monospace; font-weight: 800; font-size: 14px; color: #0B3553">{{c.code}}</span>
+              <span style="margin-left: 8px; font-weight: 700; color: #8A6D3B">{{c.off}}</span>
+              <p style="margin: 2px 0 0; color: #64748b">{{c.rules}}</p>
+            </div>
+            <span style="{{c.pill}}">{{c.state}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1100}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { useLimit: true, useRange: true, useDays: true, on: [true, true, true, true, false, false, false] }; }
+  renderVals() {
+    const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const s = this.state;
+    const days = names.map((name, i) => ({
+      name, on: s.on[i] ? 'true' : 'false',
+      flip: () => { const on = s.on.slice(); on[i] = !on[i]; this.setState({ on }); },
+      style: 'padding: 8px 12px; border-radius: 99px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; border: 1px solid ' + (s.on[i] ? '#0B3553; background: #0B3553; color: #fff' : '#E6DBC8; background: #FAF8F5; color: #0B3553'),
+    }));
+    const picked = names.filter((_, i) => s.on[i]);
+    const parts = [];
+    if (s.useLimit) parts.push('first 50 bookings');
+    if (s.useRange) parts.push('stays checking in Dec 1–31, 2026');
+    if (s.useDays) parts.push(picked.length ? 'check-in on ' + picked.join(', ') : 'no day picked yet');
+    const pill = (on) => 'padding: 6px 12px; border-radius: 99px; font-weight: 800; background: ' + (on ? '#d1fae5; color: #065f46' : '#e2e8f0; color: #475569');
+    return {
+      useLimit: s.useLimit, useRange: s.useRange, useDays: s.useDays, days,
+      toggleUses: () => this.setState({ useLimit: !s.useLimit }),
+      toggleRange: () => this.setState({ useRange: !s.useRange }),
+      toggleDays: () => this.setState({ useDays: !s.useDays }),
+      summary: parts.length ? 'This code works for: ' + parts.join(' · ') + '.' : 'No limits: this code works any day until you turn it off.',
+      codes: [
+        { code: 'RIVERSIDE500', off: '₱500 OFF', rules: 'Used 12× · Every Monday, Tuesday, Wednesday, Thursday · until Mar 31, 2027', state: 'ON', pill: pill(true) },
+        { code: 'FORTSEARLY10', off: '10% OFF', rules: 'Min ₱10,000 · Used 3 of 30 · until Jun 30, 2027', state: 'ON', pill: pill(true) },
+        { code: 'SUMMERWKND', off: '₱1,000 OFF', rules: 'Used 40 of 40 · Every Friday, Saturday, Sunday · Apr 1 – May 31, 2026', state: 'OFF', pill: pill(false) },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

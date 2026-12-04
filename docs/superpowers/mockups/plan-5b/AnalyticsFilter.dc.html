@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Analytics period filter</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#FAF8F5}
+a{color:#1D5B8C}a:hover{color:#0B3553}
+.bar-btn{cursor:pointer}
+.bar-btn:hover .bar{filter:brightness(1.25)}
+.bar-btn:focus-visible{outline:2px solid #1D5B8C;outline-offset:2px;border-radius:8px}
+</style>
+</helmet>
+<div style="min-height: 100%; background: #FAF8F5; color: #1e293b; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; padding-bottom: 40px">
+  <header style="background: #0B3553; color: #fff; padding: 16px 32px; border-bottom: 2px solid #C8AD7F">
+    <div style="max-width: 1216px; margin: 0 auto">
+      <span style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.18em; color: #C8AD7F; font-weight: 700">The Forts Riverside • Staff Dashboard</span>
+      <h1 style="margin: 2px 0 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 26px; font-weight: 700">Financial Analytics &amp; Reports</h1>
+    </div>
+  </header>
+  <main style="max-width: 1216px; margin: 0 auto; padding: 24px 32px 0; display: flex; flex-direction: column; gap: 24px">
+    <section style="background: #fff; border-radius: 24px; border: 1px solid #E6DBC8; padding: 22px 24px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+        <div>
+          <span style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.14em; color: #8A6D3B">Official Financial Statement</span>
+          <h2 style="margin: 2px 0 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 28px; font-weight: 700; color: #0B3553">{{heading}}</h2>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <a href="PastMonths.dc.html" style="padding: 9px 14px; border-radius: 12px; background: #fff; border: 1px solid #C8AD7F; color: #8A6D3B; font-size: 12px; font-weight: 700; text-decoration: none">+ Add past month (revenue &amp; expenses)</a>
+          <button type="button" style="padding: 9px 14px; border-radius: 12px; background: #F5EFE6; border: 1px solid #E6DBC8; color: #0B3553; font: inherit; font-size: 12px; font-weight: 700">Export CSV</button>
+          <button type="button" style="padding: 9px 14px; border-radius: 12px; background: #0B3553; border: 0; color: #fff; font: inherit; font-size: 12px; font-weight: 700">Print / Save PDF</button>
+        </div>
+      </div>
+      <fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center">
+        <legend style="padding: 0 0 6px; font-size: 12px; font-weight: 700; color: #0B3553">Show</legend>
+        <button type="button" aria-pressed="{{allOn}}" onClick="{{pickAll}}" style="{{allStyle}}">All time</button>
+        <!-- Real build fills the options from the years that have data, newest first; 2027 appears with its first booking or past month. -->
+        <label style="{{yearStyle}}">Year
+          <select aria-label="Year" onChange="{{pickYear}}" onClick="{{toYear}}" style="border: 0; background: transparent; color: inherit; font: inherit; font-weight: 800; cursor: pointer; outline: none">
+            <option value="2026" selected>2026</option>
+            <option value="2025">2025</option>
+          </select></label>
+        <button type="button" aria-pressed="{{customOn}}" onClick="{{pickCustom}}" style="{{customStyle}}">Custom dates</button>
+      </fieldset>
+      <sc-if value="{{custom}}" hint-placeholder-val="{{false}}">
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 12px; font-weight: 700; color: #0B3553">
+          <label style="display: flex; align-items: center; gap: 6px">From <input type="date" value="2026-10-01" style="padding: 8px 10px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit"></label>
+          <label style="display: flex; align-items: center; gap: 6px">To <input type="date" value="2026-12-31" style="padding: 8px 10px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit"></label>
+          <button type="button" style="padding: 8px 14px; border-radius: 10px; border: 0; background: #0B3553; color: #fff; font: inherit; font-weight: 700">Show</button>
+        </div>
+      </sc-if>
+    </section>
+    <p style="margin: -8px 0 0; font-size: 11px; font-weight: 700; color: #8A6D3B">Sample numbers for review · Jul–Dec 2025 are hand-entered past months (board 10) · layout is today's report</p>
+    <section aria-label="Summary" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+      <div style="background: #fff; border-radius: 18px; border: 1px solid #E6DBC8; padding: 20px"><span style="font-size: 12px; font-weight: 600; color: #64748b">Gross Confirmed Revenue</span><p style="margin: 4px 0 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 28px; font-weight: 700; color: #0B3553">{{k.rev}}</p><p style="margin: 2px 0 0; font-size: 11px; color: #64748b">{{k.revSub}}</p></div>
+      <div style="background: #fff; border-radius: 18px; border: 1px solid #E6DBC8; padding: 20px"><span style="font-size: 12px; font-weight: 600; color: #64748b">Upgrades &amp; POS Add-Ons</span><p style="margin: 4px 0 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 28px; font-weight: 700; color: #1D5B8C">{{k.add}}</p><p style="margin: 2px 0 0; font-size: 11px; color: #64748b">{{k.addSub}}</p></div>
+      <div style="background: #fff; border-radius: 18px; border: 1px solid #E6DBC8; padding: 20px"><span style="font-size: 12px; font-weight: 600; color: #64748b">Logged Resort Expenses</span><p style="margin: 4px 0 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 28px; font-weight: 700; color: #be123c">{{k.exp}}</p><p style="margin: 2px 0 0; font-size: 11px; color: #64748b">{{k.expSub}}</p></div>
+      <div style="background: #0B3553; border-radius: 18px; padding: 20px; color: #fff"><span style="font-size: 12px; font-weight: 600; color: #E6DBC8">True Net Profit</span><p style="margin: 4px 0 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 28px; font-weight: 700">{{k.net}}</p><p style="margin: 2px 0 0; font-size: 11px; color: #E6DBC8">Revenue + add-ons − expenses</p></div>
+    </section>
+
+    <section aria-label="Monthly revenue" style="background: #fff; border-radius: 24px; border: 1px solid #E6DBC8; padding: 24px">
+      <h3 style="margin: 0 0 16px; font-size: 15px; font-weight: 700; color: #0B3553">{{chartTitle}}</h3>
+      <div style="{{gridStyle}}">
+        <sc-for list="{{months}}" as="m" hint-placeholder-count="12">
+          <button type="button" class="bar-btn" aria-pressed="{{m.on}}" aria-label="{{m.tip}}" title="{{m.tip}}" onClick="{{m.pick}}" style="display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; padding: 0; border: 0; background: none; font: inherit">
+            <span style="{{m.kStyle}}">{{m.k}}</span>
+            <div class="bar" style="{{m.bar}}"></div>
+            <span style="{{m.lStyle}}">{{m.label}}</span>
+          </button>
+        </sc-for>
+      </div>
+      <div style="margin: 10px 0 0; display: flex; align-items: center; gap: 10px; font-size: 11px; color: #64748b">
+        <span>{{hint}}</span>
+        <sc-if value="{{hasSel}}" hint-placeholder-val="{{false}}">
+          <button type="button" onClick="{{clearSel}}" style="padding: 5px 10px; border-radius: 99px; border: 1px solid #E6DBC8; background: #FAF8F5; color: #0B3553; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer">{{backLabel}}</button>
+        </sc-if>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-wrap: wrap; gap: 24px">
+      <div style="flex: 7 1 480px; background: #fff; border-radius: 24px; border: 1px solid #E6DBC8; padding: 24px">
+        <h3 style="margin: 0 0 12px; font-size: 15px; font-weight: 700; color: #0B3553">Revenue Breakdown by Resort Package</h3>
+        <table style="width: 100%; border-collapse: collapse; font-size: 12px; text-align: left">
+          <thead><tr style="border-bottom: 1px solid #e2e8f0; color: #64748b"><th style="padding: 8px 0">Package</th><th style="padding: 8px 0">Bookings</th><th style="padding: 8px 0; text-align: right">Revenue</th></tr></thead>
+          <tbody>
+            <sc-for list="{{pkgs}}" as="p" hint-placeholder-count="5">
+              <tr style="border-bottom: 1px solid #f1f5f9"><td style="padding: 10px 0; font-weight: 700; color: #0B3553">{{p.name}}</td><td style="padding: 10px 0">{{p.n}}</td><td style="padding: 10px 0; text-align: right; font-weight: 800; color: #0B3553">{{p.rev}}</td></tr>
+            </sc-for>
+          </tbody>
+        </table>
+        <sc-if value="{{pkgNote}}" hint-placeholder-val="{{false}}">
+          <p style="margin: 10px 0 0; font-size: 11px; color: #8A6D3B">{{pkgNote}}</p>
+        </sc-if>
+      </div>
+      <form aria-label="Log resort expense" style="flex: 5 1 340px; background: #fff; border-radius: 24px; border: 1px solid #E6DBC8; padding: 24px; display: flex; flex-direction: column; gap: 10px; font-size: 12px">
+        <h3 style="margin: 0; font-size: 15px; font-weight: 700; color: #0B3553">Log Resort Expense (For Net Profit)</h3>
+        <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 700; color: #0B3553">Date<input type="date" value="2026-12-04" style="padding: 9px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit"></label>
+        <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 700; color: #0B3553">Category<select style="padding: 9px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit"><option>Utilities / Meralco</option><option>Pool Chemicals &amp; Water</option><option>Staff &amp; Caretaker</option><option>LPG / Ice / Charcoal Restock</option><option>Maintenance &amp; Repairs</option></select></label>
+        <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 700; color: #0B3553">Description<input type="text" placeholder="e.g. November electric bill" style="padding: 9px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit"></label>
+        <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 700; color: #0B3553">Amount ₱<input type="number" placeholder="0" style="padding: 9px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit"></label>
+        <button type="button" style="padding: 11px; border-radius: 12px; border: 0; background: #be123c; color: #fff; font: inherit; font-weight: 700">Record Expense</button>
+      </form>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1280}}'>
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const PKG = [['22-Hour Stay (Up to 8 Guests)', 8000, 0.38], ['22-Hour Stay (9–15 Guests)', 11000, 0.22], ['Night Tour Package (Exclusive)', 7000, 0.17], ['Day Tour Package (Exclusive)', 5000, 0.17], ['Whole Resort Package (21–30 Guests)', 10000, 0.06]];
+const r50 = (v) => Math.round(v / 50) * 50;
+const peso = (v) => '₱' + v.toLocaleString('en-PH');
+// Split n bookings over the packages by weight (largest remainder), so counts always add up.
+const split = (n) => {
+  const raw = PKG.map((p) => p[2] * n), c = raw.map(Math.floor);
+  raw.map((v, i) => [v - c[i], i]).sort((a, b) => b[0] - a[0]).slice(0, n - c.reduce((a, b) => a + b, 0)).forEach(([, i]) => c[i]++);
+  return c;
+};
+const DATA = (() => {
+  const out = [];
+  // Hand-entered past months (board 10): revenue, bookings, one expenses total.
+  [[6, 64000, 6, 30800], [7, 81500, 8, 34100], [8, 72000, 7, 33900], [9, 96500, 9, 35200], [10, 121000, 11, 38500], [11, 148500, 14, 41200]]
+    .forEach(([m, rev, n, exp]) => out.push({ y: 2025, m, rev, n, exp, hand: true, cnt: split(n) }));
+  [92000, 104000, 131500, 168000, 175250, 120400, 88000, 79500, 84000, 110300, 142600, 200750].forEach((rev, m) => {
+    const n = Math.round(rev / 8100), cnt = split(n), base = cnt.map((c, i) => c * PKG[i][1]);
+    const tot = base.reduce((a, b) => a + b, 0), prev = base.map((b) => r50((b * rev) / tot));
+    const big = prev.indexOf(Math.max(...prev)); prev[big] += rev - prev.reduce((a, b) => a + b, 0);
+    out.push({ y: 2026, m, rev, n, cnt, prev, upg: r50(rev * 0.05), pos: r50(rev * 0.03), exp: r50(22000 + rev * 0.1), nexp: Math.round((22000 + rev * 0.1) / 5500) });
+  });
+  return out;
+})();
+const pill = (on) => 'padding: 9px 14px; border-radius: 99px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border: 1px solid ' + (on ? '#0B3553; background: #0B3553; color: #fff' : '#E6DBC8; background: #FAF8F5; color: #0B3553');
+
+class Component extends DCLogic {
+  // view: 0 all time, 1 one year, 2 custom dates
+  constructor(p) { super(p); this.state = { view: 1, year: 2026, sel: null }; }
+  renderVals() {
+    const { view, year, sel } = this.state;
+    const shown = view === 0 ? DATA : view === 1 ? DATA.filter((d) => d.y === year) : DATA.filter((d) => d.y === 2026 && d.m >= 9);
+    const pick = sel === null ? shown : [shown[sel]];
+    const sum = (f) => pick.reduce((a, d) => a + (f(d) || 0), 0);
+    const allHand = pick.every((d) => d.hand), someHand = pick.some((d) => d.hand);
+    const rev = sum((d) => d.rev), upg = sum((d) => d.upg), pos = sum((d) => d.pos), exp = sum((d) => d.exp), n = sum((d) => d.n);
+    const k = {
+      rev: peso(rev), revSub: n + ' confirmed stays',
+      add: allHand ? '—' : peso(upg + pos),
+      addSub: allHand ? 'Not recorded for hand-entered months' : 'Upgrades: ' + peso(upg) + ' • POS: ' + peso(pos) + (someHand ? ' · none recorded in 2025' : ''),
+      exp: peso(exp),
+      expSub: allHand ? 'Entered as one total per month' : sum((d) => d.nexp) + ' expenses logged' + (someHand ? ' + 2025 monthly totals' : ''),
+      net: peso(rev + upg + pos - exp),
+    };
+    const pkgs = PKG.map(([name], i) => ({
+      name, n: sum((d) => d.cnt[i]),
+      rev: allHand ? '—' : peso(sum((d) => d.prev && d.prev[i])),
+    })).filter((p) => p.n > 0);
+    const pkgNote = someHand ? (allHand ? 'Hand-entered months have booking counts only, no revenue per package.' : 'Revenue per package covers 2026 only; Jul–Dec 2025 were entered by hand with booking counts only.') : false;
+
+    const max = Math.max(...shown.map((d) => d.rev)), long = shown.length > 12;
+    const months = shown.map((d, i) => {
+      const on = sel === i, dim = sel !== null && !on;
+      return {
+        on: on ? 'true' : 'false',
+        k: '₱' + Math.round(d.rev / 1000) + 'k',
+        label: MON[d.m] + (long ? " '" + String(d.y).slice(2) : ''),
+        tip: FULL[d.m] + ' ' + d.y + ': ' + peso(d.rev) + (d.hand ? ' (entered by hand)' : '') + ' · click to see this month',
+        pick: () => this.setState({ sel: on ? null : i }),
+        bar: 'width: 100%; max-width: 34px; border-radius: 8px 8px 0 0; background: ' + (on ? '#C8AD7F' : '#0B3553') + '; opacity: ' + (dim ? 0.35 : 1) + '; height: ' + Math.round((d.rev / max) * 80) + '%',
+        kStyle: 'font-size: 10px; font-weight: 700; color: ' + (on ? '#8A6D3B' : '#64748b'),
+        lStyle: 'font-size: 11px; font-weight: ' + (on ? 800 : 700) + '; color: ' + (on ? '#0B3553' : '#475569'),
+      };
+    });
+    const range = (a, b) => MON[a.m] + ' ' + a.y + ' – ' + MON[b.m] + ' ' + b.y;
+    const periodName = ['All-Time Financial Report (' + range(shown[0], shown[shown.length - 1]) + ')', 'Annual Financial Report — ' + year, 'Oct 1 – Dec 31, 2026 Financial Report'][view];
+    const s = sel !== null ? shown[sel] : null;
+    return {
+      allOn: view === 0 ? 'true' : 'false', allStyle: pill(view === 0), pickAll: () => this.setState({ view: 0, sel: null }),
+      yearStyle: pill(view === 1),
+      toYear: () => { if (view !== 1) this.setState({ view: 1, sel: null }); },
+      pickYear: (e) => { const y = Number(e && e.target && e.target.value); if (y) this.setState({ view: 1, year: y, sel: null }); },
+      customOn: view === 2 ? 'true' : 'false', customStyle: pill(view === 2), pickCustom: () => this.setState({ view: 2, sel: null }),
+      custom: view === 2, k, pkgs, pkgNote, months,
+      heading: s ? FULL[s.m] + ' ' + s.y + ' Financial Report' : periodName,
+      chartTitle: 'Monthly Revenue Performance (' + range(shown[0], shown[shown.length - 1]) + ')',
+      gridStyle: 'display: grid; grid-template-columns: repeat(' + shown.length + ', minmax(0, 1fr)); gap: 8px; align-items: end; height: 190px; padding-top: 20px; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px',
+      hint: s ? 'Showing ' + FULL[s.m] + ' ' + s.y + ' only. Click it again to go back.' : 'Click a bar to see that month’s report.',
+      hasSel: !!s, clearSel: () => this.setState({ sel: null }),
+      backLabel: 'Show ' + ['all time', 'all of ' + year, 'the whole range'][view],
+    };
+  }
+}
+</script>
+</body>
+</html>

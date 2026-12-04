@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gatepass scan or type</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#FAF8F5}
+a{color:#1D5B8C}a:hover{color:#0B3553}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FAF8F5; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #1e293b; display: flex; flex-direction: column">
+  <header style="background: #0B3553; color: #fff; padding: 14px 18px; border-bottom: 2px solid #C8AD7F">
+    <span style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.18em; color: #C8AD7F; font-weight: 700">Staff Dashboard · caretaker1</span>
+    <h1 style="margin: 2px 0 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; font-weight: 700">Gatepass</h1>
+  </header>
+  <div style="padding: 16px; display: flex; flex-direction: column; gap: 14px">
+    <div style="height: 300px; border-radius: 20px; background: #0f172a; position: relative; display: flex; align-items: center; justify-content: center">
+      <div style="width: 200px; height: 200px; border: 3px solid #C8AD7F; border-radius: 18px"></div>
+      <p style="position: absolute; bottom: 12px; margin: 0; font-size: 12px; color: #e2e8f0">Point the camera at the guest's QR code</p>
+    </div>
+    <div style="display: flex; gap: 8px">
+      <button type="button" style="flex: 1; padding: 13px; border-radius: 12px; border: 0; background: #0B3553; color: #fff; font: inherit; font-size: 13px; font-weight: 700">Stop camera</button>
+      <button type="button" style="flex: 1; padding: 13px; border-radius: 12px; border: 1px solid #E6DBC8; background: #fff; color: #0B3553; font: inherit; font-size: 13px; font-weight: 700">Switch camera</button>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; color: #8A6D3B; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.14em"><span style="flex: 1; height: 1px; background: #E6DBC8"></span>or type the code<span style="flex: 1; height: 1px; background: #E6DBC8"></span></div>
+    <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #0B3553">Booking reference
+      <input type="text" value="FORTS-207731" style="padding: 13px 14px; border-radius: 12px; background: #fff; border: 1px solid #e2e8f0; font-family: ui-monospace, monospace; font-size: 18px; font-weight: 800; letter-spacing: 0.06em; color: #0B3553"></label>
+    <a href="GatepassResult.dc.html" style="padding: 14px; border-radius: 12px; background: #047857; color: #fff; font-size: 14px; font-weight: 800; text-align: center; text-decoration: none">Validate</a>
+    <p style="margin: 0; font-size: 11px; color: #64748b">The camera only starts when you tap Scan. If camera access is blocked, type the code instead.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

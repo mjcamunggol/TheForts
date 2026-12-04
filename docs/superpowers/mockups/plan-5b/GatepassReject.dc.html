@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gatepass turn guests away</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#FAF8F5}
+a{color:#1D5B8C}a:hover{color:#0B3553}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FAF8F5; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #1e293b; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <header style="background: #0B3553; color: #fff; padding: 14px 18px; border-bottom: 2px solid #C8AD7F">
+    <span style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.18em; color: #C8AD7F; font-weight: 700">Staff Dashboard · caretaker1</span>
+    <h1 style="margin: 2px 0 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; font-weight: 700">Gatepass</h1>
+  </header>
+  <div style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+    <div style="border-radius: 18px; background: #fef3c7; border: 1px solid #fcd34d; padding: 14px; color: #92400e">
+      <p style="margin: 0; font-size: 18px; font-weight: 800">Not valid today</p>
+      <p style="margin: 2px 0 0; font-size: 12px; font-weight: 600">This pass is for Dec 24. Entry opens 2 hours before check-in.</p>
+    </div>
+    <section style="background: #fff; border: 1px solid #E6DBC8; border-radius: 18px; padding: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; font-size: 12px">
+      <div><p style="margin: 0; color: #64748b">Reference</p><p style="margin: 2px 0 0; font-family: ui-monospace, monospace; font-weight: 800; color: #0B3553">FORTS-559012</p></div>
+      <div><p style="margin: 0; color: #64748b">Guest</p><p style="margin: 2px 0 0; font-weight: 700">Andrea Lim</p></div>
+      <div><p style="margin: 0; color: #64748b">Check-in</p><p style="margin: 2px 0 0; font-weight: 700">Dec 24 · 2:00 PM</p></div>
+      <div><p style="margin: 0; color: #64748b">Booked guests</p><p style="margin: 2px 0 0; font-weight: 700">28 pax</p></div>
+    </section>
+  </div>
+
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(11,53,83,0.45)"></div>
+  <form aria-label="Turn guests away" style="position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 24px 24px 0 0; padding: 18px 18px 22px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 -8px 30px rgba(0,0,0,0.2)">
+    <span style="align-self: center; width: 40px; height: 4px; border-radius: 4px; background: #e2e8f0"></span>
+    <div>
+      <h2 style="margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; font-weight: 700; color: #0B3553">Turn guests away</h2>
+      <p style="margin: 2px 0 0; font-size: 12px; color: #64748b">This records who, when and why. It does not cancel the booking.</p>
+    </div>
+    <fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 6px">
+      <legend style="padding: 0 0 6px; font-size: 12px; font-weight: 700; color: #0B3553">Reason</legend>
+      <sc-for list="{{reasons}}" as="r" hint-placeholder-count="5">
+        <button type="button" aria-pressed="{{r.on}}" onClick="{{r.pick}}" style="{{r.style}}">{{r.label}}</button>
+      </sc-for>
+    </fieldset>
+    <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #0B3553">Details
+      <textarea rows="2" style="padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit; font-size: 13px; resize: none">{{detail}}</textarea></label>
+    <button type="submit" style="padding: 14px; border-radius: 12px; border: 0; background: #be123c; color: #fff; font: inherit; font-size: 14px; font-weight: 800">Turn away &amp; record</button>
+    <a href="GatepassResult.dc.html" style="font-size: 13px; font-weight: 700; text-align: center">Go back</a>
+  </form>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { pick: 0 }; }
+  renderVals() {
+    const list = [
+      ['Wrong date', 'Came on Dec 13; booking is for Dec 24.'],
+      ['More guests than booked', 'Group of 35 arrived; booked for 28.'],
+      ['Balance not paid', 'Guest could not pay the balance at the gate.'],
+      ['Code not found', 'Code does not match any booking.'],
+      ['Other', ''],
+    ];
+    const reasons = list.map(([label], i) => ({
+      label, on: this.state.pick === i ? 'true' : 'false', pick: () => this.setState({ pick: i }),
+      style: 'padding: 8px 12px; border-radius: 99px; font: inherit; font-size: 12px; font-weight: 700; border: 1px solid ' + (this.state.pick === i ? '#0B3553; background: #0B3553; color: #fff' : '#E6DBC8; background: #FAF8F5; color: #0B3553'),
+    }));
+    return { reasons, detail: list[this.state.pick][1] };
+  }
+}
+</script>
+</body>
+</html>

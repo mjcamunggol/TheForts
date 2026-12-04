@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Past months entry</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#FAF8F5}
+a{color:#1D5B8C}a:hover{color:#0B3553}
+</style>
+</helmet>
+<div style="min-height: 100%; background: #FAF8F5; color: #1e293b; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; padding-bottom: 40px">
+  <header style="background: #0B3553; color: #fff; padding: 16px 32px; border-bottom: 2px solid #C8AD7F">
+    <div style="max-width: 1216px; margin: 0 auto">
+      <span style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.18em; color: #C8AD7F; font-weight: 700">The Forts Riverside • Staff Dashboard</span>
+      <h1 style="margin: 2px 0 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 26px; font-weight: 700">Financial Analytics &amp; Reports</h1>
+    </div>
+  </header>
+  <main style="max-width: 1216px; margin: 0 auto; padding: 24px 32px 0; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+    <form aria-label="Add a past month" style="flex: 6 1 520px; background: #fff; border-radius: 24px; border: 1px solid #E6DBC8; padding: 24px; display: flex; flex-direction: column; gap: 14px; font-size: 12px">
+      <a href="AnalyticsFilter.dc.html" style="align-self: flex-start; font-size: 12px; font-weight: 700">← Back to reports</a>
+      <div>
+        <span style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.14em; color: #8A6D3B">Past records</span>
+        <h2 style="margin: 2px 0 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 28px; font-weight: 700; color: #0B3553">Add a past month</h2>
+        <p style="margin: 4px 0 0; color: #64748b">For months before the new system. Enter the month's totals; they show in the reports next to the real bookings.</p>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+        <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 700; color: #0B3553">Month<input type="month" value="2025-12" style="padding: 9px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit"></label>
+        <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 700; color: #0B3553">Revenue ₱<input type="number" value="148500" style="padding: 9px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit"></label>
+      </div>
+      <fieldset style="margin: 0; padding: 14px; border: 1px solid #E6DBC8; border-radius: 16px; background: #FAF8F5; display: flex; flex-direction: column; gap: 8px">
+        <legend style="padding: 0 6px; font-weight: 700; color: #0B3553">Packages booked this month</legend>
+        <sc-for list="{{pkgs}}" as="p" hint-placeholder-count="9">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px">
+            <label style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: #0B3553"><input type="checkbox" checked="{{p.on}}" onChange="{{p.toggle}}" style="width: 18px; height: 18px">{{p.name}}</label>
+            <sc-if value="{{p.on}}" hint-placeholder-val="{{false}}">
+              <label style="display: flex; align-items: center; gap: 6px; color: #64748b; font-weight: 600"><input type="number" min="1" value="{{p.n}}" onInput="{{p.setN}}" aria-label="{{p.aria}}" style="width: 64px; padding: 7px 8px; border-radius: 10px; background: #fff; border: 1px solid #e2e8f0; font: inherit; font-weight: 800; color: #0B3553; text-align: center">bookings</label>
+            </sc-if>
+          </div>
+        </sc-for>
+        <p style="margin: 4px 0 0; padding-top: 8px; border-top: 1px solid #E6DBC8; font-weight: 800; color: #0B3553">Total bookings: {{total}}</p>
+      </fieldset>
+      <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 700; color: #0B3553">Expenses ₱<input type="number" value="41200" style="padding: 9px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit"></label>
+      <button type="button" style="padding: 12px; border-radius: 12px; border: 0; background: #0B3553; color: #fff; font: inherit; font-size: 13px; font-weight: 700">Save month</button>
+    </form>
+
+    <section aria-label="Past months entered" style="flex: 5 1 420px; background: #fff; border-radius: 24px; border: 1px solid #E6DBC8; padding: 24px">
+      <h3 style="margin: 0 0 12px; font-size: 15px; font-weight: 700; color: #0B3553">Past months entered</h3>
+      <table style="width: 100%; border-collapse: collapse; font-size: 12px; text-align: left">
+        <thead><tr style="border-bottom: 1px solid #e2e8f0; color: #64748b"><th style="padding: 8px 0">Month</th><th style="padding: 8px 0; text-align: right">Revenue</th><th style="padding: 8px 0; text-align: right">Bookings</th><th style="padding: 8px 0; text-align: right">Expenses</th><th style="padding: 8px 0"></th></tr></thead>
+        <tbody>
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
+            <tr style="border-bottom: 1px solid #f1f5f9"><td style="padding: 10px 0; font-weight: 700; color: #0B3553">{{r.m}}</td><td style="padding: 10px 0; text-align: right; font-weight: 800; color: #0B3553">{{r.rev}}</td><td style="padding: 10px 0; text-align: right">{{r.n}}</td><td style="padding: 10px 0; text-align: right; color: #be123c; font-weight: 700">{{r.exp}}</td><td style="padding: 10px 0; text-align: right"><a href="#" style="font-weight: 700">Edit</a></td></tr>
+          </sc-for>
+        </tbody>
+      </table>
+      <p style="margin: 12px 0 0; font-size: 11px; color: #64748b">One entry per month. Saving a month that's already here replaces it.</p>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":940}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { n: { 0: 3, 2: 6, 3: 4, 6: 1 } };
+  }
+  renderVals() {
+    const names = ['Day Tour Package (Exclusive)', 'Night Tour Package (Exclusive)', '22-Hour Stay (Up to 8 Guests)', '22-Hour Stay (9–15 Guests)', '22-Hour Stay (16–20 Guests)', 'Whole Resort Package (21–30 Guests)', 'Birthday & Milestone Venue Rental', 'Family Reunion & Clan Gathering', 'Corporate Event & Team Building'];
+    const n = this.state.n;
+    const set = (i, v) => { const next = { ...n }; if (v === null) delete next[i]; else next[i] = v; this.setState({ n: next }); };
+    const pkgs = names.map((name, i) => ({
+      name, on: n[i] !== undefined, n: n[i] || 1, aria: 'Bookings for ' + name,
+      toggle: () => set(i, n[i] !== undefined ? null : 1),
+      setN: (e) => set(i, Math.max(1, parseInt(e && e.target ? e.target.value : 1, 10) || 1)),
+    }));
+    const total = Object.values(n).reduce((a, b) => a + b, 0);
+    const peso = (v) => '₱' + v.toLocaleString('en-PH');
+    const rows = [['Nov 2025', 121000, 11, 38500], ['Oct 2025', 96500, 9, 35200], ['Sep 2025', 72000, 7, 33900], ['Aug 2025', 81500, 8, 34100], ['Jul 2025', 64000, 6, 30800]]
+      .map(([m, rev, k, exp]) => ({ m, rev: peso(rev), n: k, exp: peso(exp) }));
+    return { pkgs, total: total + (total === 1 ? ' booking' : ' bookings'), rows };
+  }
+}
+</script>
+</body>
+</html>

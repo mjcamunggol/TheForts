@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Users and Roles</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#FAF8F5}
+a{color:#1D5B8C}a:hover{color:#0B3553}
+</style>
+</helmet>
+<div style="min-height: 100%; background: #FAF8F5; color: #1e293b; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; padding-bottom: 40px">
+  <header style="background: #0B3553; color: #fff; padding: 16px 32px; border-bottom: 2px solid #C8AD7F">
+    <div style="max-width: 1216px; margin: 0 auto">
+      <span style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.18em; color: #C8AD7F; font-weight: 700">The Forts Riverside • Staff Dashboard</span>
+      <h1 style="margin: 2px 0 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 26px; font-weight: 700">Users &amp; Roles</h1>
+    </div>
+  </header>
+
+  <main style="max-width: 1216px; margin: 0 auto; padding: 24px 32px 0; display: flex; flex-direction: column; gap: 24px">
+    <section style="background: #fff; border-radius: 24px; border: 1px solid #E6DBC8; overflow: hidden">
+      <div style="padding: 18px 24px; border-bottom: 1px solid #f1f5f9; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+        <div>
+          <h2 style="margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 22px; font-weight: 700; color: #0B3553">Staff accounts</h2>
+          <p style="margin: 2px 0 0; font-size: 12px; color: #64748b">You set each person's username and password. They can change the password after signing in.</p>
+        </div>
+        <button type="button" style="padding: 10px 16px; border-radius: 12px; border: 0; background: #0B3553; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer">+ Add staff</button>
+      </div>
+      <div style="overflow-x: auto">
+        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 12px">
+          <thead><tr style="background: #F5EFE6; color: #0B3553; text-transform: uppercase; font-weight: 800"><th style="padding: 12px 16px">Name</th><th style="padding: 12px 16px">Username</th><th style="padding: 12px 16px">Role</th><th style="padding: 12px 16px">2FA</th><th style="padding: 12px 16px">Last sign-in</th><th style="padding: 12px 16px">Status</th><th style="padding: 12px 16px; text-align: right">Actions</th></tr></thead>
+          <tbody>
+            <sc-for list="{{users}}" as="u" hint-placeholder-count="4">
+              <tr style="border-top: 1px solid #f1f5f9">
+                <td style="padding: 13px 16px; font-weight: 700">{{u.name}}</td>
+                <td style="padding: 13px 16px; font-family: ui-monospace, monospace; color: #0B3553">{{u.username}}</td>
+                <td style="padding: 13px 16px; color: #8A6D3B; font-weight: 700">{{u.role}}</td>
+                <td style="padding: 13px 16px">{{u.twofa}}</td>
+                <td style="padding: 13px 16px; color: #475569">{{u.last}}</td>
+                <td style="padding: 13px 16px"><span style="{{u.pill}}">{{u.status}}</span></td>
+                <td style="padding: 13px 16px; text-align: right; white-space: nowrap">
+                  <sc-if value="{{u.locked}}" hint-placeholder-val="{{false}}"><span style="color: #64748b; font-weight: 700">Locked account</span></sc-if>
+                  <sc-if value="{{u.editable}}" hint-placeholder-val="{{true}}"><span style="display: inline-flex; gap: 6px"><button type="button" style="padding: 6px 10px; border-radius: 10px; border: 0; background: #F5EFE6; color: #0B3553; font: inherit; font-weight: 800; cursor: pointer">Edit</button><button type="button" style="padding: 6px 10px; border-radius: 10px; border: 0; background: #F5EFE6; color: #0B3553; font: inherit; font-weight: 800; cursor: pointer">Reset password</button><button type="button" style="padding: 6px 10px; border-radius: 10px; border: 0; background: #fff1f2; color: #be123c; font: inherit; font-weight: 800; cursor: pointer">{{u.toggle}}</button></span></sc-if>
+                </td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section style="background: #fff; border-radius: 24px; border: 1px solid #E6DBC8; padding: 20px 24px; display: flex; flex-wrap: wrap; gap: 24px">
+      <div style="flex: 1 1 220px; max-width: 280px; display: flex; flex-direction: column; gap: 8px">
+        <h2 style="margin: 0 0 4px; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 22px; font-weight: 700; color: #0B3553">Roles</h2>
+        <sc-for list="{{roles}}" as="r" hint-placeholder-count="3">
+          <button type="button" onClick="{{r.pick}}" style="{{r.style}}"><span style="display: block; font-weight: 800">{{r.name}}</span><span style="display: block; font-size: 11px; opacity: 0.8">{{r.sub}}</span></button>
+        </sc-for>
+        <button type="button" style="padding: 10px 12px; border-radius: 12px; border: 1px dashed #C8AD7F; background: #FAF8F5; color: #8A6D3B; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer">+ New role</button>
+      </div>
+
+      <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end">
+          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #0B3553; flex: 1 1 220px">Role name
+            <input type="text" value="{{roleName}}" style="padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit; font-size: 13px"></label>
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #0B3553; padding-bottom: 10px"><input type="checkbox" checked="{{needs2fa}}" style="width: 18px; height: 18px">Ask for an email code at sign-in (2FA)</label>
+        </div>
+        <sc-if value="{{isAdmin}}" hint-placeholder-val="{{false}}"><p style="margin: 0; padding: 10px 12px; border-radius: 12px; background: #F5EFE6; color: #8A6D3B; font-size: 12px; font-weight: 700">Admin is locked: it can do everything and always uses 2FA.</p></sc-if>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+          <sc-for list="{{groups}}" as="g" hint-placeholder-count="9">
+            <fieldset style="margin: 0; border: 1px solid #E6DBC8; border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0">
+              <legend style="padding: 0 6px; font-size: 10px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #8A6D3B">{{g.area}}</legend>
+              <sc-for list="{{g.items}}" as="p" hint-placeholder-count="3">
+                <label style="display: flex; gap: 8px; align-items: flex-start; font-size: 12px; font-weight: 600; color: #1e293b"><input type="checkbox" checked="{{p.on}}" disabled="{{isAdmin}}" style="width: 16px; height: 16px; margin: 1px 0 0; flex: 0 0 auto">{{p.label}}</label>
+              </sc-for>
+            </fieldset>
+          </sc-for>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between">
+          <p style="margin: 0; font-size: 11px; color: #64748b">Changes apply the next time each person loads the dashboard. Tabs follow these boxes.</p>
+          <button type="button" style="padding: 11px 18px; border-radius: 12px; border: 0; background: #0B3553; color: #fff; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer">Save role</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1240}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { role: 'Caretaker' }; }
+  renderVals() {
+    const pill = (on) => 'display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 10px; font-weight: 800; text-transform: uppercase; background: ' + (on ? '#d1fae5; color: #065f46' : '#e2e8f0; color: #334155');
+    const users = [
+      { name: 'Resort owner', username: 'owner', role: 'Admin', twofa: 'Always', last: 'Today, 8:02 PM', on: true, locked: true },
+      { name: 'Jomar Dizon', username: 'caretaker1', role: 'Caretaker', twofa: 'Off', last: 'Today, 7:15 AM', on: true },
+      { name: 'Aileen Cruz', username: 'frontdesk', role: 'Front Desk', twofa: 'On', last: 'Dec 2, 4:40 PM', on: true },
+      { name: 'Ronnie Bautista', username: 'caretaker2', role: 'Caretaker', twofa: 'Off', last: 'Nov 18, 9:30 AM', on: false },
+    ].map((u) => ({ ...u, status: u.on ? 'Active' : 'Turned off', pill: pill(u.on), editable: !u.locked, locked: !!u.locked, toggle: u.on ? 'Turn off' : 'Turn on' }));
+    const P = [
+      ['Reservations', ['See bookings', 'See guest phone and email', 'See internal notes', 'Create bookings', 'Edit bookings', 'Confirm bookings', 'Cancel bookings', 'Override the price', 'Confirm without the full deposit']],
+      ['Calendar', ['See the calendar']],
+      ['Payments', ['See payments and prices', 'Record payments', 'Record refunds', 'Void payments', 'Record gate payments']],
+      ['Gatepass', ['Scan or type gatepass codes', 'Let guests in', 'Turn guests away', 'Undo an entry']],
+      ['Arrivals & Checklists', ['See arrivals and checklists', 'Update checklists', 'See the balance to collect', 'Mark a stay completed']],
+      ['Inventory & POS', ['See inventory', 'Manage inventory', 'Add POS sales']],
+      ['Promos', ['See promo codes', 'Manage promo codes']],
+      ['Website & Analytics', ['Manage the website', 'See booking reports', 'See finance reports', 'See expenses', 'Manage expenses']],
+      ['Users & Settings', ['Manage staff accounts', 'Manage roles', 'See the activity log', 'Manage settings', 'Download exports']],
+    ];
+    const grants = {
+      Caretaker: ['See the calendar', 'Record gate payments', 'Scan or type gatepass codes', 'Let guests in', 'Turn guests away', 'See arrivals and checklists', 'Update checklists', 'See the balance to collect', 'Mark a stay completed', 'See inventory', 'Add POS sales'],
+      'Front Desk': ['See bookings', 'See guest phone and email', 'Create bookings', 'Edit bookings', 'See the calendar', 'See payments and prices', 'Record payments', 'See promo codes'],
+    };
+    const role = this.state.role, isAdmin = role === 'Admin';
+    const groups = P.map(([area, labels]) => ({ area, items: labels.map((label) => ({ label, on: isAdmin || (grants[role] || []).includes(label) })) }));
+    const roles = [['Admin', 'Locked · everything · 1 person'], ['Caretaker', '11 permissions · 2 people'], ['Front Desk', '8 permissions · 1 person']].map(([name, sub]) => ({
+      name, sub, pick: () => this.setState({ role: name }),
+      style: 'text-align: left; padding: 10px 12px; border-radius: 12px; font: inherit; font-size: 13px; cursor: pointer; border: 1px solid ' + (name === role ? '#0B3553; background: #0B3553; color: #fff' : '#E6DBC8; background: #FAF8F5; color: #0B3553'),
+    }));
+    return { users, roles, groups, roleName: role, needs2fa: isAdmin || role === 'Front Desk', isAdmin };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reservations with month calendar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#FAF8F5}
+a{color:#1D5B8C}a:hover{color:#0B3553}
+</style>
+</helmet>
+<div style="min-height: 100%; background: #FAF8F5; color: #1e293b; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; padding-bottom: 40px">
+  <header style="background: #0B3553; color: #fff; padding: 16px 32px; border-bottom: 2px solid #C8AD7F">
+    <div style="max-width: 1216px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+      <div>
+        <span style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.18em; color: #C8AD7F; font-weight: 700">The Forts Riverside • Staff Dashboard</span>
+        <h1 style="margin: 2px 0 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 26px; font-weight: 700">Reservations</h1>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+        <span style="font-size: 12px; color: #F5EFE6">Signed in as <b>owner</b> · Admin</span>
+        <a href="/" style="padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,0.1); color: #fff; font-size: 12px; font-weight: 700; text-decoration: none">View Live Site</a>
+        <a href="Login.dc.html" style="padding: 8px 12px; border-radius: 12px; background: rgba(244,63,94,0.25); color: #fff; font-size: 12px; font-weight: 700; text-decoration: none">Sign Out</a>
+      </div>
+    </div>
+  </header>
+
+  <main style="max-width: 1216px; margin: 0 auto; padding: 24px 32px 0; display: flex; flex-direction: column; gap: 24px">
+    <nav aria-label="Dashboard tabs" style="display: flex; flex-wrap: wrap; gap: 8px; background: #fff; padding: 8px; border-radius: 16px; border: 1px solid #E6DBC8">
+      <a href="Main.dc.html" style="padding: 10px 16px; border-radius: 12px; background: #0B3553; color: #fff; font-size: 13px; font-weight: 700; text-decoration: none">Reservations (14)</a>
+      <a href="GatepassScan.dc.html" style="padding: 10px 16px; border-radius: 12px; color: #475569; font-size: 13px; font-weight: 700; text-decoration: none">Gatepass</a>
+      <span style="padding: 10px 16px; border-radius: 12px; color: #475569; font-size: 13px; font-weight: 700">Arrivals &amp; Checklists</span>
+      <span style="padding: 10px 16px; border-radius: 12px; color: #475569; font-size: 13px; font-weight: 700">Inventory &amp; POS</span>
+      <span style="padding: 10px 16px; border-radius: 12px; color: #475569; font-size: 13px; font-weight: 700">Promo Codes &amp; Promos Tab</span>
+      <span style="padding: 10px 16px; border-radius: 12px; color: #475569; font-size: 13px; font-weight: 700">Website Builder (Live CMS)</span>
+      <span style="padding: 10px 16px; border-radius: 12px; color: #475569; font-size: 13px; font-weight: 700">Financial Analytics &amp; Reports</span>
+      <a href="UsersRoles.dc.html" style="padding: 10px 16px; border-radius: 12px; color: #475569; font-size: 13px; font-weight: 700; text-decoration: none">Users &amp; Roles</a>
+    </nav>
+
+    <section aria-label="Month calendar" style="background: #fff; border-radius: 24px; border: 1px solid #E6DBC8; padding: 20px 24px; display: flex; flex-wrap: wrap; gap: 24px">
+      <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+          <div style="display: flex; align-items: center; gap: 8px">
+            <button type="button" aria-label="Previous month" style="width: 36px; height: 36px; border-radius: 10px; border: 1px solid #E6DBC8; background: #FAF8F5; color: #0B3553; font-size: 16px; cursor: pointer">‹</button>
+            <h2 style="margin: 0; min-width: 170px; text-align: center; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; font-weight: 700; color: #0B3553">December 2026</h2>
+            <button type="button" aria-label="Next month" style="width: 36px; height: 36px; border-radius: 10px; border: 1px solid #E6DBC8; background: #FAF8F5; color: #0B3553; font-size: 16px; cursor: pointer">›</button>
+          </div>
+          <div style="display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; font-weight: 700; color: #475569">
+            <span style="display: flex; align-items: center; gap: 5px"><span style="width: 9px; height: 9px; border-radius: 9px; background: #047857"></span>Booked</span>
+            <span style="display: flex; align-items: center; gap: 5px"><span style="width: 9px; height: 9px; border-radius: 9px; background: #F59E0B"></span>Reserved (awaiting deposit)</span>
+            <span style="display: flex; align-items: center; gap: 5px"><span style="width: 9px; height: 9px; border-radius: 9px; background: #1D5B8C"></span>Event inquiry</span>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; font-size: 11px; font-weight: 800; color: #8A6D3B; text-transform: uppercase; text-align: center">
+          <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+          <sc-for list="{{days}}" as="d" hint-placeholder-count="35">
+            <sc-if value="{{d.blank}}" hint-placeholder-val="{{false}}"><span style="height: 58px"></span></sc-if>
+            <sc-if value="{{d.real}}" hint-placeholder-val="{{true}}">
+              <button type="button" onClick="{{d.pick}}" aria-label="{{d.label}}" style="{{d.cellStyle}}">
+                <span style="font-size: 13px; font-weight: 700">{{d.n}}</span>
+                <span style="display: flex; gap: 4px">
+                  <sc-for list="{{d.dots}}" as="c" hint-placeholder-count="1"><span style="width: 8px; height: 8px; border-radius: 8px; background: {{c}}"></span></sc-for>
+                </span>
+              </button>
+            </sc-if>
+          </sc-for>
+        </div>
+      </div>
+      <aside aria-label="Bookings on the selected day" style="flex: 1 1 300px; min-width: 260px; background: #FAF8F5; border: 1px solid #E6DBC8; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+        <p style="margin: 0; font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #8A6D3B">{{dayTitle}}</p>
+        <sc-for list="{{dayItems}}" as="b" hint-placeholder-count="2">
+          <a href="BookingDrawer.dc.html" style="display: block; background: #fff; border: 1px solid #E6DBC8; border-radius: 14px; padding: 12px; text-decoration: none; color: #1e293b">
+            <span style="display: flex; justify-content: space-between; gap: 8px; align-items: center">
+              <span style="font-family: ui-monospace, monospace; font-size: 12px; font-weight: 800; color: #0B3553">{{b.ref}}</span>
+              <span style="{{b.pill}}">{{b.status}}</span>
+            </span>
+            <span style="display: block; margin-top: 4px; font-size: 13px; font-weight: 700">{{b.guest}}</span>
+            <span style="display: block; font-size: 12px; color: #64748b">{{b.slot}}</span>
+          </a>
+        </sc-for>
+        <sc-if value="{{dayEmpty}}" hint-placeholder-val="{{false}}"><p style="margin: 0; font-size: 13px; color: #64748b">No bookings on this day.</p></sc-if>
+      </aside>
+    </section>
+
+    <section style="background: #fff; border-radius: 24px; border: 1px solid #E6DBC8; overflow: hidden">
+      <div style="padding: 20px 24px; border-bottom: 1px solid #f1f5f9; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+        <div>
+          <h2 style="margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 22px; font-weight: 700; color: #0B3553">Live Reservations &amp; Event Inquiries</h2>
+          <p style="margin: 2px 0 0; font-size: 12px; color: #64748b">Open a booking to record payments, confirm or cancel it.</p>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+          <label style="display: flex; flex-direction: column; font-size: 11px; font-weight: 700; color: #0B3553">Search
+            <input type="search" placeholder="Name, phone or FORTS-…" style="margin-top: 3px; width: 220px; padding: 9px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit; font-size: 13px"></label>
+          <label style="display: flex; flex-direction: column; font-size: 11px; font-weight: 700; color: #0B3553">Status
+            <select style="margin-top: 3px; padding: 9px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font: inherit; font-size: 13px"><option>All statuses</option><option>Reserved</option><option>Booked</option><option>Completed</option><option>Has unpaid balance</option><option>Canceled</option><option>Expired</option></select></label>
+          <a href="CreateBooking.dc.html" style="align-self: flex-end; padding: 10px 16px; border-radius: 12px; background: #0B3553; color: #fff; font-size: 13px; font-weight: 700; text-decoration: none">+ New Booking</a>
+        </div>
+      </div>
+      <div style="overflow-x: auto">
+        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 12px">
+          <thead><tr style="background: #F5EFE6; color: #0B3553; text-transform: uppercase; font-weight: 800"><th style="padding: 12px 16px">Ref / Status</th><th style="padding: 12px 16px">Guest</th><th style="padding: 12px 16px">Package &amp; Room</th><th style="padding: 12px 16px">Dates</th><th style="padding: 12px 16px">Financials</th><th style="padding: 12px 16px; text-align: right">Actions</th></tr></thead>
+          <tbody>
+            <sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+              <tr style="border-top: 1px solid #f1f5f9">
+                <td style="padding: 14px 16px"><span style="display: block; font-family: ui-monospace, monospace; font-weight: 800; color: #0B3553">{{r.ref}}</span><span style="{{r.pill}}">{{r.status}}</span></td>
+                <td style="padding: 14px 16px"><span style="display: block; font-weight: 700">{{r.guest}}</span><span style="color: #64748b">{{r.phone}}</span></td>
+                <td style="padding: 14px 16px"><span style="display: block; font-weight: 700; color: #0B3553">{{r.pkg}}</span><span style="color: #8A6D3B; font-weight: 600">{{r.room}}</span></td>
+                <td style="padding: 14px 16px; font-weight: 600">{{r.dates}}</td>
+                <td style="padding: 14px 16px"><span style="display: block; font-weight: 800; color: #0B3553">{{r.total}}</span><span style="{{r.paidStyle}}">{{r.paid}}</span></td>
+                <td style="padding: 14px 16px; text-align: right"><a href="BookingDrawer.dc.html" style="padding: 7px 12px; border-radius: 10px; background: #F5EFE6; color: #0B3553; font-weight: 800; text-decoration: none">Open</a></td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1300}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { day: 9 }; }
+  renderVals() {
+    const G = '#047857', A = '#F59E0B', B = '#1D5B8C';
+    const pill = (s) => {
+      const c = { Booked: ['#d1fae5', '#065f46'], Reserved: ['#fef3c7', '#92400e'], Inquiry: ['#dbeafe', '#1e3a8a'], Expired: ['#e2e8f0', '#334155'], Completed: ['#e0f2fe', '#075985'], Canceled: ['#ffe4e6', '#9f1239'] }[s];
+      return 'display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 99px; font-size: 10px; font-weight: 800; text-transform: uppercase; background: ' + c[0] + '; color: ' + c[1];
+    };
+    const byDay = {
+      6: [{ ref: 'FORTS-482910', status: 'Booked', guest: 'Ramon Cruz (12 pax)', slot: 'Overnight · Dec 6 2:00 PM → Dec 7 12:00 NN' }],
+      9: [{ ref: 'FORTS-301557', status: 'Reserved', guest: 'Liza Mendoza (6 pax)', slot: 'Day Tour · 8:00 AM – 5:00 PM' }, { ref: 'FORTS-388120', status: 'Booked', guest: 'Ben Aquino (15 pax)', slot: 'Night Tour · 8:00 PM – 5:00 AM' }],
+      13: [{ ref: 'FORTS-207731', status: 'Booked', guest: 'Paolo Reyes (20 pax)', slot: 'Day Tour · 8:00 AM – 5:00 PM' }],
+      14: [{ ref: 'FORTS-168385', status: 'Reserved', guest: 'Maria Santos (8 pax)', slot: 'Overnight · Dec 14 2:00 PM → Dec 15 12:00 NN' }],
+      24: [{ ref: 'FORTS-559012', status: 'Booked', guest: 'Andrea Lim (28 pax)', slot: 'Overnight · Dec 24 2:00 PM → Dec 25 12:00 NN' }],
+      28: [{ ref: 'FORTS-293894', status: 'Inquiry', guest: 'Grace Tan (60 pax)', slot: 'Birthday event · 8 hours' }],
+      31: [{ ref: 'FORTS-640218', status: 'Booked', guest: 'Jun Villanueva (25 pax)', slot: 'Night Tour · 8:00 PM – 5:00 AM' }],
+    };
+    const col = { Booked: G, Reserved: A, Inquiry: B };
+    const days = [{ blank: true, real: false }];
+    for (let n = 1; n <= 31; n++) {
+      const sel = this.state.day === n, today = n === 4;
+      days.push({
+        blank: false, real: true, n, label: 'December ' + n,
+        dots: (byDay[n] || []).map((b) => col[b.status]),
+        pick: () => this.setState({ day: n }),
+        cellStyle: 'height: 58px; border-radius: 12px; padding: 6px 8px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; cursor: pointer; font: inherit; color: ' + (sel ? '#fff' : '#1e293b') + '; background: ' + (sel ? '#0B3553' : '#FAF8F5') + '; border: ' + (today && !sel ? '2px solid #C8AD7F' : '1px solid #E6DBC8'),
+      });
+    }
+    while (days.length % 7) days.push({ blank: true, real: false });
+    const items = (byDay[this.state.day] || []).map((b) => ({ ...b, pill: pill(b.status), status: b.status === 'Inquiry' ? 'Event inquiry' : b.status }));
+    const rows = [
+      { ref: 'FORTS-168385', status: 'Reserved', guest: 'Maria Santos', phone: '0917 •••• 421', pkg: '22-Hour Stay (Up to 8)', room: 'Hideout + Family Room', dates: 'Dec 14 → Dec 15', total: '₱7,499', paid: 'Paid ₱0 · deposit ₱3,750' },
+      { ref: 'FORTS-207731', status: 'Booked', guest: 'Paolo Reyes', phone: '0918 •••• 090', pkg: 'Day Tour (Exclusive)', room: 'Cozy Den', dates: 'Dec 13', total: '₱4,500', paid: 'Paid ₱2,250 · balance ₱2,250' },
+      { ref: 'FORTS-293894', status: 'Inquiry', guest: 'Grace Tan', phone: '0927 •••• 118', pkg: 'Birthday & Milestone', room: '8 hours · 60 pax', dates: 'Dec 28', total: 'Quote pending', paid: 'No expiry' },
+      { ref: 'FORTS-097215', status: 'Completed', guest: 'Lito Garcia', phone: '0916 •••• 552', pkg: 'Night Tour (Exclusive)', room: 'The Vista', dates: 'Dec 1', total: '₱7,000', paid: 'Paid ₱4,750 · ₱2,250 unpaid', owes: true },
+      { ref: 'FORTS-120044', status: 'Expired', guest: 'Carlo Diaz', phone: '0915 •••• 377', pkg: 'Night Tour (Exclusive)', room: 'The Vista', dates: 'Dec 2', total: '₱7,000', paid: 'Hold lapsed, no payment' },
+    ].map((r) => ({ ...r, pill: pill(r.status), status: r.status === 'Inquiry' ? 'Event inquiry' : r.status, paidStyle: r.owes ? 'color: #9a3412; font-weight: 800' : 'color: #475569' }));
+    return { days, dayItems: items, dayEmpty: items.length === 0, dayTitle: 'December ' + this.state.day + ' · ' + items.length + (items.length === 1 ? ' booking' : ' bookings'), rows };
+  }
+}
+</script>
+</body>
+</html>
