@@ -14,6 +14,7 @@ export function constraintOf(err) {
   if (msg.includes('booking_slots.')) return 'slot';
   if (msg.includes('bookings.reference')) return 'reference';
   if (msg.includes('bookings.idempotency_key')) return 'idempotency';
+  if (msg.includes('payments.idempotency_key')) return 'payment_idempotency';
   if (msg.includes('current_uses')) return 'promo_limit'; // promo_codes CHECK (max_uses IS NULL OR current_uses <= max_uses)
   return null;
 }

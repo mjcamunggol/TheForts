@@ -10,6 +10,7 @@ import { manilaToday } from '../../lib/dates.js';
 import { decryptGatepass } from '../../lib/gatepass.js';
 import { clientIp } from '../../lib/guard.js';
 import { ApiError, json, readJson } from '../../lib/http.js';
+import { IDEMPOTENCY_RE } from '../../lib/payments.js';
 import { deliverDue } from '../../lib/outbox.js';
 import { normalizePhone } from '../../lib/phone.js';
 import { priceBooking } from '../../lib/pricing.js';
@@ -18,7 +19,6 @@ import { sendTelegramOwnerAlert } from '../../lib/telegramService.js';
 import { verifyTurnstile } from '../../lib/turnstile.js';
 import { v } from '../../lib/validate.js';
 
-const IDEMPOTENCY_RE = /^[A-Za-z0-9_-]{8,100}$/;
 const HOLD_MS = 24 * 3600 * 1000;
 const blank = (x) => x === undefined || x === null || (typeof x === 'string' && x.trim() === '');
 
