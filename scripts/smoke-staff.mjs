@@ -1,5 +1,5 @@
 // Staff-side smoke test against a deployed site (default: the v2-backend preview).
-// Usage: node scripts/smoke-staff.mjs   (optional env SMOKE_BASE)
+// Usage: node scripts/smoke-staff.mjs   (optional env SMOKE_BASE; SMOKE_KEEP=1 skips the final cancel)
 // Prompts in the terminal for the admin username, password (hidden) and the 2FA code or a recovery code.
 // Nothing secret is printed. Creates one walk-in booking, uploads a receipt, signs the waiver, records the
 // deposit, sells 1 charcoal on it (each run lowers preview charcoal stock by 1; cancelling does not restore stock), confirms, exercises the gate and operations endpoints, edits the notes, then cancels it, so it leaves no dates blocked.
@@ -125,12 +125,16 @@ check('edit notes → 200', r.status === 200 && r.data?.booking?.reference === r
 r = await call('GET', `/api/bookings/${ref}/activity`);
 check('activity history', r.status === 200 && Array.isArray(r.data?.items) && r.data.items.length >= 5, r);
 
-r = await call('POST', `/api/bookings/${ref}/cancel`, { reason: 'Smoke test cleanup' });
-check('cancel → CANCELLED', r.status === 200 && r.data?.status === 'CANCELLED', r);
-r = await call('GET', `/api/public/qr.png?code=${ref}`);
-check('qr.png after cancel → 404', r.status === 404, r);
-r = await call('POST', '/api/gatepass/validate', { code: ref });
-check('validate after cancel → NOT_FOUND', r.status === 200 && r.data?.verdict === 'NOT_FOUND', r);
+// SMOKE_KEEP=1 leaves the booking CONFIRMED so the emailed QR still loads (for the phone-scan check).
+const keep = !!process.env.SMOKE_KEEP;
+if (!keep) {
+  r = await call('POST', `/api/bookings/${ref}/cancel`, { reason: 'Smoke test cleanup' });
+  check('cancel → CANCELLED', r.status === 200 && r.data?.status === 'CANCELLED', r);
+  r = await call('GET', `/api/public/qr.png?code=${ref}`);
+  check('qr.png after cancel → 404', r.status === 404, r);
+  r = await call('POST', '/api/gatepass/validate', { code: ref });
+  check('validate after cancel → NOT_FOUND', r.status === 200 && r.data?.verdict === 'NOT_FOUND', r);
+}
 
 r = await call('GET', '/api/email-outbox');
 check('dead-email list readable', r.status === 200 && Array.isArray(r.data?.items), r);
@@ -138,5 +142,7 @@ check('dead-email list readable', r.status === 200 && Array.isArray(r.data?.item
 r = await call('POST', '/api/auth/logout', {});
 check('logout', r.status === 200 || r.status === 204, r);
 
-console.log(failed ? `${failed} check(s) failed.` : `All checks passed. Booking ${ref} is cancelled; its dates are free.`);
+console.log(failed ? `${failed} check(s) failed.`
+  : keep ? `All checks passed. Booking ${ref} is kept CONFIRMED (SMOKE_KEEP) and blocks ${checkInDate} on preview.`
+    : `All checks passed. Booking ${ref} is cancelled; its dates are free.`);
 process.exit(failed ? 1 : 0);
