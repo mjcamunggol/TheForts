@@ -105,3 +105,11 @@ test('unparseable Timestamp falls back to check-in midnight Manila with a warnin
   assert.equal(r.createdAt, '2026-12-23T16:00:00.000Z');
   assert.ok(r.warnings.some((w) => /Timestamp/.test(w)));
 });
+
+test('a Reserved row with an unreadable Timestamp gets a 24 h hold from the import, not one lasting until its stay', async () => {
+  const p = await plan(FIXTURE.replace('12/1/2026 10:00:00', 'Dec 1 10am'));
+  const r = byRef(p, 'FORTS-900002');
+  assert.equal(r.status, 'PENDING');
+  assert.equal(r.expiresAt, new Date(NOW.getTime() + 24 * 3600 * 1000).toISOString());
+  assert.ok(r.warnings.some((w) => /hold runs 24 h from the import/.test(w)), r.warnings.join('; '));
+});

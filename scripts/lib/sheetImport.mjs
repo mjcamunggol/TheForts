@@ -44,6 +44,7 @@ function mapRecord({ file, line, cells: c }, pkgById, now) {
   }
 
   let createdAt = parseSheetTimestamp(c.Timestamp);
+  const timeKnown = !!createdAt;
   if (!createdAt) {
     createdAt = manilaIso(checkInDate, '00:00');
     warnings.push(`Timestamp "${c.Timestamp}" is not a date and time; used the check-in date`);
@@ -76,7 +77,9 @@ function mapRecord({ file, line, cells: c }, pkgById, now) {
     slotKeys: [], warnings, file, line,
   };
   if (sheetStatus === 'Reserved') {
-    const expires = new Date(Date.parse(createdAt) + HOLD_MS);
+    // Unknown start: hold from the import, else a check-in-midnight start would block the dates until the stay.
+    const expires = new Date((timeKnown ? Date.parse(createdAt) : now.getTime()) + HOLD_MS);
+    if (!timeKnown) warnings.push('hold runs 24 h from the import because the Timestamp could not be read');
     if (expires > now) Object.assign(row, { status: 'PENDING', expiresAt: expires.toISOString() });
     else row.status = 'EXPIRED';
   } else if (sheetStatus === 'Inquiry') row.status = 'PENDING';
