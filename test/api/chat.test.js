@@ -69,3 +69,20 @@ test('history sent upstream starts with a user turn and skips empty entries', as
   assert.equal(res.status, 200);
   assert.deepEqual(JSON.parse(net.calls[0].init.body).contents, [{ role: 'user', parts: [{ text: 'hi' }] }]);
 });
+
+test('system prompt states the stored fees', async () => {
+  net = stubFetch(async () => Response.json({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }));
+  const db = createTestDb();
+  await db.prepare(`INSERT OR REPLACE INTO site_config (config_key, config_json) VALUES ('mattress_fees', '{"single":175,"double":225}')`).run();
+  await db.prepare(`UPDATE packages SET excess_fee_per_head = 160 WHERE id = 'day-tour'`).run();
+  const res = await call(chat, {
+    path: '/api/public/chat',
+    body: { messages: [{ role: 'user', text: 'hi' }] },
+    env: bookingEnv(db, { GEMINI_API_KEY: 'k' }),
+    ip: '5.5.5.5',
+  });
+  assert.equal(res.status, 200);
+  const prompt = JSON.parse(net.calls[0].init.body).systemInstruction.parts[0].text;
+  for (const s of ['₱175', '₱225', '₱160']) assert.ok(prompt.includes(s), s);
+  assert.ok(!prompt.includes('{mattress') && !prompt.includes('{excess'));
+});

@@ -4,7 +4,7 @@ import { QUICK_CHAT_QUESTIONS } from '../data/chatbotData.js';
 import { API_BASE_URL } from '../config.js';
 import { getLocalFallbackAnswer } from '../utils/chatbotUtils.js';
 
-export default function FortsAIChatbot() {
+export default function FortsAIChatbot({ prices } = {}) {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -46,11 +46,11 @@ export default function FortsAIChatbot() {
 
       // 2. Server unavailable or no key: built-in offline answers. The AI key never ships to the browser.
       await new Promise((r) => setTimeout(r, 350));
-      setMessages((prev) => [...prev, { role: 'assistant', text: getLocalFallbackAnswer(textToSend) }]);
+      setMessages((prev) => [...prev, { role: 'assistant', text: getLocalFallbackAnswer(textToSend, prices) }]);
     } catch {
       setMessages((prev) => [
         ...prev,
-        { role: 'assistant', text: getLocalFallbackAnswer(textToSend) }
+        { role: 'assistant', text: getLocalFallbackAnswer(textToSend, prices) }
       ]);
     } finally {
       setIsLoading(false);
