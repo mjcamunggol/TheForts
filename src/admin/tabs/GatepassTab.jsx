@@ -161,12 +161,13 @@ export default function GatepassTab({ session, onSignedOut, flash, initialCode =
             <label className="flex flex-col gap-1 text-xs font-bold text-[#0B3553]">Guests arriving now (actual headcount)
               <span className="flex items-center gap-2.5">
                 <button type="button" aria-label="Fewer guests" onClick={() => step(-1)} className="w-11 h-11 rounded-xl border border-[#E6DBC8] bg-white text-xl text-[#0B3553] cursor-pointer">−</button>
-                <input type="number" inputMode="numeric" min={1} max={200} value={guests} onChange={(e) => { const n = parseInt(e.target.value, 10); setGuests(Number.isFinite(n) ? Math.min(200, Math.max(0, n)) : ''); }} onBlur={() => setGuests(fitGuests(parseInt(guests, 10)))}
+                <input type="number" inputMode="numeric" min={1} max={200} value={guests} onChange={(e) => { const n = parseInt(e.target.value, 10); setGuests(Number.isFinite(n) ? Math.min(200, Math.max(0, n)) : ''); }}
                   className="flex-1 min-w-0 p-2.5 rounded-xl border border-slate-200 bg-white text-xl font-extrabold text-center text-[#0B3553]" />
                 <button type="button" aria-label="More guests" onClick={() => step(1)} className="w-11 h-11 rounded-xl bg-[#0B3553] text-xl text-white cursor-pointer">+</button>
               </span>
             </label>
-            {can('gatepass.accept') && <button type="button" disabled={busy} onClick={accept} className="w-full p-4 rounded-xl bg-emerald-700 text-white text-base font-extrabold cursor-pointer disabled:opacity-50">
+            {!(parseInt(guests, 10) >= 1) && <p className="text-xs font-bold text-amber-800">Enter how many guests are arriving.</p>}
+            {can('gatepass.accept') && <button type="button" disabled={busy || !(parseInt(guests, 10) >= 1)} onClick={accept} className="w-full p-4 rounded-xl bg-emerald-700 text-white text-base font-extrabold cursor-pointer disabled:opacity-50">
               {busy ? 'Admitting…' : 'Accept Admission'}
             </button>}
             {acceptErr && <div className={noticeCls}>{acceptErr}</div>}
