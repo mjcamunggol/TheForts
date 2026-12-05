@@ -4,6 +4,7 @@ import { normalizeGatepassCode } from '../../functions/lib/gatepass.js';
 import { normalizePhone } from '../../functions/lib/phone.js';
 import { slotKeysFor } from '../../functions/lib/blocks.js';
 import { paymentStatusFor } from '../../functions/lib/money.js';
+import { v } from '../../functions/lib/validate.js';
 import { parseSheetDate, parseSheetTimestamp, parseMoney, extractPaymentRef } from './sheetParse.mjs';
 
 const STATUSES = { reserved: 'Reserved', booked: 'Booked', done: 'Done', inquiry: 'Inquiry', canceled: 'Canceled', cancelled: 'Canceled' };
@@ -58,10 +59,10 @@ function mapRecord({ file, line, cells: c }, pkgById, now) {
     guestPhone = c.GuestPhone;
     warnings.push(c.GuestPhone ? `GuestPhone "${c.GuestPhone}" is not a PH mobile number; kept as typed` : 'GuestPhone is blank');
   }
-  let guestEmail = c.GuestEmail.toLowerCase() || null;
-  if (guestEmail && !guestEmail.includes('@')) {
+  // Same rule as the v2 booking form, so the mailer never gets an address it will refuse.
+  let guestEmail = null;
+  try { if (c.GuestEmail.trim()) guestEmail = v.email(c.GuestEmail, 'GuestEmail'); } catch {
     warnings.push(`GuestEmail "${c.GuestEmail}" is not an email; left empty`);
-    guestEmail = null;
   }
 
   const totalRate = money(c.TotalRate, 'TotalRate', warnings);
@@ -71,7 +72,7 @@ function mapRecord({ file, line, cells: c }, pkgById, now) {
   const row = {
     reference, sheetStatus, status: null, packageId: pkg.id, category: pkg.category, timeSlot: pkg.time_slot,
     checkInDate, checkOutDate, checkInTime: pkg.check_in_time, checkOutTime: pkg.check_out_time, nights,
-    guestName: c.GuestName, guestEmail, guestPhone, guestCount, customerRemarks: c.Notes || null,
+    guestName: c.GuestName.replace(/\s+/g, ' ').trim(), guestEmail, guestPhone, guestCount, customerRemarks: c.Notes || null,
     totalRate, deposit, amountPaid, paymentStatus: paymentStatusFor(amountPaid, totalRate), paymentRef: extractPaymentRef(c.Notes),
     createdAt, expiresAt: null, confirmedAt: null, cancelledAt: null, cancelReason: null, completedAt: null,
     slotKeys: [], warnings, file, line,

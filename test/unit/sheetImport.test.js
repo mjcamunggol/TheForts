@@ -113,3 +113,11 @@ test('a Reserved row with an unreadable Timestamp gets a 24 h hold from the impo
   assert.equal(r.expiresAt, new Date(NOW.getTime() + 24 * 3600 * 1000).toISOString());
   assert.ok(r.warnings.some((w) => /hold runs 24 h from the import/.test(w)), r.warnings.join('; '));
 });
+
+test('a Sheet email v2 would reject is left empty with a warning, and line breaks in GuestName collapse', async () => {
+  const p = await plan(FIXTURE.replace('Cora Sample,cora@example.com', '"Cora\n  Sample",cora@example.com; ben@example.com'));
+  const r = byRef(p, 'FORTS-900003');
+  assert.deepEqual([r.guestName, r.guestEmail], ['Cora Sample', null]);
+  assert.ok(r.warnings.some((w) => /GuestEmail .* is not an email/.test(w)), r.warnings.join('; '));
+  assert.equal(byRef(await plan(FIXTURE.replace('cora@example.com', ' Cora@Example.com ')), 'FORTS-900003').guestEmail, 'cora@example.com');
+});
