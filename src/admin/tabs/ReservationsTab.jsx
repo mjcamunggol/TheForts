@@ -33,7 +33,7 @@ function Pill({ b }) {
 
 function TodoPanel({ items, onPick }) {
   return (
-    <aside aria-label="Pending bookings to do" className={`${panel} flex-[1_1_220px] min-w-52 max-w-64 p-3.5 gap-2`}>
+    <aside aria-label="Pending bookings to do" className={`${panel} flex-[1_1_220px] min-w-52 sm:max-w-64 p-3.5 gap-2`}>
       <span className="flex justify-between items-center">
         <span className={eyebrow}>To do · Pending</span>
         <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#0B3553] text-white">{items.length} open</span>
@@ -69,7 +69,7 @@ function money(b) {
 
 function DayPanel({ day, refs, bookings, onOpen }) {
   return (
-    <aside aria-label="Bookings on the selected day" className={`${panel} flex-[1_1_280px] min-w-64 max-w-80 p-4 gap-2.5`}>
+    <aside aria-label="Bookings on the selected day" className={`${panel} flex-[1_1_280px] min-w-64 sm:max-w-80 p-4 gap-2.5`}>
       <p className={eyebrow}>{day ? longDate(day) : 'Pick a day'}</p>
       {day && refs.length === 0 && <p className="text-[13px] text-slate-500">No bookings on this day.</p>}
       {refs.map((r) => {
