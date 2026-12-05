@@ -32,3 +32,6 @@ dist-ssr
 admin-bootstrap.sql
 reset-admin.sql
 .smoke.env
+
+# Sheet migration exports and generated SQL/reports (customer data; never commit)
+migration-out/
