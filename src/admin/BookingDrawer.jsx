@@ -43,13 +43,31 @@ function ReasonBox({ label, action, busy, onSubmit, onClose, danger: isDanger })
   );
 }
 
+// Sets the final price by hand (events have no calculated price). The server needs a reason.
+function PriceBox({ current, busy, onSubmit, onClose }) {
+  const [price, setPrice] = useState(current ? String(current) : '');
+  const [reason, setReason] = useState('');
+  const ok = /^\d+$/.test(price) && reason.trim().length >= 3;
+  return (
+    <div className="p-3 rounded-2xl bg-[#FAF8F5] border border-[#E6DBC8] grid grid-cols-2 gap-2 text-[10px] uppercase font-extrabold text-[#0B3553]">
+      <label>Final price (₱)<input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.trim())} className={field} /></label>
+      <p className="self-end pb-2 normal-case font-semibold text-slate-500">Deposit becomes half of this.</p>
+      <label className="col-span-2">Reason<input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="e.g. Quoted by phone" className={field} /></label>
+      <div className="col-span-2 flex gap-2">
+        <button type="button" disabled={busy || !ok} onClick={() => onSubmit(Number(price), reason.trim())} className={primary}>Save price</button>
+        <button type="button" disabled={busy} onClick={onClose} className={ghost}>Back</button>
+      </div>
+    </div>
+  );
+}
+
 export default function BookingDrawer({ reference, session, onClose, onChanged, onSignedOut }) {
   const can = (p) => session.permissions.includes(p);
   const [data, setData] = useState(null);
   const [activity, setActivity] = useState([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [panel, setPanel] = useState(null); // 'cancel' | 'override' | 'complete' | 'pay' | { void: paymentId }
+  const [panel, setPanel] = useState(null); // 'cancel' | 'override' | 'price' | 'complete' | 'pay' | { void: paymentId }
   const [pay, setPay] = useState(emptyPay);
   const [notes, setNotes] = useState('');
   const payKey = useRef(crypto.randomUUID());
@@ -86,6 +104,9 @@ export default function BookingDrawer({ reference, session, onClose, onChanged, 
       onChanged();
     } else if (res.status === 422 && res.error.code === 'DEPOSIT_REQUIRED' && can('bookings.override_deposit')) {
       setPanel('override');
+    } else if (res.status === 422 && res.error.code === 'EVENT_NOT_QUOTED' && canPrice) {
+      setError(res.error.message);
+      setPanel('price');
     } else {
       fail(res);
     }
@@ -107,6 +128,8 @@ export default function BookingDrawer({ reference, session, onClose, onChanged, 
   const live = b && (b.status === 'PENDING' || b.status === 'CONFIRMED');
   const canPayment = live && can('payments.record');
   const canRefund = can('payments.refund');
+  const canPrice = live && can('bookings.edit') && can('bookings.override_price');
+  const unquoted = b && b.category === 'events' && money && !money.priceOverridden;
   const set = (k) => (e) => setPay((p) => ({ ...p, [k]: e.target.value }));
 
   return (
@@ -145,6 +168,13 @@ export default function BookingDrawer({ reference, session, onClose, onChanged, 
                   <p>Outstanding <b className="block text-base text-orange-600">{formatPHP(money.outstanding)}</b></p>
                   <p>Deposit due <b className="block text-base">{formatPHP(money.requiredDeposit)}</b></p>
                 </div>
+                {unquoted && <p className="text-xs font-bold text-orange-700">The event price isn't set yet. Set it before confirming the booking.</p>}
+                {canPrice && (panel === 'price' ? (
+                  <PriceBox current={money.finalPrice} busy={busy} onClose={() => setPanel(null)}
+                    onSubmit={(finalPrice, reason) => run(() => api(path, { method: 'PATCH', body: { priceOverride: { finalPrice, reason } } }))} />
+                ) : (
+                  <button type="button" disabled={busy} onClick={() => setPanel('price')} className={ghost}>{unquoted ? 'Set event price' : 'Change price'}</button>
+                ))}
                 <ul className="divide-y divide-slate-100 text-xs">
                   {(data.payments || []).map((p) => (
                     <li key={p.id} className={`py-2 flex flex-wrap items-center justify-between gap-2 ${p.voidedAt ? 'text-slate-400 line-through' : ''}`}>

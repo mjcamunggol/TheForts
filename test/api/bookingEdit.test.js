@@ -267,3 +267,17 @@ test('notes and remarks can be edited on cancelled and expired bookings; nothing
     }
   }
 });
+
+test('an event inquiry can be priced in the drawer, then confirmed', async () => {
+  const { db, env, admin } = await setup();
+  const b = await seedBooking(db, env, { body: { packageId: 'event-birthday', nights: 1, guestCount: 40 } });
+  const res = await edit(env, admin, b.reference, { priceOverride: { finalPrice: 25000, reason: 'Quoted by phone' } });
+  assert.equal(res.status, 200);
+  const r = await row(db, b.id);
+  assert.equal(r.final_price, 25000);
+  assert.equal(r.required_deposit, 12500);
+  assert.equal(r.price_overridden, 1);
+  await db.prepare('UPDATE bookings SET amount_paid = required_deposit WHERE id = ?').bind(b.id).run();
+  const ok = await call(confirm, { path: `/api/bookings/${b.reference}/confirm`, body: {}, env, cookies: admin, params: { ref: b.reference } });
+  assert.equal(ok.status, 200);
+});
