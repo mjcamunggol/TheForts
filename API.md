@@ -47,7 +47,7 @@ Permission "Admin" below means the system role (`role.isSystem`).
 
 | Route | Permission | Body / query | Response | Errors |
 |---|---|---|---|---|
-| `GET /api/bookings` | `bookings.view` | `?q&status&paymentStatus&source&category&from&to&completed=1&unpaid=1&page&pageSize` | `{ items, page, pageSize, total }`; money only with `payments.view` | |
+| `GET /api/bookings` | `bookings.view` | `?q&status&paymentStatus&source&category&from&to&completed=1&unpaid=1&ended=1&page&pageSize` (`ended=1`: confirmed, not completed, checking out by today) | `{ items, page, pageSize, total }`; money only with `payments.view` | |
 | `POST /api/bookings` | `bookings.create` (+ gate per optional field: `bookings.confirm`, `payments.record`, `bookings.override_price`, `bookings.view_internal_notes`, `bookings.edit`, `bookings.override_deposit`) | staff create; optional `Idempotency-Key` | 201 booking (200 on replay) | 403, 409 `SLOT_TAKEN`, `PROMO_LIMIT`, `IDEMPOTENCY_CONFLICT`, 422 `DEPOSIT_REQUIRED`, `EVENT_NOT_QUOTED` |
 | `GET /api/bookings/:ref` | `bookings.view` | none | booking; payments, receipts and promo redemption with `payments.view` | 404 |
 | `PATCH /api/bookings/:ref` | `bookings.edit` (+ field gates as above) | any of details, dates, guests, extras, expiry, price override with reason, internal notes | `{ booking }` | 404, 409 `CONFLICT`, `INVALID_STATE`, `PROMO_LIMIT`, `SLOT_TAKEN`, 422 `NO_CHANGES` |
@@ -73,7 +73,7 @@ Permission "Admin" below means the system role (`role.isSystem`).
 | `GET /api/operations/arrivals` | `operations.view` | `?from=YYYY-MM-DD` | the week's live bookings | |
 | `PATCH /api/bookings/:ref/operations` | `operations.update` | `{ checklist?, floaterDepositStatus? }` | `{ reference, checklist, floaterDepositStatus }` | 409 `INVALID_STATE`, 422 `INVALID_INPUT` |
 | `GET /api/inventory` | `inventory.view` | none | `{ items }` | |
-| `PATCH /api/inventory/:key` | `inventory.manage` | `{ stockCount?, lowStockThreshold?, itemName?, unitLabel? }` | the item | 404, 422 `INVALID_INPUT` |
+| `PATCH /api/inventory/:key` | `inventory.manage` | `{ stockCount?, lowStockThreshold?, itemName?, unitLabel? }`, or `{ stockChange }` alone (whole number −1000…1000, not 0; added to the current count, never below 0) | the item | 404, 409 `BUSY`, 422 `INVALID_INPUT` |
 | `POST /api/gatepass/validate` | `gatepass.validate` | `{ code }` | verdict, booking summary, collectible balance if permitted; no side effects | 429 |
 | `POST /api/gatepass/accept` | `gatepass.accept` | `{ code, guestsAdmitted }` | 201 `{ admission, booking }` | 404, 409 `ALREADY_ADMITTED`, `INVALID_STATE`, 422 `INVALID_INPUT`, `OUTSIDE_WINDOW` |
 | `POST /api/gatepass/reject` | `gatepass.reject` | `{ code?, reference?, reason }` | 201 `{ rejected, reference }` | 422 `INVALID_INPUT` |

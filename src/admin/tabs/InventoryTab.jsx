@@ -29,7 +29,7 @@ export default function InventoryTab({ session, onSignedOut }) {
     if (busy) return;
     setBusy(true);
     setError('');
-    const res = await api(`/inventory/${encodeURIComponent(item.itemKey)}`, { method: 'PATCH', body: { stockCount: Math.max(0, item.stockCount + delta) } });
+    const res = await api(`/inventory/${encodeURIComponent(item.itemKey)}`, { method: 'PATCH', body: { stockChange: delta } });
     setBusy(false);
     if (!res.ok) return fail(res);
     setItems((all) => all.map((i) => (i.itemKey === item.itemKey ? res.data : i)));

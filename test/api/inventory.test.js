@@ -83,3 +83,20 @@ test('budgets', async () => {
   assert.equal((await upd({ ...env, DB: b.db }, cookies, 'ice-box', { stockCount: 3 })).status, 200);
   assert.ok(b.counter.n <= 15, String(b.counter.n));
 });
+
+test('stockChange adds to the current count, so a stale screen cannot undo another change', async () => {
+  const { db, env, cookies } = await setup();
+  const start = await db.prepare("SELECT stock_count FROM inventory_items WHERE item_key = 'ice-pack'").first('stock_count');
+  // Someone logs an add-on in Arrivals after this screen loaded: the stock drops by 1 behind its back.
+  await db.prepare("UPDATE inventory_items SET stock_count = stock_count - 1 WHERE item_key = 'ice-pack'").run();
+  const res = await upd(env, cookies, 'ice-pack', { stockChange: 1 });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).stockCount, start);
+  const log = await db.prepare("SELECT details_json FROM activity_log WHERE entity_id = 'ice-pack' AND action = 'INVENTORY_UPDATED'").first('details_json');
+  assert.deepEqual(JSON.parse(log), { before: { stockCount: start - 1 }, after: { stockCount: start } });
+  await db.prepare("UPDATE inventory_items SET stock_count = 0 WHERE item_key = 'ice-pack'").run();
+  assert.equal((await (await upd(env, cookies, 'ice-pack', { stockChange: -1 })).json()).stockCount, 0, 'never below zero');
+  for (const body of [{ stockChange: 0 }, { stockChange: 1.5 }, { stockChange: 1001 }, { stockChange: 1, stockCount: 5 }]) {
+    assert.equal((await upd(env, cookies, 'ice-pack', body)).status, 422, JSON.stringify(body));
+  }
+});
