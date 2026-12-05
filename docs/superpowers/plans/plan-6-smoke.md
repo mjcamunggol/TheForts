@@ -6,7 +6,8 @@ Run this on the preview after the owner-approved push to `v2-backend`. Tick each
 
 ## Report and period
 - [ ] Open Financial Analytics & Reports as Admin. The page loads with no sign-out. The four cards, the monthly bars and "Revenue Breakdown by Resort Package" show.
-- [ ] "All time" is selected first. The heading reads "All-Time Financial Report (…)" with the first and last month in brackets, and the last month is the current Manila month.
+- [ ] The first load shows "Annual Financial Report — <this year>" when the current year has data (otherwise "All-Time Financial Report (…)").
+- [ ] Tap "All time". The heading reads "All-Time Financial Report (…)" with the first and last month in brackets, and the last month is the current Manila month.
 - [ ] Tap the Year drop-down and pick 2026. The heading reads "Annual Financial Report — 2026" and the bars show Jan to Dec.
 - [ ] Tap "Custom dates". Under Show, set From to 15 Dec 2026 and To to 10 Jan 2027, then tap Show. The range becomes Dec 2026 – Jan 2027 (whole months).
 - [ ] Click one bar. The heading becomes "<Month Year> Financial Report", the cards switch to that month, and a "Show all of 2026" (or "Show all time" / "Show the whole range") chip appears. Tap the chip to go back.

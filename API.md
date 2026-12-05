@@ -23,13 +23,13 @@ Permission "Admin" below means the system role (`role.isSystem`).
 | `GET /api/public/bootstrap` | none | public CMS keys, active packages, promo cards, promo on/off, taken blocks (18 months) | |
 | `GET /api/public/availability` | `?from&to` | `{ takenBlocks }` | 422 |
 | `POST /api/public/quote` | `{ packageId, checkInDate, nights, guestCount, roomTierLevel, extras, promoCode }` | `{ quote, available }` | 422 `PROMO_INVALID`, 429 `RATE_LIMITED` |
-| `POST /api/public/bookings` | quote fields + guest details, `remarks`, `turnstileToken`; optional `Idempotency-Key` | 201 `{ reference, trackerUrl, finalPrice, requiredDeposit, expiresAt }` | 403 `BOT_CHECK_FAILED`, 409 `SLOT_TAKEN`, `PROMO_LIMIT`, `IDEMPOTENCY_CONFLICT`, 429 (5 per IP per hour) |
+| `POST /api/public/bookings` | quote fields + guest details, `remarks`, `turnstileToken`; optional `Idempotency-Key` | 201 `{ reference, trackerUrl, finalPrice, requiredDeposit, expiresAt }` | 403 `BOT_CHECK_FAILED`, 409 `SLOT_TAKEN`, `PROMO_LIMIT`, `IDEMPOTENCY_CONFLICT`, 429 `RATE_LIMITED` |
 | `GET /api/public/track` | `?code=FORTS-######` | guest-safe booking view | 429 |
-| `POST /api/public/track/lookup` | `{ reference, phone }` | `{ message }` (same answer whether or not matched; re-emails tracker link) | 429 (10 per IP per hour) |
+| `POST /api/public/track/lookup` | `{ reference, phone }` | `{ message }` (same answer whether or not matched; re-emails tracker link) | 429 `RATE_LIMITED` |
 | `POST /api/public/track/receipt` | `{ code, image, method, reference? }` | 201 `{ receiptsUploaded }` | 409 `RECEIPT_LIMIT`, 413 `RECEIPT_TOO_LARGE`, 429 |
 | `POST /api/public/track/waiver` | `{ code, signerName }` | `{ waiverSignedAt }` | 409 `ALREADY_SIGNED`, 429 |
 | `GET /api/public/qr.png` | `?code=FORTS-######` | PNG of the gatepass QR (live bookings only) | 429 |
-| `POST /api/public/chat` | `{ messages, fallbackSystemPrompt }` | `{ status: 'success', reply }`, or `{ status: 'no_key' }` / `{ status: 'error' }` | 429 (30 per IP per hour) |
+| `POST /api/public/chat` | `{ messages, fallbackSystemPrompt }` | `{ status: 'success', reply }`, or `{ status: 'no_key' }` / `{ status: 'error' }` | 429 `RATE_LIMITED` |
 
 ## Auth
 
@@ -40,7 +40,7 @@ Permission "Admin" below means the system role (`role.isSystem`).
 | `POST /api/auth/recovery-code` | 2FA cookie | `{ code }` | signs in; the code is used up | 401 `INVALID_CODE`, 422 |
 | `POST /api/auth/logout` | none | none | `{ ok }`; always 200, clears the cookie | |
 | `GET /api/auth/me` | signed in | none | `{ user, role: { id, name, isSystem }, permissions }` | |
-| `POST /api/auth/change-password` | signed in | `{ currentPassword, newPassword }` | `{ ok }` | 401 `INVALID_CREDENTIALS`, 429 `LOCKED` (a wrong current password counts as a failed login) |
+| `POST /api/auth/change-password` | signed in | `{ currentPassword, newPassword }` | `{ ok }` | 401 `INVALID_CREDENTIALS`, 429 `LOCKED` (a wrong current password counts as a failed login; sign-in is rate-limited) |
 
 ## Bookings
 
@@ -126,6 +126,7 @@ Permission "Admin" below means the system role (`role.isSystem`).
     - `hand`: same keys, but `upgrades`, `pos` and `expenseCount` are `null`, and each package's `revenue` is `null`. `ignoredBookings` is the number of confirmed bookings in that month that were not counted.
   - A hand-entered month replaces the system figures for that month. It is never added to them.
   - The range ends at the current Manila month when `to` is omitted.
+  - With no data and no `from`, the response is `{ years: [], months: [] }`.
 - Net profit is computed by the page as revenue + pos - expenses.
 - Errors: 422 `VALIDATION` (`from` or `to` not a month, one missing, reversed, or over 120 months).
 
