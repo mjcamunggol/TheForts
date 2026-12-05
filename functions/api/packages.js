@@ -23,7 +23,7 @@ const FIELDS = {
 };
 
 // Keys GET returns that are read-only/derived: accepted (so a GET object can be PUT back) and ignored.
-const READ_ONLY = ['id', 'category', 'timeSlot', 'isOvernightMultiDay', 'isEvent', 'defaultRoomTier', 'allowRoomUpgrade', 'allowExtraMattress'];
+const READ_ONLY = ['id', 'category', 'timeSlot', 'isOvernightMultiDay', 'isEvent', 'defaultRoomTier', 'allowRoomUpgrade', 'allowExtraMattress', 'startTime'];
 
 const bad = (message, field) => new ApiError(422, 'VALIDATION', message, { field });
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);

@@ -153,10 +153,9 @@ test('malformed input -> VALIDATION', async () => {
 test('Manila midnight: 2026-12-05 is today at 16:30Z on 12-04', async () => {
   restore = fixedClock('2026-12-04T16:30:00.000Z');
   const db = createTestDb();
-  const res = await post(db, bookingBody({ checkInDate: '2026-12-05', nights: 1 }));
-  assert.equal(res.status, 200);
-  const res2 = await post(db, bookingBody({ checkInDate: '2026-12-04', nights: 1 }));
-  assert.equal(res2.status, 422);
+  // 12-05 passes the date window (it is today in Manila) and then hits the 24h lead time; 12-04 is in the past.
+  assert.equal((await errOf(await post(db, bookingBody({ checkInDate: '2026-12-05', nights: 1 })))).code, 'TOO_SOON');
+  assert.equal((await errOf(await post(db, bookingBody({ checkInDate: '2026-12-04', nights: 1 })))).code, 'INVALID_DATES');
 });
 
 test('statement count is 5', async () => {
@@ -191,4 +190,17 @@ test('121st quote from one IP in an hour -> 429 RATE_LIMITED before pricing', as
   const res = await post(db, bookingBody());
   assert.equal(res.status, 429);
   assert.equal((await errOf(res)).code, 'RATE_LIMITED');
+});
+
+test('quote refuses a stay that starts less than 24 hours from now', async () => {
+  restore = fixedClock('2026-12-10T07:00:00.000Z'); // 15:00 Manila, Dec 10
+  const db = createTestDb();
+  for (const checkInDate of ['2026-12-10', '2026-12-11']) {
+    const res = await post(db, bookingBody({ packageId: 'day-tour', checkInDate, nights: 1, guestCount: 10 }));
+    assert.equal(res.status, 422, checkInDate);
+    const e = await errOf(res);
+    assert.equal(e.code, 'TOO_SOON');
+    assert.match(e.message, /24 hours/);
+  }
+  assert.equal((await post(db, bookingBody({ packageId: 'day-tour', checkInDate: '2026-12-12', nights: 1, guestCount: 10 }))).status, 200);
 });

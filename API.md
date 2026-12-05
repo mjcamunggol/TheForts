@@ -22,8 +22,8 @@ Permission "Admin" below means the system role (`role.isSystem`).
 |---|---|---|---|
 | `GET /api/public/bootstrap` | none | public CMS keys, active packages, promo cards, promo on/off, taken blocks (18 months) | |
 | `GET /api/public/availability` | `?from&to` | `{ takenBlocks }` | 422 |
-| `POST /api/public/quote` | `{ packageId, checkInDate, nights, guestCount, roomTierLevel, extras, promoCode }` | `{ quote, available }` | 422 `PROMO_INVALID`, 429 `RATE_LIMITED` |
-| `POST /api/public/bookings` | quote fields + guest details, `remarks`, `turnstileToken`; optional `Idempotency-Key` | 201 `{ reference, trackerUrl, finalPrice, requiredDeposit, expiresAt }` | 403 `BOT_CHECK_FAILED`, 409 `SLOT_TAKEN`, `PROMO_LIMIT`, `IDEMPOTENCY_CONFLICT`, 429 `RATE_LIMITED` |
+| `POST /api/public/quote` | `{ packageId, checkInDate, nights, guestCount, roomTierLevel, extras, promoCode }` | `{ quote, available }` | 422 `PROMO_INVALID`, `TOO_SOON` (stay starts in under 24 h), 429 `RATE_LIMITED` |
+| `POST /api/public/bookings` | quote fields + guest details, `remarks`, `turnstileToken`; optional `Idempotency-Key` | 201 `{ reference, trackerUrl, finalPrice, requiredDeposit, expiresAt }` | 403 `BOT_CHECK_FAILED`, 422 `TOO_SOON`, 409 `SLOT_TAKEN`, `PROMO_LIMIT`, `IDEMPOTENCY_CONFLICT`, 429 `RATE_LIMITED` |
 | `GET /api/public/track` | `?code=FORTS-######` | guest-safe booking view | 429 |
 | `POST /api/public/track/lookup` | `{ reference, phone }` | `{ message }` (same answer whether or not matched; re-emails tracker link) | 429 `RATE_LIMITED` |
 | `POST /api/public/track/receipt` | `{ code, image, method, reference? }` | 201 `{ receiptsUploaded }` | 409 `RECEIPT_LIMIT`, 413 `RECEIPT_TOO_LARGE`, 429 |

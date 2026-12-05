@@ -4,6 +4,7 @@ import { isDateKey, manilaToday } from '../../lib/dates.js';
 import { ApiError, json, readJson } from '../../lib/http.js';
 import { clientIp } from '../../lib/guard.js';
 import { hit } from '../../lib/rateLimit.js';
+import { startsTooSoon, TOO_SOON_MESSAGE } from '../../lib/leadTime.js';
 import { slotKeysFor } from '../../lib/blocks.js';
 import { priceBooking } from '../../lib/pricing.js';
 import { normalizePromoCode } from '../../lib/promos.js';
@@ -62,7 +63,8 @@ export async function onRequestPost({ request, env }) {
     roomTierLevel: input.roomTierLevel,
     extras: input.extras,
   });
-  const keys = slotKeysFor(quote.timeSlot, quote.checkInDate, quote.nights);
+  if (startsTooSoon(quote.checkInDate, quote.checkInTime, clock.now())) throw new ApiError(422, 'TOO_SOON', TOO_SOON_MESSAGE);
+  const keys =slotKeysFor(quote.timeSlot, quote.checkInDate, quote.nights);
   const dates = keys.map((k) => k.slice(0, 10)).sort();
   const taken = new Set(await loadTakenBlocks(env.DB, {
     from: dates[0], to: dates[dates.length - 1], now: clock.now().toISOString(),

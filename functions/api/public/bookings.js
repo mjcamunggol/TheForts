@@ -14,6 +14,7 @@ import { deliverDue } from '../../lib/outbox.js';
 import { normalizePhone } from '../../lib/phone.js';
 import { priceBooking } from '../../lib/pricing.js';
 import { hit } from '../../lib/rateLimit.js';
+import { startsTooSoon, TOO_SOON_MESSAGE } from '../../lib/leadTime.js';
 import { sendTelegramOwnerAlert } from '../../lib/telegramService.js';
 import { verifyTurnstile } from '../../lib/turnstile.js';
 import { v } from '../../lib/validate.js';
@@ -86,7 +87,8 @@ export async function onRequestPost(context) {
     roomTierLevel: input.roomTierLevel,
     extras: input.extras,
   });
-  const slotKeys = slotKeysFor(quote.timeSlot, quote.checkInDate, quote.nights);
+  if (startsTooSoon(quote.checkInDate, quote.checkInTime, nowDate)) throw new ApiError(422, 'TOO_SOON', TOO_SOON_MESSAGE);
+  const slotKeys =slotKeysFor(quote.timeSlot, quote.checkInDate, quote.nights);
   const siteUrl = String(env.PUBLIC_SITE_URL || new URL(request.url).origin).replace(/\/+$/, '');
   const expiresAt = quote.category === 'events' ? null : new Date(nowDate.getTime() + HOLD_MS).toISOString();
 

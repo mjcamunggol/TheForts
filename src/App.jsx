@@ -73,6 +73,7 @@ import {
 import { api } from './api/client.js';
 import { isSlotFree, bookingRequest, eventDurationHours, remarksFor } from './api/guest.js';
 import { getTurnstileToken } from './api/turnstile.js';
+import { startsTooSoon } from '../functions/lib/leadTime.js';
 import { FacebookIcon, InstagramIcon } from './components/SocialIcons.jsx';
 import FortsAIChatbot from './components/FortsAIChatbot.jsx';
 import { FortsBrandLogo, SmartResortImage } from './components/SiteImages.jsx';
@@ -293,7 +294,9 @@ export default function App() {
     (dateKey, pkg) => {
       const slot = pkg.timeSlot || getPackageTimeSlot(pkg.id, pkg.category, pkg.name);
       const isBlocked = !isSlotFree(takenBlocks, slot, dateKey.trim(), 1);
-      return { isBlocked, statusLabel: isBlocked ? 'Booked' : null };
+      // Dates inside the online lead time render and behave like past dates; the server enforces the same rule.
+      const tooSoon = pkg.startTime ? { isPast: startsTooSoon(dateKey.trim(), pkg.startTime) } : {};
+      return { isBlocked, statusLabel: isBlocked ? 'Booked' : null, ...tooSoon };
     },
     [takenBlocks, getPackageTimeSlot]
   );

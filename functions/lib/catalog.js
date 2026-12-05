@@ -29,6 +29,7 @@ export function serializePackage(row) {
     name: row.name,
     checkInTime: row.check_in_time,
     checkOutTime: row.check_out_time,
+    startTime: row.check_in_time, // raw 'HH:MM' for the calendar's lead-time rule; display_json does not override it
     isOvernightMultiDay: row.time_slot === 'overnight',
     isEvent: row.time_slot === 'event',
     defaultRoomTier: row.default_room_tier,
