@@ -23,3 +23,19 @@ test('0009 makes settings saved before it ran public without changing their valu
   assert.equal(row.is_public, 1);
   assert.equal(row.config_json, '{"single":175,"double":225}');
 });
+
+test('0011 puts price tokens in the kitchen amenity and the included-rooms lines, leaving edited text alone', async () => {
+  const db = createTestDb();
+  const amen = JSON.parse(await db.prepare("SELECT config_json FROM site_config WHERE config_key = 'amenities'").first('config_json'));
+  const kitchen = JSON.stringify(amen);
+  assert.ok(kitchen.includes('Optional LPG Add-On (+{gasFee}/night)') && kitchen.includes('optional +{gasFee}/night LPG cooking use'), 'amenities tokenised');
+  assert.ok(!kitchen.includes('₱400'), 'no plain LPG price left');
+  const rooms = (await db.prepare("SELECT json_extract(display_json, '$.includedRooms') r FROM packages WHERE json_extract(display_json, '$.includedRooms') LIKE '%Upgradeable at%'").all()).results.map((x) => x.r);
+  assert.equal(rooms.length, 2);
+  assert.ok(rooms.every((r) => r.includes('Upgradeable at +{upgradeRate}/tier')), rooms.join(' | '));
+
+  const edited = createTestDb({ upTo: '0010_more_price_tokens.sql' });
+  await edited.prepare("UPDATE packages SET display_json = json_set(display_json, '$.includedRooms', 'Includes 2 rooms (upgrade +₱1,200/tier)') WHERE id = 'overnight-family'").run();
+  await edited.exec(readFileSync(new URL('../../db/migrations/0011_amenity_room_price_tokens.sql', import.meta.url), 'utf8'));
+  assert.equal(await edited.prepare("SELECT json_extract(display_json, '$.includedRooms') r FROM packages WHERE id = 'overnight-family'").first('r'), 'Includes 2 rooms (upgrade +₱1,200/tier)');
+});

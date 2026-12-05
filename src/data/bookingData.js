@@ -168,7 +168,7 @@ export const PACKAGES_DATA = [
     maxExtendedHours: 2,
     extendedHourRate: 500,
     badge: '1 Room Included • Upgradeable',
-    includedRooms: 'Includes 1 Air-Conditioned Room (Upgradeable at +₱1,000/tier)',
+    includedRooms: 'Includes 1 Air-Conditioned Room (Upgradeable at +{upgradeRate}/tier)',
     description:
       'Exclusive daytime access (8:00 AM – 5:00 PM) to the swimming pool, riverside balcony, pavilion, and included resting room.'
   },
@@ -200,7 +200,7 @@ export const PACKAGES_DATA = [
     maxExtendedHours: 2,
     extendedHourRate: 500,
     badge: 'Family Room Included • Upgradeable',
-    includedRooms: 'Includes 1 Family Room w/ Private CR (Upgradeable at +₱1,000/tier)',
+    includedRooms: 'Includes 1 Family Room w/ Private CR (Upgradeable at +{upgradeRate}/tier)',
     description:
       'Exclusive evening resort access from 8:00 PM to 5:00 AM for up to 30 guests, including 1 Family Room with private CR.'
   },

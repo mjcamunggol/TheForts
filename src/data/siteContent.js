@@ -67,12 +67,12 @@ export const AMENITIES_GALLERY = [
   {
     id: 'amenity-kitchen',
     title: 'Kitchen & LPG Cooking Area',
-    tag: 'Optional LPG Add-On (+₱400/night)',
+    tag: 'Optional LPG Add-On (+{gasFee}/night)',
     localSrc: SITE_IMAGES.kitchenArea,
     fallbackSrc: FALLBACK_IMAGES.kitchenArea,
     icon: Utensils,
     description:
-      'Prepare hot meals with ease. Includes prep counter, sink, and zero corkage on outside food and drinks (optional +₱400/night LPG cooking use).',
+      'Prepare hot meals with ease. Includes prep counter, sink, and zero corkage on outside food and drinks (optional +{gasFee}/night LPG cooking use).',
     highlights: ['Optional LPG (+{gasFee}/night)', 'Prep Counter & Sink', 'No Corkage on Food']
   },
   {

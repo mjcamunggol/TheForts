@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fillPrices, pricesFrom } from '../../functions/lib/priceText.js';
-import { ROOMS_DATA } from '../../src/data/bookingData.js';
+import { ROOMS_DATA, PACKAGES_DATA } from '../../src/data/bookingData.js';
 import { AMENITIES_GALLERY, FAQS_DATA, STAYCATION_POLICIES_PDF } from '../../src/data/siteContent.js';
 import { RESORT_SYSTEM_PROMPT } from '../../src/data/chatbotData.js';
 import { getLocalFallbackAnswer } from '../../src/utils/chatbotUtils.js';
@@ -62,6 +62,9 @@ test("filled upgrade, gas and extra-hour copy equals today's text", () => {
   has(JSON.stringify(STAYCATION_POLICIES_PDF), 'Guests may upgrade their included room tier for +₱1,000 per tier up per night.');
   has(JSON.stringify(STAYCATION_POLICIES_PDF), 'LPG cooking use is available for +₱400/night.');
   has(JSON.stringify(AMENITIES_GALLERY), 'Optional LPG (+₱400/night)');
+  has(JSON.stringify(AMENITIES_GALLERY), 'Optional LPG Add-On (+₱400/night)');
+  has(JSON.stringify(AMENITIES_GALLERY), 'optional +₱400/night LPG cooking use');
+  has(JSON.stringify(PACKAGES_DATA), 'Includes 1 Family Room w/ Private CR (Upgradeable at +₱1,000/tier)');
   has(RESORT_SYSTEM_PROMPT, 'ROOM SELECTION & TIER UPGRADE POLICY (+₱1,000 PER TIER UP PER NIGHT)');
   has(RESORT_SYSTEM_PROMPT, 'Guests can upgrade their included room tier for +₱1,000 per tier up PER NIGHT.');
   has(RESORT_SYSTEM_PROMPT, 'LPG / Cooking Fee: ₱400 per night');

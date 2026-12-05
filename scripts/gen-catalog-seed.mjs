@@ -78,7 +78,7 @@ export function buildCatalogSeedSql() {
         allow_extra_mattress: isEvent || !p.allowExtraMattress ? 0 : 1,
         is_active: 1,
         sort_order: i,
-        display_json: JSON.stringify(display),
+        display_json: fillPrices(JSON.stringify(display), {}),
       }),
     );
   });

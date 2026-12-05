@@ -1965,7 +1965,7 @@ export default function App() {
                     <h3 className="text-xl font-brand-serif font-bold text-[#0B3553] mt-3">
                       {pkg.name}
                     </h3>
-                    <p className="text-xs font-semibold text-[#8A6D3B] mt-1">{pkg.includedRooms}</p>
+                    <p className="text-xs font-semibold text-[#8A6D3B] mt-1">{fillPrices(pkg.includedRooms, sitePrices)}</p>
 
                     <div className="mt-4 p-3.5 rounded-2xl bg-[#FAF8F5] border border-[#E6DBC8] space-y-2">
                       <div className="flex items-baseline justify-between">
@@ -2045,7 +2045,7 @@ export default function App() {
 
                       <div className="absolute top-3.5 left-3.5">
                         <span className="bg-white/95 backdrop-blur-xs text-[#0B3553] text-[11px] font-bold px-3 py-1 rounded-full shadow-xs">
-                          {item.tag}
+                          {fillPrices(item.tag, sitePrices)}
                         </span>
                       </div>
 
@@ -2065,7 +2065,7 @@ export default function App() {
 
                     <div className="p-5">
                       <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                        {item.description}
+                        {fillPrices(item.description, sitePrices)}
                       </p>
 
                       <div className="mt-4 flex flex-wrap gap-1.5">
