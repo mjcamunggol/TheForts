@@ -39,10 +39,14 @@ export async function onRequestPost({ request, env }) {
       // Ignore if DB not initialized
     }
 
-    const contents = (Array.isArray(messages) ? messages.slice(-MAX_TURNS) : []).map((msg) => ({
-      role: msg.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: String(msg.text || '').slice(0, 1500) }]
-    }));
+    const contents = (Array.isArray(messages) ? messages : [])
+      .filter((msg) => msg && typeof msg === 'object')
+      .slice(-MAX_TURNS)
+      .map((msg) => ({
+        role: msg.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: String(msg.text || '').slice(0, 1500) }]
+      }));
+    while (contents[0]?.role === 'model') contents.shift(); // Gemini expects the conversation to open with a user turn
 
     const res = await fetch(
       'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',

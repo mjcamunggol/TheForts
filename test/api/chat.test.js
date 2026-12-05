@@ -57,3 +57,15 @@ test('system prompt comes from the server, not the caller, and history is capped
   assert.equal(sent.contents.length, 20);
   assert.equal(sent.contents.at(-1).parts[0].text, 'm49');
 });
+
+test('history sent upstream starts with a user turn and skips empty entries', async () => {
+  net = stubFetch(async () => Response.json({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }));
+  const res = await call(chat, {
+    path: '/api/public/chat',
+    body: { messages: [{ role: 'assistant', text: 'Welcome!' }, null, { role: 'user', text: 'hi' }] },
+    env: bookingEnv(createTestDb(), { GEMINI_API_KEY: 'k' }),
+    ip: '4.4.4.4',
+  });
+  assert.equal(res.status, 200);
+  assert.deepEqual(JSON.parse(net.calls[0].init.body).contents, [{ role: 'user', parts: [{ text: 'hi' }] }]);
+});
