@@ -21,6 +21,7 @@ Run this on the preview after the owner-approved push to `v2-backend`. Nothing i
 ## Reservations
 - [ ] Make two bookings on the public site. Each shows as an amber "Reserved" bar from check-in to check-out on the calendar, both appear in "To do · Pending" (soonest hold first), and the tab label count goes up. Two stays sharing a day stack, one above the other.
 - [ ] Tap a day. The right-hand panel lists that day's bookings with guest, package, room, stay times, total and paid; "Open full booking" opens the drawer. Tap a to-do card: the calendar jumps to its check-in day.
+- [ ] A booked stay whose check-out time has passed, and that is not completed, shows in "To do · Pending" as "Stay ended · mark it completed". One checking out later today does not show yet. Tapping it opens the booking; after "Mark stay completed" it leaves the list.
 - [ ] The list puts the nearest upcoming stay on top, then past stays (latest first).
 - [ ] Each filter (search, status, from, to) returns the right rows. Paging shows 25 at a time with Previous/Next.
 - [ ] The calendar for December 2026 then January 2027 shows every day, with no day missing or shifted. February 2027 also looks right.
@@ -52,18 +53,21 @@ Run this on the preview after the owner-approved push to `v2-backend`. Nothing i
 - [ ] The camera asks for permission, and typing a code by hand also works.
 - [ ] Leave Gatepass while the camera is on (switch tab). The camera light goes off.
 - [ ] Clear the headcount box and type 5. It reads 5, not 15. Accept shows only with the accept permission and Reject only with the reject permission.
+- [ ] Clear the headcount box (or type 0). Accept greys out and "Enter how many guests are arriving." shows until a real number is in.
+- [ ] After a result, tap "Scan another". The code box is empty.
 
 ## Arrivals & Checklists (use a phone, 390 px wide)
 - [ ] A caretaker records a ₱1,000 cash part payment. The badge becomes "Partially paid · ₱… due".
 - [ ] Try a payment of 0, -5, nothing, or more than the balance. A clear message shows before anything is sent. 2250.50 shows "Enter an amount in whole pesos.".
 - [ ] Complete a stay with a balance. A warning shows. After completing, the card shows "Completed".
-- [ ] Complete a stay that has not started. You see "This stay has not started yet."
+- [ ] Complete a stay that has not started. You see "This stay has not started yet." This includes a stay checking in later today: completing opens 2 hours before its check-in time, the same as the gate.
 - [ ] An error on one booking shows inside that booking only.
 - [ ] "Check in at gate" opens Gatepass with the code filled in.
 - [ ] Checklist ticks and the floater deposit buttons save and stay after a refresh.
 
 ## Inventory & POS
 - [ ] The plus and minus stock buttons change the count and it stays after a refresh.
+- [ ] Open Inventory on two devices. On one, log an Ice Pack add-on in Arrivals; on the other (not refreshed) tap plus on Ice Pack. The count goes up by one from the real count, not from the stale one, so the add-on's deduction is kept.
 - [ ] Add a POS item to a booking. It appears on that booking.
 
 ## Promo Codes & Promos Tab
