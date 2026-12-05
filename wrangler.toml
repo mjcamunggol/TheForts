@@ -29,9 +29,13 @@ ENVIRONMENT = "preview"
 PUBLIC_SITE_URL = "https://v2-backend.theforts.pages.dev"
 SENDER_NAME = "The Forts Riverside"
 
-# Workers KV for Website Builder photos. This id stays a placeholder until Phase 8 (production setup);
-# the preview namespace id is added in Task 8 once the owner approves creating it. Without a binding,
-# uploads return 503 PHOTOS_UNAVAILABLE and the site keeps its built-in photos.
+# Workers KV for Website Builder photos. The production id stays a placeholder until Phase 8 (production setup).
+# Without a binding, uploads return 503 PHOTOS_UNAVAILABLE and the site keeps its built-in photos.
 [[kv_namespaces]]
 binding = "PHOTOS"
 id = "REPLACE_WITH_YOUR_KV_ID"
+
+# Preview photos namespace (theforts-photos-preview), created 2026-12-05 with owner approval.
+[[env.preview.kv_namespaces]]
+binding = "PHOTOS"
+id = "30e766e5c78d42b79f5c3e9b3f342b5d"
