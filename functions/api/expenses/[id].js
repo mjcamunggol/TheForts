@@ -18,7 +18,7 @@ export async function onRequestPatch(context) {
   const db = env.DB;
   const id = parseId(context.params, 'Expense');
   const before = expenseOut(await load(db, id));
-  const { id: _id, ...base } = before;
+  const base = { ...before, id: undefined };
   const e = parseExpense(await readJson(request, { maxBytes: 8192 }), base);
   await assertNotHandMonth(db, e.expenseDate);
   await db.batch([
@@ -37,7 +37,7 @@ export async function onRequestDelete(context) {
   const { request, env } = context;
   const db = env.DB;
   const id = parseId(context.params, 'Expense');
-  const { id: _id, ...before } = expenseOut(await load(db, id));
+  const before = { ...expenseOut(await load(db, id)), id: undefined };
   await db.batch([
     db.prepare('DELETE FROM expenses WHERE id = ?').bind(id),
     logStmt(db, {
