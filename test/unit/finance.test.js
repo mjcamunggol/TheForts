@@ -1,0 +1,48 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { allTimeRange, yearRange, roundToMonths, monthsIn, summarize, bars } from '../../src/admin/lib/finance.js';
+
+const sys = (month, o = {}) => ({ month, source: 'system', revenue: 0, upgrades: 0, pos: 0, expenses: 0, expenseCount: 0, bookings: 0, ignoredBookings: 0, packages: [], ...o });
+const hand = (month, o = {}) => ({ month, source: 'hand', revenue: 0, upgrades: null, pos: null, expenses: 0, expenseCount: null, bookings: 0, ignoredBookings: 0, packages: [], ...o });
+
+test('net never adds upgrades twice', () => {
+  assert.equal(summarize([sys('2026-01', { revenue: 100000, upgrades: 8000, pos: 5000, expenses: 30000 })]).net, 75000);
+});
+
+test('all-hand range shows no upgrades', () => {
+  const s = summarize([hand('2025-01', { revenue: 10, expenses: 4 })]);
+  assert.equal(s.upgradesAndPos, null);
+  assert.equal(s.allHand, true);
+  assert.equal(s.net, 6);
+});
+
+test('mixed range', () => {
+  const s = summarize([hand('2025-01', { ignoredBookings: 1 }), sys('2025-02', { upgrades: 200, pos: 300, ignoredBookings: 2 })]);
+  assert.equal(s.upgradesAndPos, 500);
+  assert.equal(s.ignoredBookings, 3);
+  assert.equal(s.allHand, false);
+});
+
+test('range helpers', () => {
+  assert.deepEqual(yearRange(2026, '2026-12'), { from: '2026-01', to: '2026-12' });
+  assert.deepEqual(yearRange(2027, '2027-01'), { from: '2027-01', to: '2027-01' });
+  assert.deepEqual(roundToMonths('2025-12-15', '2026-01-10'), { from: '2025-12', to: '2026-01' });
+  assert.deepEqual(roundToMonths('2026-01-10', '2025-12-15'), { from: '2025-12', to: '2026-01' });
+  assert.equal(allTimeRange([]), null);
+  const ms = [sys('2025-01'), sys('2025-02'), sys('2025-03')];
+  assert.deepEqual(allTimeRange(ms), { from: '2025-01', to: '2025-03' });
+  assert.deepEqual(monthsIn(ms, { from: '2025-02', to: '2025-03' }).map((m) => m.month), ['2025-02', '2025-03']);
+});
+
+test('packages merge across months', () => {
+  const s = summarize([
+    sys('2025-01', { packages: [{ packageId: 'a', name: 'A', bookings: 1, revenue: 100 }, { packageId: 'b', name: 'B', bookings: 5, revenue: 500 }] }),
+    hand('2025-02', { packages: [{ packageId: 'a', name: 'A', bookings: 2, revenue: null }] }),
+    sys('2025-03', { packages: [{ packageId: 'b', name: 'B', bookings: 1, revenue: 50 }] }),
+  ]);
+  assert.deepEqual(s.packages, [{ name: 'B', bookings: 6, revenue: 550 }, { name: 'A', bookings: 3, revenue: null }]);
+});
+
+test('bars', () => {
+  assert.deepEqual(bars([hand('2025-07', { revenue: 9 })]), [{ month: '2025-07', label: 'Jul', yearLabel: '2025', revenue: 9, hand: true }]);
+});
