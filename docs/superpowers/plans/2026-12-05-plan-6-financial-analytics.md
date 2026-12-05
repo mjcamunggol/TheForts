@@ -92,7 +92,7 @@ Deleted in Task 3: `functions/api/admin/analytics.js` and `functions/lib/auth.js
 - Produces:
   - `isHandMonth(db, month: 'YYYY-MM') → Promise<boolean>`, used by Task 2.
   - The `past_months` / `past_month_packages` tables, used by Task 3.
-  - `GET /api/past-months` → `{ items: [{ month, revenue, expenses, bookings, packages: [{ packageId, name, bookings }], updatedAt }] }`, newest month first; `bookings` = sum of the package counts. Used by Task 7.
+  - `GET /api/past-months` → `{ items: [{ month, revenue, expenses, bookings, packages: [{ packageId, name, bookings }], updatedAt }], packages: [{ id, name, isActive }] }`. `items` are newest month first; `bookings` = sum of the package counts. `packages` is every package, inactive included, for the form's checkboxes, because `/api/packages` needs `site.manage`. Used by Task 7.
   - `PUT /api/past-months/:month {revenue, expenses, packages: [{packageId, bookings}]}` → `{ item }` in the same shape.
   - `DELETE /api/past-months/:month` → `{ ok: true }`.
 - Permission: `p('analytics.past_months', 'Analytics', 'Enter past months', 'Enter revenue, bookings and expenses for months before the new system')`, placed right after `analytics.finance`. The system role gets it automatically (`session.js` skips the permission lookup for `is_system`).
@@ -100,7 +100,7 @@ Deleted in Task 3: `functions/api/admin/analytics.js` and `functions/lib/auth.js
 - [ ] **Step 1: Write the failing tests** in `test/api/pastMonths.test.js`. Use `createTestDb`, `staffCookie` and `fixedClock('2026-12-06T02:00:00.000Z')`:
   - `PUT creates a month and GET lists it`:
     - PUT `2025-07` `{revenue: 182000, expenses: 41000, packages: [{packageId: <seeded id>, bookings: 6}, {packageId: <another>, bookings: 3}]}` → 200.
-    - GET returns `items[0]` with `month: '2025-07'`, `bookings: 9`, and both packages with their names.
+    - GET returns `items[0]` with `month: '2025-07'`, `bookings: 9`, and both packages with their names. GET's `packages` includes an inactive package.
   - `PUT again replaces the month`: the second PUT with one package leaves exactly one `past_month_packages` row, and `created_by_user_id` is unchanged.
   - `PUT refuses current month`: `2026-12` → 422 `VALIDATION`, `details.field === 'month'`.
   - `PUT refuses future, malformed and impossible months`: `2027-01`, `2025-13` and `July` each → 422.
@@ -263,7 +263,7 @@ Deleted in Task 3: `functions/api/admin/analytics.js` and `functions/lib/auth.js
     - `backup.json is Admin only`: a non-system role that has `exports.download` → 403.
     - `backup.json pages by rowid`.
 - [ ] **Step 2: Run** `node --test test/unit/csv.test.js test/api/exports.test.js`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Pages Functions treat the file name `bookings.csv.js` as the route `/api/exports/bookings.csv`; confirm that with the existing routing. If it doesn't route, name the files `bookings-csv.js` / `backup-json.js`, keep the URLs `/api/exports/bookings.csv` and `/api/exports/backup.json` through a `[file].js` dispatcher, and say so in the report.
+- [ ] **Step 3: Implement.** The file name `bookings.csv.js` routes to `/api/exports/bookings.csv`, the same way `functions/api/public/qr.png.js` already does.
 - [ ] **Step 4: Run** `npm test`. Expected: all pass.
 - [ ] **Step 5: Commit** `feat(exports): paged bookings CSV and Admin backup`.
 
@@ -350,7 +350,7 @@ Deleted in Task 3: `functions/api/admin/analytics.js` and `functions/lib/auth.js
 **Interfaces:**
 - Consumes:
   - `GET/PUT/DELETE /api/past-months` (Task 1).
-  - `GET /api/packages` for the package list, including inactive ones. Read `functions/api/packages.js` for its permission. If a past-months-only role can't read it, use `/api/public/bootstrap` packages and say so in the report.
+  - The package checkboxes come from the same GET's `packages`.
 - Produces: `onBack()`.
 
 - [ ] **Step 1: Form**, with board 10's copy:
