@@ -2,77 +2,90 @@
 
 **Before you start:** the preview needs migration `0009` applied to `theforts-db-preview`, and the free photo storage (a KV namespace called PHOTOS) created. The developer does both after you approve. Until then, photo upload shows "Photo storage is not set up yet." If you see that message, stop here and tell the developer.
 
-Use a phone for most of this. Keep one Admin account and one non-Admin staff account to hand. Have a few photos ready: one landscape JPEG under 1.5 MB, one large photo over 1.5 MB, and one SVG or text file.
+Use a phone for most of this. Keep one Admin account and one non-Admin staff account to hand. Have ready: one landscape JPEG under 1.5 MB, one large phone photo over 1.5 MB, and a second device or browser that is not signed in.
+
+## Write down the originals first
+1. Before you edit anything, write down (or take a screenshot of) these current values:
+   - The Vista room: Name, Subtitle, Tagline and Capacity.
+   - The Kitchen & LPG Cooking Area amenity: Title, Tag and Description.
+   - The Day Tour package: Time label, Guests label, Min Pax, Excess ₱/head (150), Extra hour ₱ and Gas fee ₱.
+   - The mattress prices: Extra Single Mattress (150) and Extra Double Mattress (200).
+
+   Expected: you have a written or saved copy of all of these. You will need them in step 25.
 
 ## Open the tab
-1. Sign in as Admin. Open the admin portal and tap the **Website Builder** tab.
-   Expected: the tab opens with the sections "Photos & Text", package settings, and mattress prices.
+2. Sign in as Admin. Tap the **Site builder** tab in the portal menu.
+   Expected: the page heading reads "Live Website Content & Rate Builder". You see the sections "Top Announcement Bar & Upgrade Rate", "Photos & Text" and "Packages, Rates & Guest Capacities".
 
-## Photos: replace and restore
-2. Under Photos, find the cover (hero banner). Tap **Replace** and choose a landscape JPEG under 1.5 MB.
-   Expected: the new photo appears in the preview straight away, with no "Save" needed. The label shows it is changed.
-3. Repeat step 2 for one room photo (Cozy Den) and one amenity photo (Pool).
-   Expected: each shows its new photo, and the page does not need a reload to show it.
-4. Choose a large photo over 1.5 MB, for the Vista room.
-   Expected: it is shrunk automatically and saved. If it still cannot fit, you see a clear size message and the old photo stays.
-5. Try to upload the SVG or text file for the Hideout room.
-   Expected: it is refused with a message that only JPEG, PNG or WebP photos are allowed. The old photo stays.
-6. Tap **Use original** on the cover, the Cozy Den room and the Pool amenity.
-   Expected: each returns to its original photo at once.
+## Photos: replace
+3. In "Photos & Text", find the **Cover photo** card. Tap **Replace photo** and choose a landscape JPEG under 1.5 MB.
+   Expected: a "Photo updated on the website." message shows, and the card shows the new photo. No Save is needed for photos.
+4. On the **THE VISTA** card (room names are shown in capitals), tap **Replace photo** and choose the large phone photo over 1.5 MB.
+   Expected: it is shrunk automatically and the "Photo updated on the website." message shows. If the photo still cannot fit, you see "This photo is still too large after shrinking. Please choose a smaller one." and the old photo stays.
+5. On the **Swimming Pool Area** card, tap **Replace photo** and try a non-image file.
+   Expected: the file picker only offers images, so you cannot pick a text file. If you pick a file that is not a usable picture, you see "This photo can't be opened here. Please choose a JPEG or PNG." and the old photo stays.
 
-## Text: rooms and amenities
-7. In "Photos & Text", open River Loft. Change its name, subtitle, tagline and capacity to test values such as "River Loft TEST", "Test subtitle", "Test tagline", "6".
-   Expected: the fields accept the text. Nothing is public until step 9.
-8. Open the Kitchen amenity. Change its title, tag and description to test values.
+## Text: room and amenity
+6. On the **THE VISTA** card, change Name, Subtitle, Tagline and Capacity to test values, such as "THE VISTA TEST", "Test subtitle", "Test tagline" and "6". The cards are always open, so you do not need to open anything.
    Expected: the fields accept the text.
-9. Tap **Save & Publish to Website**.
-   Expected: a "Saved" confirmation shows. The text is now live.
+7. On the **Kitchen & LPG Cooking Area** card, change Title, Tag and Description to test values.
+   Expected: the fields accept the text.
+8. Tap **Save & Publish to Website**.
+   Expected: "Website Builder changes saved and live on the website!" shows.
 
-## Packages: the six new fields
-10. Open one package (for example Day Tour). Change the time label, guest label, minimum guests, extra-guest fee per head, extended-hour rate and gas fee to test values, such as 9 hours, 10 guests, 2, 150, 300 and 100.
-    Expected: all six fields accept the values.
-11. Tap **Save & Publish to Website**.
-    Expected: "Saved" shows, and the Day Tour page shows the new time label and guest label.
+## Packages: the six fields
+9. In "Packages, Rates & Guest Capacities", find **Day Tour Package (Exclusive)**. Change these to test values:
+   - Time label: "9 Hrs TEST"
+   - Guests label: "10 guests TEST"
+   - Min Pax: 2
+   - Excess ₱/head: 160 (must differ from the original 150)
+   - Extra hour ₱: 300
+   - Gas fee ₱: 100
+
+   Expected: all six fields accept the values. Note: Event packages hide the rate and fee inputs, so only the packages without that restriction show them. Night Tour stays at its original 200, because only Day Tour is edited here.
+10. Tap **Save & Publish to Website**.
+    Expected: "Website Builder changes saved and live on the website!" shows.
 
 ## Mattress prices
-12. Next to the room upgrade fee, set "Extra Single Mattress (PHP/night)" to 200 and "Extra Double Mattress (PHP/night)" to 250.
-13. Tap **Save & Publish to Website**.
-    Expected: "Saved" shows.
+11. In "Top Announcement Bar & Upgrade Rate", set **Extra Single Mattress (PHP/night)** to 175 and **Extra Double Mattress (PHP/night)** to 225.
+    Expected: both fields show the new values.
+12. Tap **Save & Publish to Website**.
+    Expected: "Website Builder changes saved and live on the website!" shows.
 
-## Public site
-14. Open the public website on the phone (not signed in). Check the cover, the four rooms and the six amenities.
-    Expected: the new photos and the test text show. The Cozy Den photo is back to the original (step 6).
-15. Open the booking form. Pick a room with mattresses and look at the mattress labels.
-    Expected: the labels show 200 and 250 per night.
-16. On the same booking form, add two mattresses and check the on-page estimate.
-    Expected: the estimate includes 200 and 250 for each mattress added.
-17. Still on the booking form, submit a quote with mattresses.
-    Expected: the server quote matches the estimate from step 16.
-18. Open the house rules.
-    Expected: the Day Tour and Night Tour extra-guest fees match the new values from step 10.
-19. Open the add-ons FAQ.
-    Expected: it states the current mattress prices (200 and 250) and the extra-guest fee.
-20. Open the chatbot. Ask "How much is an extra mattress?" and then "How much is an extra guest?"
-    Expected: the answers state 200 and 250 for mattresses and the current extra-guest fee. They do not show the old 150 and 200.
-
-## Second device check
-21. On a second phone or a different browser (not signed in), open the public site.
-    Expected: the photo uploaded in step 2 shows there too. If it does not, tell the developer.
+## Public site, before restoring anything
+13. Open the public website on the phone, signed out. Look at the cover, the room cards and the amenity cards.
+    Expected: the new cover photo and the new Vista photo show. The Kitchen and Vista text shows the test values.
+14. On a second phone or browser that is not signed in, open the public site.
+    Expected: the new cover photo from step 3 shows there too. If it does not, tell the developer.
+15. Open the booking form and pick **Day Tour**.
+    Expected: the mattress labels show 175 and 225. The house rules show Day Tour extra-guest fee of 160 per head, and Night Tour extra-guest fee still at 200.
+16. On the booking form, add an extra hour and a gas fee add-on.
+    Expected: the on-page estimate changes when you pick these, showing the new extra hour (300) and gas fee (100).
+17. On the booking form, add two mattresses and look at the price shown in the estimate.
+    Expected: the estimate includes 175 and 225 per mattress. Do NOT submit the booking. Submitting creates a real reservation hold. Compare the estimate with the server quote only if the form shows one without submitting.
+18. Open the add-ons FAQ.
+    Expected: it states the mattress prices 175 and 225, and the extra-guest fee 160 for Day Tour.
+19. Open the chatbot. Ask "How much is an extra mattress?" and then "How much is an extra guest on Day Tour?"
+    Expected: the answers state 175 and 225 for mattresses and 160 for the Day Tour extra guest. They do not show the old 150, 200 or 150-per-head figures.
 
 ## Staff account check
-22. Sign out. Sign in with a non-Admin staff account.
-    Expected: the **Website Builder** tab does not appear in the menu. If you type the tab's web address, you see a "You don't have permission to do that." message and no content.
+20. Sign out. Sign in with a non-Admin staff account.
+    Expected: the **Site builder** tab does not appear in the portal menu.
+21. Sign out of the staff account and sign in as Admin again for the restore steps.
 
-## Restore the originals (at the end)
-23. Sign in as Admin. Open Website Builder.
-    - Set both mattress prices back to **150** (single) and **200** (double).
-    - Restore any changed text to its original wording (or tap any "Use original" option you see).
-    - Tap **Use original** on every photo you replaced.
-    - Restore the package fields you changed in step 10.
-    - Tap **Save & Publish to Website**.
-    Expected: the public site shows the original photos, text and prices again, and "Saved" shows.
-24. Check the booking form and the house rules once more.
-    Expected: mattress labels show 150 and 200, and the house rules show the original extra-guest fees.
+## Restore the originals
+22. In "Photos & Text", tap **Use original** on the cover photo and the THE VISTA card. Tap it on any other photo you replaced; the Swimming Pool Area card shows it only if step 5 changed that photo.
+    Expected: "Original photo restored." shows for each, and the card shows the original photo.
+23. Type your written originals from step 1 back into the Vista room fields (Name, Subtitle, Tagline, Capacity) and the Kitchen amenity fields (Title, Tag, Description). There is no reset button for text.
+    Expected: the fields show the original wording again.
+24. In the Day Tour package, type back the original values from step 1 (Time label, Guests label, Min Pax, Excess ₱/head 150, Extra hour ₱, Gas fee ₱).
+    Expected: the fields show the original values.
+25. Type the mattress prices back: Extra Single Mattress 150 and Extra Double Mattress 200.
+    Expected: both fields show 150 and 200.
+26. Tap **Save & Publish to Website**.
+    Expected: "Website Builder changes saved and live on the website!" shows.
+27. Check the public site and the booking form once more.
+    Expected: the original photos, room and amenity text, mattress labels (150 and 200), and Day Tour extra-guest fee (150) all show again.
 
 ## If something does not match
 Note the step number, what you saw, and the phone and browser you used. Send that to the developer. Do not try to fix it on the public site.
