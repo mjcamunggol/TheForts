@@ -39,8 +39,9 @@ function main() {
   const reportPath = join(out, 'plan-report.md');
   writeFileSync(sqlPath, buildImportSql(plan, { now }));
   writeFileSync(reportPath, buildPlanReport(plan));
+  writeFileSync(join(out, 'plan.json'), JSON.stringify({ generatedAt: now.toISOString(), plan }, null, 1)); // read by reconcile-sheet.mjs
   console.log(`${plan.rows.length} bookings, ${plan.unparseable.length} unparseable, ${plan.conflicts.length} blocked slots, ${plan.duplicates.length} duplicates`);
-  console.log(`wrote ${sqlPath}\nwrote ${reportPath}`);
+  console.log(`wrote ${sqlPath}\nwrote ${reportPath}\nwrote ${join(out, 'plan.json')}`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
