@@ -46,3 +46,14 @@ test('packages merge across months', () => {
 test('bars', () => {
   assert.deepEqual(bars([hand('2025-07', { revenue: 9 })]), [{ month: '2025-07', label: 'Jul', yearLabel: '2025', revenue: 9, hand: true }]);
 });
+
+test('reportHeading is safe before load and covers every view', async () => {
+  const { reportHeading } = await import('../../src/admin/lib/finance.js');
+  assert.equal(reportHeading(null, null, []), '');
+  assert.equal(reportHeading({ kind: 'year', year: 2026 }, null, []), 'Annual Financial Report — 2026');
+  assert.equal(reportHeading({ kind: 'all' }, null, ['2025-07', '2026-03']), 'All-Time Financial Report (Jul 2025 – Mar 2026)');
+  assert.equal(reportHeading({ kind: 'all' }, null, []), 'All-Time Financial Report');
+  assert.equal(reportHeading({ kind: 'year', year: 2026 }, '2026-03', []), 'March 2026 Financial Report');
+  assert.equal(reportHeading({ kind: 'custom', from: '2025-12', to: '2026-01' }, null, []), 'Dec 2025 – Jan 2026 Financial Report');
+  assert.equal(reportHeading({ kind: 'custom', from: '2025-12', to: '2025-12' }, null, []), 'Dec 2025 Financial Report');
+});

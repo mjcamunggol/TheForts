@@ -48,3 +48,19 @@ export const bars = (months) => months.map((m) => ({
   revenue: m.revenue,
   hand: m.source === 'hand',
 }));
+
+const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const short = (ym) => `${SHORT[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+
+// Board 9 wording. Safe before the report has loaded (view null -> ''). A custom range reads from the requested view, not the clipped bars.
+export function reportHeading(view, selectedMonth, barMonths) {
+  if (selectedMonth) return `${FULL[Number(selectedMonth.slice(5, 7)) - 1]} ${selectedMonth.slice(0, 4)} Financial Report`;
+  if (!view) return '';
+  if (view.kind === 'year') return `Annual Financial Report — ${view.year}`;
+  if (view.kind === 'all') {
+    const n = barMonths.length;
+    const range = !n ? '' : n === 1 ? short(barMonths[0]) : `${short(barMonths[0])} – ${short(barMonths[n - 1])}`;
+    return `All-Time Financial Report${range && ` (${range})`}`;
+  }
+  return `${view.from === view.to ? short(view.from) : `${short(view.from)} – ${short(view.to)}`} Financial Report`;
+}

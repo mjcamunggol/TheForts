@@ -4,7 +4,7 @@ import { Download, Printer, RefreshCw } from 'lucide-react';
 import { api } from '../../api/client.js';
 import { errorText, manilaMonth } from '../lib/portal.js';
 import { formatPHP } from '../../utils/dateUtils.js';
-import { allTimeRange, yearRange, roundToMonths, monthsIn, summarize, bars } from '../lib/finance.js';
+import { allTimeRange, yearRange, roundToMonths, monthsIn, summarize, bars, reportHeading } from '../lib/finance.js';
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -116,11 +116,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
   const maxBar = Math.max(1, ...barList.map((b) => b.revenue));
   const long = barList.length > 12;
   const rangeName = !barList.length ? '' : barList.length === 1 ? monthName(barList[0].month) : `${monthName(barList[0].month)} – ${monthName(barList[barList.length - 1].month)}`;
-  // Board 9 wording; a custom range has no board pattern for months, so it reads "<range> Financial Report".
-  const heading = selected ? `${fullMonth(selected.month)} Financial Report`
-    : view?.kind === 'year' ? `Annual Financial Report — ${view.year}`
-    : view?.kind === 'all' ? `All-Time Financial Report${rangeName && ` (${rangeName})`}`
-    : `${view?.from === view?.to ? monthName(view.from) : `${monthName(view.from)} – ${monthName(view.to)}`} Financial Report`;
+  const heading = reportHeading(view, selected?.month, barList.map((b) => b.month));
 
   const pick = (v) => { setView(v); setSelMonth(null); };
   const years = (report?.years || []).filter((y) => y <= thisYear);
