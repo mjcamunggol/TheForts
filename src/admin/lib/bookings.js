@@ -26,6 +26,37 @@ export function paidLine(item) {
   return item.completedAt && o > 0 && item.money && typeof item.money.amountPaid === 'number' ? `Paid ${formatPHP(item.money.amountPaid)} · ${formatPHP(o)} unpaid` : null;
 }
 
+// What staff call a booking: a confirmed stay is "Booked", a pending one "Reserved" (or "Event inquiry").
+export function kindOf(b) {
+  if (b.status === 'CANCELLED') return 'cancelled';
+  if (b.status === 'EXPIRED') return 'expired';
+  if (b.completedAt) return 'completed';
+  if (b.status === 'CONFIRMED') return 'booked';
+  return b.category === 'events' ? 'inquiry' : 'reserved';
+}
+
+export const KIND = {
+  booked: { label: 'Booked', bar: '#047857', pill: 'bg-emerald-100 text-emerald-800' },
+  reserved: { label: 'Reserved', bar: '#F59E0B', pill: 'bg-amber-100 text-amber-800' },
+  inquiry: { label: 'Event inquiry', bar: '#1D5B8C', pill: 'bg-blue-100 text-blue-900' },
+  completed: { label: 'Completed', bar: '#94A3B8', pill: 'bg-sky-100 text-sky-800' },
+  cancelled: { label: 'Cancelled', pill: 'bg-rose-100 text-rose-800' },
+  expired: { label: 'Expired', pill: 'bg-slate-200 text-slate-700' },
+};
+
+// Pending bookings as a to-do: overdue holds, then holds by time left, then event inquiries (no expiry).
+export function todoOf(items, now = Date.now()) {
+  const left = (b) => (b.overdue ? -1 : b.expiresAt ? (Date.parse(b.expiresAt) - now) / 36e5 : Infinity);
+  return items.filter((b) => b.status === 'PENDING').map((b) => {
+    const h = left(b);
+    let action = 'Deposit due';
+    if (b.overdue) action = 'Hold ended · confirm or cancel';
+    else if (b.category === 'events' && b.money && !b.money.priceOverridden) action = 'Set the event price';
+    else if (Number.isFinite(h)) action = `Deposit due · hold ends in ${h < 1 ? 'under 1h' : `${Math.floor(h)}h`}`;
+    return { ...b, hoursLeft: h, action, urgent: h <= 18 };
+  }).sort((a, b) => (a.hoursLeft - b.hoursLeft) || a.checkInDate.localeCompare(b.checkInDate));
+}
+
 export function completeWarning(item) {
   const o = outstandingOf(item);
   return o > 0 ? `${formatPHP(o)} is still unpaid. Complete anyway?` : null;
@@ -44,7 +75,6 @@ export const rejectReason = (chip, details) => {
 export function listQuery({ status, q, from, to, page } = {}) {
   const p = new URLSearchParams();
   if (status === 'COMPLETED') p.set('completed', '1');
-  else if (status === 'UNPAID') p.set('unpaid', '1');
   else if (status) p.set('status', status);
   if (q) p.set('q', q);
   if (from) p.set('from', from);

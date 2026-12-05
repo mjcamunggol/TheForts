@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { PERMISSIONS } from '../../functions/lib/permissions.js';
 import { visibleTabs, groupPermissions, toggleGroup, needsSignIn, errorText, manilaMonth } from '../../src/admin/lib/portal.js';
 import {
-  stayBadge, payBadge, paidLine, completeWarning, gateAmountError, rejectReason, listQuery,
+  stayBadge, payBadge, paidLine, completeWarning, gateAmountError, rejectReason, listQuery, kindOf, todoOf,
 } from '../../src/admin/lib/bookings.js';
-import { monthGrid, shiftMonth, monthLabel } from '../../src/admin/lib/calendar.js';
+import { monthGrid, shiftMonth, monthLabel, monthBars } from '../../src/admin/lib/calendar.js';
 import { promoSummary, usedLabel } from '../../src/admin/lib/promos.js';
 
 test('portal tabs and permissions', () => {
@@ -33,9 +33,51 @@ test('booking helpers', () => {
   assert.equal(rejectReason('Wrong date', '  Came on Dec 13.  '), 'Wrong date: Came on Dec 13.');
   assert.equal(rejectReason('Other', ''), 'Other');
   assert.equal(rejectReason('Other', 'x'.repeat(600)).length, 500);
-  assert.equal(listQuery({ status: 'UNPAID', q: '', page: 2 }), '?unpaid=1&page=2');
+  assert.equal(listQuery({ status: 'CONFIRMED', q: '', page: 2 }), '?status=CONFIRMED&page=2');
   assert.equal(listQuery({ status: 'COMPLETED' }), '?completed=1');
   assert.equal(listQuery({ status: 'PENDING', q: 'Reyes' }), '?status=PENDING&q=Reyes');
+});
+
+test('booking kinds and the pending to-do list', () => {
+  assert.equal(kindOf({ status: 'CONFIRMED' }), 'booked');
+  assert.equal(kindOf({ status: 'CONFIRMED', completedAt: 'x' }), 'completed');
+  assert.equal(kindOf({ status: 'PENDING', category: 'resort' }), 'reserved');
+  assert.equal(kindOf({ status: 'PENDING', category: 'events' }), 'inquiry');
+  assert.equal(kindOf({ status: 'CANCELLED' }), 'cancelled');
+  const now = Date.parse('2026-12-04T02:00:00Z');
+  const hold = (ref, hours, more = {}) => ({ reference: ref, status: 'PENDING', category: 'resort', checkInDate: '2026-12-09', expiresAt: new Date(now + hours * 36e5).toISOString(), ...more });
+  const todo = todoOf([
+    { reference: 'BOOKED', status: 'CONFIRMED' },
+    { reference: 'EVENT', status: 'PENDING', category: 'events', checkInDate: '2026-12-28', expiresAt: null, money: { priceOverridden: false } },
+    { reference: 'QUOTED', status: 'PENDING', category: 'events', checkInDate: '2026-12-20', expiresAt: null, money: { priceOverridden: true } },
+    hold('LATER', 21.5), hold('SOON', 16), hold('LATE', -1, { overdue: true }), hold('NOW', 0.5),
+  ], now);
+  assert.deepEqual(todo.map((t) => t.reference), ['LATE', 'NOW', 'SOON', 'LATER', 'QUOTED', 'EVENT']);
+  assert.deepEqual(todo.map((t) => t.action), ['Hold ended · confirm or cancel', 'Deposit due · hold ends in under 1h', 'Deposit due · hold ends in 16h',
+    'Deposit due · hold ends in 21h', 'Deposit due', 'Set the event price']);
+  assert.deepEqual(todo.map((t) => t.urgent), [true, true, true, false, false, false]);
+});
+
+test('calendar bars run from check-in to check-out and stack in lanes', () => {
+  const b = (reference, ci, co, more = {}) => ({ reference, status: 'CONFIRMED', checkInDate: ci[0], checkInTime: ci[1], checkOutDate: co[0], checkOutTime: co[1], ...more });
+  const weeks = monthBars('2026-12', [
+    b('A', ['2026-12-02', '14:00'], ['2026-12-03', '12:00']),
+    b('B', ['2026-12-03', '14:00'], ['2026-12-04', '12:00'], { status: 'PENDING', category: 'resort' }),
+    b('X', ['2026-12-03', '08:00'], ['2026-12-03', '17:00'], { status: 'CANCELLED' }),
+    b('C', ['2026-11-29', '14:00'], ['2026-12-01', '12:00']),
+    b('D', ['2026-12-05', '14:00'], ['2026-12-08', '12:00']),
+    b('E', ['2026-12-31', '20:00'], ['2027-01-01', '05:00']),
+  ]);
+  // Dec 1 is a Tuesday: column 1 of week 0.
+  assert.deepEqual(weeks[0].bars.map((x) => [x.ref, x.kind, x.lane, x.from, x.to, x.roundL, x.roundR]), [
+    ['A', 'booked', 0, 2 + 14 / 24, 3.5, true, true],
+    ['B', 'reserved', 1, 3 + 14 / 24, 4.5, true, true],
+    ['C', 'booked', 0, 1, 1.5, false, true],
+    ['D', 'booked', 0, 5 + 14 / 24, 7, true, false],
+  ]);
+  assert.deepEqual(weeks[1].bars.map((x) => [x.ref, x.from, x.to, x.roundL, x.roundR]), [['D', 0, 1.5, false, true]]);
+  assert.equal(weeks[0].lanes, 2); assert.equal(weeks[1].lanes, 1);
+  assert.deepEqual(weeks[4].bars.map((x) => [x.ref, +x.from.toFixed(4), x.to, x.roundR]), [['E', 3.8333, 4, false]]);
 });
 
 test('calendar helpers', () => {

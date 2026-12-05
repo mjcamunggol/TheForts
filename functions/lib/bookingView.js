@@ -68,6 +68,7 @@ export function bookingOut(row, auth, { now = clock.now().toISOString(), full = 
       paymentStatus: row.payment_status,
       outstanding,
       onsiteAddonsTotal: row.onsite_addons_total,
+      priceOverridden: !!row.price_overridden,
     };
     if (full) {
       Object.assign(out.money, {
@@ -79,7 +80,6 @@ export function bookingOut(row, auth, { now = clock.now().toISOString(), full = 
         promoType: row.promo_type,
         promoValue: row.promo_value,
         discountAmount: row.discount_amount,
-        priceOverridden: !!row.price_overridden,
         requiredDeposit: row.required_deposit,
         breakdown: pick(x, ['upgradeTiers', 'excessGuests', 'excessAmount', 'mattressAmount', 'gasAmount', 'extendedAmount']),
       });

@@ -94,8 +94,9 @@ export async function onRequestGet(context) {
   const clause = where.length ? ` WHERE ${where.join(' AND ')}` : '';
   const db = context.env.DB;
   const [rows, total] = await Promise.all([
-    db.prepare(`${BOOKING_SELECT}${clause} ORDER BY b.check_in_date DESC, b.id DESC LIMIT ? OFFSET ?`)
-      .bind(...params, pageSize, (page - 1) * pageSize).all(),
+    // Stays not yet over come first, nearest check-in on top; past stays follow, latest first.
+    db.prepare(`${BOOKING_SELECT}${clause} ORDER BY b.check_out_date < ?, CASE WHEN b.check_out_date >= ? THEN b.check_in_date END, b.check_in_date DESC, b.id DESC LIMIT ? OFFSET ?`)
+      .bind(...params, manilaToday(clock.now()), manilaToday(clock.now()), pageSize, (page - 1) * pageSize).all(),
     db.prepare(`SELECT COUNT(*) AS n FROM bookings b${clause}`).bind(...params).first('n'),
   ]);
   return json({ items: rows.results.map((r) => bookingOut(r, auth, { full: false })), page, pageSize, total });

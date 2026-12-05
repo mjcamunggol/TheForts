@@ -33,4 +33,5 @@ export const needsSignIn = (res) => res.status === 401;
 // Ruling: 403 FORBIDDEN gets the plain text; every other error shows the server's message. Callers handle 401 themselves.
 export const errorText = (res) => (res.status === 403 && res.error.code === 'FORBIDDEN' ? "You don't have permission to do that." : res.error.message);
 
-export const manilaMonth = (d = new Date()) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }).slice(0, 7);
+export const manilaDate = (d = new Date()) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+export const manilaMonth = (d = new Date()) => manilaDate(d).slice(0, 7);

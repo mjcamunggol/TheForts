@@ -39,7 +39,7 @@ test('list filters and pages', async () => {
   let body = await (await get(list, db, '/api/bookings?status=PENDING&pageSize=2', view)).json();
   assert.equal(body.total, 3);
   assert.equal(body.items.length, 2);
-  assert.deepEqual(body.items.map((i) => i.checkInDate), ['2026-12-20', '2026-12-15']);
+  assert.deepEqual(body.items.map((i) => i.checkInDate), ['2026-12-10', '2026-12-15'], 'nearest stay first');
   assert.ok(body.items.every(noMoney), 'no money keys without payments.view');
   body = await (await get(list, db, `/api/bookings?q=${a.reference.toLowerCase()}`, view)).json();
   assert.equal(body.items.length, 1);
@@ -49,6 +49,9 @@ test('list filters and pages', async () => {
     body = await (await get(list, db, `/api/bookings?q=${wild}`, view)).json();
     assert.equal(body.total, 0, `q=${wild} is matched literally`);
   }
+  await db.prepare("UPDATE bookings SET check_in_date = '2026-11-01', check_out_date = '2026-11-02' WHERE id = ?").bind(a.id).run();
+  body = await (await get(list, db, '/api/bookings', view)).json();
+  assert.deepEqual(body.items.map((i) => i.checkInDate), ['2026-12-15', '2026-12-20', '2026-11-01'], 'past stays after upcoming ones');
   await db.prepare("UPDATE bookings SET status = 'EXPIRED' WHERE id = ?").bind(a.id).run();
   body = await (await get(list, db, '/api/bookings?status=EXPIRED', view)).json();
   assert.deepEqual(body.items.map((i) => i.reference), [a.reference]);
@@ -169,6 +172,8 @@ test('completed and unpaid filters', async () => {
     assert.deepEqual(await refs('completed=1', pay), [A, D].sort());
     assert.deepEqual(await refs('unpaid=1', pay), [A, B].sort());
     assert.equal((await refs('completed=', pay)).length, 4);
+    const listed = (await (await get(list, db, '/api/bookings', pay)).json()).items;
+    assert.ok(listed.every((i) => i.money.priceOverridden === false), 'the to-do tells an unpriced event from one awaiting its deposit');
     const view = await staffCookie(db, ['bookings.view'], 'staff2');
     const res = await get(list, db, '/api/bookings?unpaid=1', view);
     assert.equal(res.status, 403);
