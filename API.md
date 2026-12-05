@@ -86,7 +86,7 @@ Permission "Admin" below means the system role (`role.isSystem`).
 | `GET /api/packages` | `site.manage` | none | `{ items }` (inactive included) | |
 | `PUT /api/packages` | `site.manage` | edited prices and content | `{ items }` | 422 `UNKNOWN_PACKAGE` |
 | `GET /api/settings` | `site.manage` | none | `{ items: { key: value } }` | |
-| `PUT /api/settings` | `site.manage` | `{ key, value }` | `{ key, value }` | 422 `UNKNOWN_SETTING`, `USE_PROMOS_ENDPOINT` |
+| `PUT /api/settings` | `site.manage` | `{ key, value }` | `{ key, value }` | 422 `UNKNOWN_SETTING` (incl. `site_photos`), `USE_PROMOS_ENDPOINT`. `rooms`: all 4 room ids; only name (1-200), subtitle, tagline (0-200), capacity (text, 0-200 chars) change. `amenities`: all 6 ids; title (1-80), tag (0-80), description (1-500). `mattress_fees`: `{single,double}` ints 0-10000 |
 | `POST /api/photos/:slot` | `site.manage` | raw JPEG, PNG or WebP bytes, at most 1.5 MB | `{ slot, key, url }` | 404 `NOT_FOUND`, 413 `PHOTO_TOO_LARGE`, 422 `VALIDATION`, 503 `PHOTOS_UNAVAILABLE` |
 | `DELETE /api/photos/:slot` | `site.manage` | none | `{ slot }` (restores the built-in photo; empty slot is a no-op) | 404 `NOT_FOUND`, 503 `PHOTOS_UNAVAILABLE` |
 | `GET /api/promos` | `promos.view` | none | codes (with redeemed flag) and the global switch | |

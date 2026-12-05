@@ -182,3 +182,59 @@ test('PUT accepts what GET returns: round-trip changes only the edited price; un
     assert.equal((await errOf(r)).code, 'VALIDATION');
   }
 });
+
+const storedOf = async (db, key) => JSON.parse((await db.prepare('SELECT config_json FROM site_config WHERE config_key = ?').bind(key).first()).config_json);
+const codeOf = async (res) => { assert.equal(res.status, 422); return (await errOf(res)).code; };
+
+test('rooms PUT changes only the four text fields', async () => {
+  const { db, token } = await setup();
+  const before = (await (await getSet(db, token)).json()).items.rooms;
+  const vista = before.find((r) => r.id === 'room-vista');
+  const sent = before.map((r) => (r.id === 'room-vista' ? { ...r, name: 'THE VISTA SUITE', tierLevel: 9, minPax: 99, beds: [], hack: 1 } : r));
+  assert.equal((await putSet(db, token, 'rooms', sent)).status, 200);
+  const after = await storedOf(db, 'rooms');
+  assert.deepEqual(after.map((r) => r.id), before.map((r) => r.id));
+  const got = after.find((r) => r.id === 'room-vista');
+  assert.equal(got.name, 'THE VISTA SUITE');
+  assert.deepEqual([got.tierLevel, got.minPax, got.beds], [vista.tierLevel, vista.minPax, vista.beds]);
+  assert.equal('hack' in got, false);
+});
+
+test('rooms PUT rejects a missing, duplicate or unknown id, and a 201-character tagline', async () => {
+  const { db, token } = await setup();
+  const rooms = (await (await getSet(db, token)).json()).items.rooms;
+  const cases = [
+    rooms.slice(1),
+    [...rooms.slice(0, 3), rooms[0]],
+    [...rooms.slice(0, 3), { ...rooms[3], id: 'room-nope' }],
+    rooms.map((r, i) => (i === 0 ? { ...r, tagline: 'x'.repeat(201) } : r)),
+  ];
+  for (const c of cases) assert.equal(await codeOf(await putSet(db, token, 'rooms', c)), 'VALIDATION');
+});
+
+test('amenities PUT stores title/tag/description only; rejects 5 items, unknown id, an 81-character title or a 501-character description', async () => {
+  const { db, token } = await setup();
+  const items = (await (await getSet(db, token)).json()).items.amenities;
+  assert.equal((await putSet(db, token, 'amenities', items.map((a) => ({ ...a, title: 'New', extra: 1 })))).status, 200);
+  const stored = await storedOf(db, 'amenities');
+  assert.deepEqual(stored[0], { id: items[0].id, title: 'New', tag: items[0].tag, description: items[0].description });
+  const cases = [
+    items.slice(1),
+    items.map((a, i) => (i === 0 ? { ...a, id: 'amenity-nope' } : a)),
+    items.map((a, i) => (i === 0 ? { ...a, title: 'x'.repeat(81) } : a)),
+    items.map((a, i) => (i === 0 ? { ...a, description: 'x'.repeat(501) } : a)),
+  ];
+  for (const c of cases) assert.equal(await codeOf(await putSet(db, token, 'amenities', c)), 'VALIDATION');
+});
+
+test('mattress_fees PUT: {single:175,double:250} ok; -1, 10001, 1.5, "150" rejected', async () => {
+  const { db, token } = await setup();
+  assert.equal((await putSet(db, token, 'mattress_fees', { single: 175, double: 250, x: 1 })).status, 200);
+  assert.deepEqual(await storedOf(db, 'mattress_fees'), { single: 175, double: 250 });
+  for (const bad of [-1, 10001, 1.5, '150']) assert.equal(await codeOf(await putSet(db, token, 'mattress_fees', { single: bad, double: 200 })), 'VALIDATION');
+});
+
+test('site_photos cannot be written through settings', async () => {
+  const { db, token } = await setup();
+  assert.equal(await codeOf(await putSet(db, token, 'site_photos', { 'room-vista': 'x' })), 'UNKNOWN_SETTING');
+});

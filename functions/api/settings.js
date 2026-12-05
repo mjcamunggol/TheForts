@@ -6,6 +6,7 @@ import { clientIp, requirePermission } from '../lib/guard.js';
 import { logStmt } from '../lib/activity.js';
 import { clock } from '../lib/clock.js';
 import { isDateKey } from '../lib/dates.js';
+import { ROOM_IDS, AMENITY_IDS } from '../lib/sitePhotos.js';
 
 const bad = (message, field = 'value') => new ApiError(422, 'VALIDATION', message, { field });
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -58,6 +59,45 @@ function posCatalog(x) {
   });
 }
 
+// x must hold exactly the given ids (any order); returns them keyed by id.
+function byExactIds(x, ids, what) {
+  if (!Array.isArray(x) || x.length !== ids.length) throw bad(`value must list exactly the ${ids.length} ${what}`);
+  const map = new Map();
+  for (const it of x) {
+    if (!isObject(it) || !ids.includes(it.id) || map.has(it.id)) throw bad(`each of the ${what} must appear exactly once`, 'id');
+    map.set(it.id, it);
+  }
+  return map;
+}
+
+// Only the four text fields are editable; everything else stays as stored.
+function rooms(x, prev) {
+  if (!Array.isArray(prev)) throw bad('Rooms are not set up');
+  const sent = byExactIds(x, ROOM_IDS, 'rooms');
+  return prev.map((r) => {
+    const n = sent.get(r.id);
+    return { ...r,
+      name: v.string(n.name, 'name', { max: 200 }),
+      subtitle: v.string(n.subtitle, 'subtitle', { min: 0, max: 200 }),
+      tagline: v.string(n.tagline, 'tagline', { min: 0, max: 200 }),
+      capacity: v.string(n.capacity, 'capacity', { min: 0, max: 200 }) };
+  });
+}
+
+function amenities(x) {
+  const sent = byExactIds(x, AMENITY_IDS, 'amenities');
+  return AMENITY_IDS.map((id) => {
+    const a = sent.get(id);
+    return { id, title: v.string(a.title, 'title', { max: 80 }), tag: v.string(a.tag, 'tag', { min: 0, max: 80 }),
+      description: v.string(a.description, 'description', { max: 500 }) };
+  });
+}
+
+function mattressFees(x) {
+  if (!isObject(x)) throw bad('value must be an object');
+  return { single: v.int(x.single, 'single', { min: 0, max: 10000 }), double: v.int(x.double, 'double', { min: 0, max: 10000 }) };
+}
+
 const VALIDATORS = {
   pos_catalog: posCatalog,
   room_upgrade_rate: (x) => v.int(x, 'value', { min: 0, max: 100000 }),
@@ -65,7 +105,9 @@ const VALIDATORS = {
   room_tiers: roomTiers,
   banner: strMap,
   payment_accounts: strMap,
-  rooms: array,
+  rooms,
+  amenities,
+  mattress_fees: mattressFees,
   faqs: array,
 };
 
@@ -85,11 +127,10 @@ export async function onRequestPut(context) {
   const key = v.string(body.key, 'key', { max: 60 });
   if (key === 'promo_system_enabled') throw new ApiError(422, 'USE_PROMOS_ENDPOINT', 'Use the promos endpoint for this setting.');
   if (!Object.hasOwn(VALIDATORS, key)) throw new ApiError(422, 'UNKNOWN_SETTING', `Unknown setting: ${key}`, { key });
-  const value = VALIDATORS[key](body.value);
+  const prev = await db.prepare('SELECT config_json FROM site_config WHERE config_key = ?').bind(key).first();
+  const value = VALIDATORS[key](body.value, prev ? JSON.parse(prev.config_json) : null);
   const text = JSON.stringify(value);
   if (text.length > 32768) throw bad('value must be at most 32 KB');
-
-  const prev = await db.prepare('SELECT config_json FROM site_config WHERE config_key = ?').bind(key).first();
   await db.batch([
     // is_public 0 only applies to a brand-new key; existing rows keep their flag.
     db.prepare(
