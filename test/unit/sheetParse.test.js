@@ -71,3 +71,8 @@ test('extractPaymentRef', () => {
   assert.equal(extractPaymentRef('Special Notes: bring towels'), null);
   assert.equal(extractPaymentRef(''), null);
 });
+
+test('readSheetRecords refuses a header row that lacks expected columns', () => {
+  const header = SHEET_COLUMNS.map((c) => (c === 'Notes' ? 'Special Notes' : c));
+  assert.throws(() => readSheetRecords(csv([header, row('FORTS-900001')]), 'main.csv'), /main.csv: header row lacks Notes/);
+});

@@ -50,7 +50,8 @@ export function readSheetRecords(text, file) {
     const keys = rows[0].map(headerKey);
     index = SHEET_COLUMNS.map((c) => keys.indexOf(headerKey(c)));
     const missing = SHEET_COLUMNS.filter((_, i) => index[i] < 0);
-    if (missing.length) warnings.push(`${file}: header lacks ${missing.join(', ')}; those cells read as blank`);
+    // A renamed column would otherwise import every row with that field blank, silently.
+    if (missing.length) throw new Error(`${file}: header row lacks ${missing.join(', ')} (rename the column in the export, or update SHEET_COLUMNS)`);
     data = rows.slice(1);
   }
   const records = data.map((r) => ({

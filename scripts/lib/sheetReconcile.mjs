@@ -70,7 +70,9 @@ export function reconcile(plan, d1, { sample = 20, seed = Date.now() } = {}) {
   });
 
   const ok = countRows.every(([, a, b]) => a === b) && sums.every(([, a, b]) => a === b)
-    && !missing.length && !v2Owned.length && !extra.length && !diffs.length;
+    && !missing.length && !v2Owned.length && !extra.length && !diffs.length
+    // A planned block nobody holds is an import defect; one held by another booking is a conflict for the owner to resolve.
+    && !slotIssues.some(([, , heldBy]) => heldBy === '(free)');
   const report = [
     '# Sheet vs D1 reconcile',
     ok ? '**Result: matches.**' : '**Result: differences found — see below.**',

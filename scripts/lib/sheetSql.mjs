@@ -7,13 +7,14 @@ import { q } from './cli.mjs';
 export const MIGRATED_NOTE_PREFIX = 'Imported from Google Sheet';
 const MIGRATED = `internal_notes LIKE '${MIGRATED_NOTE_PREFIX}%'`;
 const lit = (v) => (typeof v === 'number' ? String(v) : q(v));
-const isLive = (status) => status === 'PENDING' || status === 'CONFIRMED';
+// v2 clears the gatepass code on cancel, expiry and complete, so only open bookings keep one.
+const holdsGatepass = (r) => (r.status === 'PENDING' || r.status === 'CONFIRMED') && !r.completedAt;
 
-function bookingColumns(r, now) {
+function bookingColumns(r, now, scrubContact) {
   return {
     reference: r.reference, status: r.status, category: r.category, package_id: r.packageId, time_slot: r.timeSlot,
     check_in_date: r.checkInDate, check_out_date: r.checkOutDate, check_in_time: r.checkInTime, check_out_time: r.checkOutTime,
-    nights: r.nights, guest_name: r.guestName, guest_email: r.guestEmail, guest_phone: r.guestPhone, guest_count: r.guestCount,
+    nights: r.nights, guest_name: r.guestName, guest_email: scrubContact ? null : r.guestEmail, guest_phone: r.guestPhone, guest_count: r.guestCount,
     customer_remarks: r.customerRemarks,
     internal_notes: `${MIGRATED_NOTE_PREFIX} (original status ${r.sheetStatus}, ${r.file} line ${r.line})`,
     extras_json: '{}', base_amount: r.totalRate, original_price: r.totalRate, discount_amount: 0, final_price: r.totalRate,
@@ -23,42 +24,51 @@ function bookingColumns(r, now) {
   };
 }
 
-function rowSql(r, now) {
-  const cols = bookingColumns(r, now);
+// Per row: [booking + gatepass, slot release, slot claims, payment + log]. buildImportSql emits every row's slot release
+// before any slot claim, so a block passing from one migrated booking to another lands whatever order the rows are in.
+function rowSql(r, now, scrubContact) {
+  const cols = bookingColumns(r, now, scrubContact);
   const names = Object.keys(cols);
   const ref = q(r.reference);
   const mine = `FROM bookings WHERE reference = ${ref} AND ${MIGRATED}`;
-  const out = [
+  const head = [
     `INSERT INTO bookings (${names.join(', ')}) VALUES (${names.map((n) => lit(cols[n])).join(', ')})
   ON CONFLICT(reference) DO UPDATE SET ${names.filter((n) => n !== 'reference' && n !== 'created_at').map((n) => `${n} = excluded.${n}`).join(', ')}
   WHERE bookings.${MIGRATED};`,
-    // The gatepass code is the reference (P4-D1); cancelled/expired bookings hold none. Set apart from the INSERT so a
-    // reference owned by a v2 booking hits the reference conflict, not the gatepass_code UNIQUE index.
-    isLive(r.status)
+    // The gatepass code is the reference (P4-D1). Set apart from the INSERT so a reference owned by a v2 booking hits
+    // the reference conflict, not the gatepass_code UNIQUE index.
+    holdsGatepass(r)
       ? `UPDATE bookings SET gatepass_code = reference, gatepass_issued_at = COALESCE(gatepass_issued_at, created_at) WHERE reference = ${ref} AND ${MIGRATED};`
       : `UPDATE bookings SET gatepass_code = NULL WHERE reference = ${ref} AND ${MIGRATED};`,
-    `DELETE FROM booking_slots WHERE booking_id = (SELECT id ${mine});`,
-    ...r.slotKeys.map((k) => `INSERT OR IGNORE INTO booking_slots (slot_date, block, booking_id) SELECT ${q(k.slice(0, 10))}, ${q(k.slice(11))}, id ${mine};`),
   ];
+  const release = `DELETE FROM booking_slots WHERE booking_id = (SELECT id ${mine});`;
+  const claims = r.slotKeys.map((k) => `INSERT OR IGNORE INTO booking_slots (slot_date, block, booking_id) SELECT ${q(k.slice(0, 10))}, ${q(k.slice(11))}, id ${mine};`);
+  const tail = [];
   const key = q(`migrated:${r.reference}`);
-  out.push(r.amountPaid > 0
+  tail.push(r.amountPaid > 0
     ? `INSERT INTO payments (booking_id, idempotency_key, kind, amount, method, reference, paid_on, notes, created_at)
   SELECT id, ${key}, 'PAYMENT', ${r.amountPaid}, 'MIGRATED', ${q(r.paymentRef)}, ${q(manilaToday(new Date(r.createdAt)))}, 'assumed from Sheet status', ${q(now)} ${mine}
   ON CONFLICT(idempotency_key) DO UPDATE SET amount = excluded.amount, reference = excluded.reference;`
     : `DELETE FROM payments WHERE idempotency_key = ${key};`);
   const details = q(JSON.stringify({ sheetStatus: r.sheetStatus, file: r.file, line: r.line }));
-  out.push(`INSERT INTO activity_log (booking_id, entity_type, entity_id, action, actor_label, details_json, created_at)
+  tail.push(`INSERT INTO activity_log (booking_id, entity_type, entity_id, action, actor_label, details_json, created_at)
   SELECT id, 'booking', reference, 'MIGRATED', 'import-sheet script', ${details}, ${q(now)} ${mine}
   AND NOT EXISTS (SELECT 1 FROM activity_log a WHERE a.action = 'MIGRATED' AND a.booking_id = bookings.id);`);
-  return out.join('\n');
+  return [head.join('\n'), release, claims, tail.join('\n')];
 }
 
-export function buildImportSql(plan, { now }) {
+export function buildImportSql(plan, { now, scrubContact = false }) {
   const at = now.toISOString();
+  const parts = plan.rows.map((r) => rowSql(r, at, scrubContact));
   return [
     `-- The Forts: Google Sheet import (Plan 7a), generated ${at}. ${plan.rows.length} bookings.`,
-    '-- Safe to apply more than once: upserts keyed by reference; rows not created by this import are never changed.',
-    ...plan.rows.map((r) => rowSql(r, at)),
+    '-- Re-applying before go-live is safe: upserts keyed by reference; bookings created in v2 are never changed.',
+    '-- Never apply after the cutover: it would overwrite changes staff made in v2 to imported bookings.',
+    ...(scrubContact ? ['-- Rehearsal copy: guest emails left empty, so no environment can email real guests from it.'] : []),
+    ...parts.map((p) => p[0]),
+    ...parts.map((p) => p[1]),
+    ...parts.flatMap((p) => p[2]),
+    ...parts.map((p) => p[3]),
     '',
   ].join('\n');
 }

@@ -41,7 +41,8 @@ test('import creates one booking, payment and log row per reference', async () =
       [r.status, r.packageId, r.checkInDate, r.checkOutDate, r.nights, r.totalRate, r.totalRate, r.totalRate, 0,
         r.deposit, r.amountPaid, r.paymentStatus, r.guestName, r.completedAt, r.expiresAt, 'WEBSITE'], r.reference);
     assert.ok(b.internal_notes.startsWith(`${MIGRATED_NOTE_PREFIX} (original status ${r.sheetStatus}, sample.csv line ${r.line})`), r.reference);
-    assert.equal(b.gatepass_code, ['CANCELLED', 'EXPIRED'].includes(r.status) ? null : r.reference, r.reference);
+    const live = ['PENDING', 'CONFIRMED'].includes(r.status) && !r.completedAt; // v2 clears the code on cancel, expiry and complete
+    assert.equal(b.gatepass_code, live ? r.reference : null, r.reference);
   }
   const pay = await one(db, "SELECT * FROM payments WHERE idempotency_key = 'migrated:FORTS-900003'");
   assert.deepEqual([pay.amount, pay.method, pay.kind, pay.reference, pay.notes, pay.paid_on], [7999, 'MIGRATED', 'PAYMENT', '1234567890123', 'assumed from Sheet status', '2026-11-20']);
@@ -99,4 +100,26 @@ test('plan report lists conflicts and unparseable rows and contains no guest nam
   assert.match(report, /\| CONFIRMED \| 5 \|/);
   assert.match(report, /TotalRate.*44,298/);
   assert.doesNotMatch(report, /Sample|Copy/);
+});
+
+test('re-import moves a block from one migrated booking to another even when the new holder comes first in the file', async () => {
+  const db = createTestDb();
+  const head = FIXTURE.split('\n')[0];
+  const a = (status) => `FORTS-900101,11/21/2026 10:00:00,${status},resort,day-tour,Day Tour,12/20/2026,12/20/2026,12/20/2026,A Sample,a@example.com,09171230101,5,4500,2250,`;
+  const b = 'FORTS-900102,11/22/2026 10:00:00,Booked,resort,day-tour,Day Tour,12/20/2026,12/20/2026,12/20/2026,B Sample,b@example.com,09171230102,5,4500,2250,';
+  await apply(db, [head, b, a('Booked')].join('\n'));
+  assert.deepEqual(await slotsOf(db, 'FORTS-900101'), ['2026-12-20:AM', '2026-12-20:PM']);
+  assert.deepEqual(await slotsOf(db, 'FORTS-900102'), []);
+  await apply(db, [head, b, a('Canceled')].join('\n'));
+  assert.deepEqual(await slotsOf(db, 'FORTS-900101'), []);
+  assert.deepEqual(await slotsOf(db, 'FORTS-900102'), ['2026-12-20:AM', '2026-12-20:PM']);
+});
+
+test('scrubContact leaves guest emails empty for a rehearsal on preview', async () => {
+  const db = createTestDb();
+  const p = await planOf(db);
+  await db.exec(buildImportSql(p, { now: NOW, scrubContact: true }));
+  assert.equal(await count(db, 'SELECT 1 FROM bookings WHERE guest_email IS NOT NULL'), 0);
+  assert.equal((await bookingOf(db, 'FORTS-900003')).guest_phone, '09171230003');
+  assert.match(buildImportSql(p, { now: NOW, scrubContact: true }), /guest emails left empty/);
 });

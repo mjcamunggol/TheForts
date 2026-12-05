@@ -82,3 +82,11 @@ test('a migrated booking no longer in the export is reported', async () => {
   assert.equal(ok, false);
   assert.match(report, /## In D1 but not in this export[\s\S]*FORTS-900006/);
 });
+
+test('a planned time slot that nobody holds fails the check', async () => {
+  const { db, plan } = await imported();
+  await db.exec("DELETE FROM booking_slots WHERE slot_date = '2026-12-20'");
+  const { ok, report } = reconcile(plan, await readD1(db), { sample: 20, seed: 7 });
+  assert.equal(ok, false);
+  assert.match(report, /| FORTS-900001 | 2026-12-20:AM | (free) |/);
+});
