@@ -1,0 +1,13 @@
+BookingID,Timestamp,Status,Category,PackageID,PackageName,CheckInDate,CheckOutDate,OccupiedDates,GuestName,GuestEmail,GuestPhone,GuestCount,TotalRate,DownPayment50,Notes
+FORTS-900001,12/5/2026 10:00:00,Reserved,resort,day-tour,Day Tour,12/20/2026,12/20/2026,12/20/2026,Ana Sample,ana@example.com,09171230001,10,"₱4,500.00","₱2,250.00",
+FORTS-900002,12/1/2026 10:00:00,Reserved,resort,day-tour,Day Tour,12/21/2026,12/21/2026,12/21/2026,Ben Sample,ben@example.com,09171230002,8,4500,2250,
+FORTS-900003,11/20/2026 9:00:00,Booked,resort,overnight-family,22-Hr Overnight,12/24/2026,12/26/2026,"12/24/2026, 12/25/2026",Cora Sample,cora@example.com,09171230003,8,15998,7999,"Paid. GCash Ref: 1234567890123
+Special Notes: early check-in please"
+FORTS-900004,11/1/2026 8:00:00,Done,resort,night-tour,Night Tour,11/15/2026,11/16/2026,11/15/2026,Dan Sample,dan@example.com,09171230004,12,7000,3500,
+FORTS-900005,11/25/2026 12:00:00,Inquiry,events,event-birthday,Birthday Event,1/10/2027,1/10/2027,1/10/2027,Eva Sample,eva@example.com,09171230005,60,Custom Quote,,Birthday for 60
+FORTS-900006,11/10/2026 8:00:00,Canceled,resort,day-tour,Day Tour,12/22/2026,12/22/2026,12/22/2026,Fe Sample,not-an-email,12345,ten,3000,1500,
+FORTS-900007,11/21/2026 10:00:00,Booked,staycation,staycation-vista,The Vista,12/30/2026,12/31/2026,12/30/2026,Gil Sample,gil@example.com,09171230007,3,2800,1400,
+FORTS-900008,11/22/2026 10:00:00,Booked,staycation,staycation-cozy-den,The Cozy Den,12/30/2026,12/31/2026,12/30/2026,Hana Sample,hana@example.com,09171230008,2,2000,1000,
+FORTS-900009,11/23/2026 10:00:00,Booked,resort,bogus,Mystery,12/29/2026,12/29/2026,12/29/2026,Ivo Sample,ivo@example.com,09171230009,5,1000,500,
+FORTS-900010,11/24/2026 10:00:00,Booked,resort,day-tour,Day Tour,12/28/2026,12/28/2026,12/28/2026,Old Copy,old@example.com,09171230010,5,4500,2250,
+FORTS-900010,11/24/2026 10:00:00,Booked,resort,day-tour,Day Tour,12/28/2026,12/28/2026,12/28/2026,New Copy,new@example.com,09171230010,5,4500,2250,
