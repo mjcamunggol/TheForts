@@ -14,7 +14,7 @@ Use a phone for most of this. Keep one Admin account and one non-Admin staff acc
    Expected: you have a written or saved copy of all of these. You will need them in steps 23–25.
 
 ## Open the tab
-2. Sign in as Admin. Tap the **Site builder** tab in the portal menu.
+2. Sign in as Admin. Tap the **Website Builder (Live CMS)** tab in the portal menu.
    Expected: the page heading reads "Live Website Content & Rate Builder". You see the sections "Top Announcement Bar & Upgrade Rate", "Photos & Text" and "Packages, Rates & Guest Capacities".
 
 ## Photos: replace
@@ -61,17 +61,17 @@ Use a phone for most of this. Keep one Admin account and one non-Admin staff acc
     Expected: the mattress labels show 175 and 225.
     Then pick **Day Tour** and open the house rules. Expected: the house rules show Day Tour extra-guest fee of 160 per head, and Night Tour extra-guest fee still at 200.
 16. On the booking form with **Day Tour** picked, add an extra hour and a gas fee add-on.
-    Expected: the on-page estimate changes when you pick these, showing the new extra hour (300) and gas fee (100). Note: the house rules and the chatbot still say ₱500 per extra hour, and the room upgrade +₱1,000 and LPG +₱400 text is also fixed. That text is not linked to these settings yet, so a mismatch there is expected, not a failure.
+    Expected: the on-page estimate changes when you pick these, showing the new extra hour (300) and gas fee (100). Note: the house rules, FAQs and chatbot take their extra-hour (₱500) and LPG (₱400) prices from the 22-Hour Overnight package, so editing only Day Tour leaves them unchanged. That is expected, not a failure. Two bits of wording are plain text you edit by hand, and do not follow any price setting: the Kitchen amenity's "+₱400/night" (Tag and Description) and each package's "Upgradeable at +₱1,000/tier" line.
 17. On the booking form with **22-Hour Overnight** picked, add two mattresses and look at the price shown in the estimate.
     Expected: the estimate includes 175 and 225 per mattress. Do NOT submit the booking. Submitting creates a real reservation hold. Compare the estimate with the server quote only if the form shows one without submitting.
 18. Open the add-ons FAQ.
     Expected: it states the mattress prices 175 and 225.
 19. Open the chatbot. Ask "How much is an extra mattress?" and then "How much is an extra guest on Day Tour?"
-    Expected: the answers state 175 and 225 for mattresses and 160 for the Day Tour extra guest. They do not show the old 150, 200 or 150-per-head figures.
+    Expected: the answers state 175 and 225 for mattresses and 160 for the Day Tour extra guest. They do not show the old 150, 200 or 150-per-head figures. Without a Gemini key the chatbot gives built-in answers, and the second question may get the general package list instead; that answer shows no extra-guest fee, which is fine as long as no old figure appears.
 
 ## Staff account check
 20. Sign out. Sign in with a non-Admin staff account.
-    Expected: the **Site builder** tab does not appear in the portal menu.
+    Expected: the **Website Builder (Live CMS)** tab does not appear in the portal menu.
 21. Sign out of the staff account and sign in as Admin again for the restore steps.
 
 ## Restore the originals

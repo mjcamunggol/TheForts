@@ -41,7 +41,7 @@ function PhotoCard({ slot, title, builtIn, sitePhotos, busySlot, onReplace, onRe
 const field = (label, value, onChange, max) => (
   <div key={label}>
     <label className="block text-[10px] font-bold text-slate-500">{label}</label>
-    <input type="text" maxLength={max} value={value ?? ''} onChange={(e) => onChange(e.target.value)} className={inputCls} />
+    <input type="text" aria-label={label} maxLength={max} value={value ?? ''} onChange={(e) => onChange(e.target.value)} className={inputCls} />
   </div>
 );
 
@@ -78,7 +78,7 @@ export default function BuilderPhotos({ settings, setSettings, photos, onReplace
               {field('Tag', a.tag, (v) => patch('amenities', a.id, { tag: v }), 80)}
               <div>
                 <label className="block text-[10px] font-bold text-slate-500">Description</label>
-                <textarea rows={3} maxLength={500} value={a.description ?? ''} onChange={(e) => patch('amenities', a.id, { description: e.target.value })} className={inputCls} />
+                <textarea aria-label="Description" rows={3} maxLength={500} value={a.description ?? ''} onChange={(e) => patch('amenities', a.id, { description: e.target.value })} className={inputCls} />
               </div>
             </PhotoCard>
           );

@@ -1516,6 +1516,7 @@ export default function App() {
                                   <div className="flex items-center gap-2">
                                     <button
                                       type="button"
+                                      aria-label="Remove an extra single mattress"
                                       onClick={() =>
                                         setExtraSingleMattresses((m) => Math.max(0, m - 1))
                                       }
@@ -1528,6 +1529,7 @@ export default function App() {
                                     </span>
                                     <button
                                       type="button"
+                                      aria-label="Add an extra single mattress"
                                       onClick={() =>
                                         setExtraSingleMattresses((m) =>
                                           Math.min(MAX_EXTRA_MATTRESSES, m + 1)
@@ -1545,6 +1547,7 @@ export default function App() {
                                   <div className="flex items-center gap-2">
                                     <button
                                       type="button"
+                                      aria-label="Remove an extra double mattress"
                                       onClick={() =>
                                         setExtraDoubleMattresses((m) => Math.max(0, m - 1))
                                       }
@@ -1557,6 +1560,7 @@ export default function App() {
                                     </span>
                                     <button
                                       type="button"
+                                      aria-label="Add an extra double mattress"
                                       onClick={() =>
                                         setExtraDoubleMattresses((m) =>
                                           Math.min(MAX_EXTRA_MATTRESSES, m + 1)

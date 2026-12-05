@@ -136,6 +136,7 @@ export default function BuilderTab({ onSignedOut, flash }) {
             <label className="block text-xs font-bold text-slate-600 mb-1">Main Highlight Text</label>
             <input
               type="text"
+              aria-label="Main Highlight Text"
               value={settings.banner?.highlight || ''}
               onChange={(e) => setSettings({ ...settings, banner: { ...settings.banner, highlight: e.target.value } })}
               className={inputCls}
@@ -145,6 +146,7 @@ export default function BuilderTab({ onSignedOut, flash }) {
             <label className="block text-xs font-bold text-slate-600 mb-1">Room Upgrade Fee Per Tier Per Night (PHP)</label>
             <input
               type="number"
+              aria-label="Room Upgrade Fee Per Tier Per Night (PHP)"
               value={settings.room_upgrade_rate ?? 1000}
               onChange={(e) => setSettings({ ...settings, room_upgrade_rate: Number(e.target.value || 0) })}
               className={`${inputCls} font-bold`}
@@ -155,6 +157,7 @@ export default function BuilderTab({ onSignedOut, flash }) {
               <label className="block text-xs font-bold text-slate-600 mb-1">{label}</label>
               <input
                 type="number"
+                aria-label={label}
                 value={settings.mattress_fees[k]}
                 onChange={(e) => setSettings({ ...settings, mattress_fees: { ...settings.mattress_fees, [k]: Number(e.target.value || 0) } })}
                 className={`${inputCls} font-bold`}
@@ -170,6 +173,7 @@ export default function BuilderTab({ onSignedOut, flash }) {
               <label className="block text-xs font-bold text-slate-600 mb-1">GCash #</label>
               <input
                 type="text"
+                aria-label="GCash number"
                 value={pay.gcashNumber || ''}
                 onChange={(e) => setPay({ gcashNumber: e.target.value, gcashCopyValue: e.target.value.replace(/\D/g, '') })}
                 className={payInput}
@@ -179,6 +183,7 @@ export default function BuilderTab({ onSignedOut, flash }) {
               <label className="block text-xs font-bold text-slate-600 mb-1">BDO #</label>
               <input
                 type="text"
+                aria-label="BDO account number"
                 value={pay.bdoNumber || ''}
                 onChange={(e) => setPay({ bdoNumber: e.target.value, bdoCopyValue: e.target.value.replace(/\D/g, '') })}
                 className={payInput}
@@ -198,6 +203,7 @@ export default function BuilderTab({ onSignedOut, flash }) {
             <div key={pkg.id} className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E6DBC8] space-y-2.5 text-xs">
               <input
                 type="text"
+                aria-label="Package name"
                 value={pkg.name}
                 onChange={(e) => setPkg(idx, { name: e.target.value })}
                 className="w-full font-bold text-sm text-[#0B3553] bg-white px-3 py-1.5 rounded-lg border border-slate-200"
@@ -206,7 +212,7 @@ export default function BuilderTab({ onSignedOut, flash }) {
                 {[['timeLabel', 'Time label'], ['paxLabel', 'Guests label']].map(([k, label]) => (
                   <div key={k}>
                     <label className="block text-[10px] font-bold text-slate-500">{label}</label>
-                    <input type="text" value={pkg[k] ?? ''} onChange={(e) => setPkg(idx, { [k]: e.target.value })} className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600" />
+                    <input aria-label={`${pkg.name}: ${label}`} type="text" value={pkg[k] ?? ''} onChange={(e) => setPkg(idx, { [k]: e.target.value })} className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600" />
                   </div>
                 ))}
               </div>
@@ -215,22 +221,22 @@ export default function BuilderTab({ onSignedOut, flash }) {
                 <div className="grid grid-cols-3 gap-2">
                   <div>
                     <label className="block text-[10px] font-bold text-slate-500">Weekday ₱</label>
-                    <input type="number" value={pkg.weekdayRate} onChange={(e) => setPkg(idx, { weekdayRate: Number(e.target.value) })} className={pkgNum} />
+                    <input aria-label={`${pkg.name}: Weekday ₱`} type="number" value={pkg.weekdayRate} onChange={(e) => setPkg(idx, { weekdayRate: Number(e.target.value) })} className={pkgNum} />
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold text-slate-500">Wknd/Hol ₱</label>
-                    <input type="number" value={pkg.weekendRate} onChange={(e) => setPkg(idx, { weekendRate: Number(e.target.value) })} className={pkgNum} />
+                    <input aria-label={`${pkg.name}: Wknd/Hol ₱`} type="number" value={pkg.weekendRate} onChange={(e) => setPkg(idx, { weekendRate: Number(e.target.value) })} className={pkgNum} />
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold text-slate-500">Max Pax</label>
-                    <input type="number" value={pkg.maxPax} onChange={(e) => setPkg(idx, { maxPax: Number(e.target.value) })} className={pkgNum} />
+                    <input aria-label={`${pkg.name}: Max Pax`} type="number" value={pkg.maxPax} onChange={(e) => setPkg(idx, { maxPax: Number(e.target.value) })} className={pkgNum} />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {[['minPax', 'Min Pax'], ['excessFeePerHead', 'Excess ₱/head'], ['extendedHourRate', 'Extra hour ₱'], ['gasFeeOption', 'Gas fee ₱']].map(([k, label]) => (
                     <div key={k}>
                       <label className="block text-[10px] font-bold text-slate-500">{label}</label>
-                      <input type="number" value={pkg[k] ?? ''} onChange={(e) => setPkg(idx, { [k]: Number(e.target.value) })} className={pkgNum} />
+                      <input aria-label={`${pkg.name}: ${label}`} type="number" value={pkg[k] ?? ''} onChange={(e) => setPkg(idx, { [k]: Number(e.target.value) })} className={pkgNum} />
                     </div>
                   ))}
                 </div>
@@ -238,6 +244,7 @@ export default function BuilderTab({ onSignedOut, flash }) {
               )}
               <input
                 type="text"
+                aria-label={`${pkg.name}: included rooms text`}
                 value={pkg.includedRooms ?? ''}
                 onChange={(e) => setPkg(idx, { includedRooms: e.target.value })}
                 className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600"
