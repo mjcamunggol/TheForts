@@ -66,19 +66,19 @@ export default function SignIn({ onDone, onSignedOut, notice = '', mustChangePas
 
         {step === 'login' && (
           <>
-            <div>
-              <label className={label}>Username</label>
+            <label className="block">
+              <span className={label}>Username</span>
               <input type="text" required autoComplete="username" value={f.username} onChange={set('username')} className={input} />
-            </div>
-            <div>
-              <label className={label}>Password</label>
+            </label>
+            <label className="block">
+              <span className={label}>Password</span>
               <input type="password" required autoComplete="current-password" value={f.password} onChange={set('password')} className={input} />
-            </div>
+            </label>
           </>
         )}
         {step === '2fa' && (
-          <div>
-            <label className={label}>{recovery ? 'Recovery code' : '6-digit code'}</label>
+          <label className="block">
+            <span className={label}>{recovery ? 'Recovery code' : '6-digit code'}</span>
             <input
               type="text"
               required
@@ -89,22 +89,22 @@ export default function SignIn({ onDone, onSignedOut, notice = '', mustChangePas
               onChange={set('code')}
               className={`${input} font-mono text-center tracking-widest`}
             />
-          </div>
+          </label>
         )}
         {step === 'change' && (
           <>
-            <div>
-              <label className={label}>Current password</label>
+            <label className="block">
+              <span className={label}>Current password</span>
               <input type="password" required autoComplete="current-password" value={f.current} onChange={set('current')} className={input} />
-            </div>
-            <div>
-              <label className={label}>New password</label>
+            </label>
+            <label className="block">
+              <span className={label}>New password</span>
               <input type="password" required autoComplete="new-password" value={f.next} onChange={set('next')} className={input} />
-            </div>
-            <div>
-              <label className={label}>Confirm new password</label>
+            </label>
+            <label className="block">
+              <span className={label}>Confirm new password</span>
               <input type="password" required autoComplete="new-password" value={f.confirm} onChange={set('confirm')} className={input} />
-            </div>
+            </label>
           </>
         )}
 
