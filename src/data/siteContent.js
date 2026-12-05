@@ -115,7 +115,7 @@ export const STAYCATION_POLICIES_PDF = [
     title: 'Guest Capacity & Excess Head Fees',
     icon: Users,
     items: [
-      'Only registered guests are allowed. Additional guests beyond package max capacity: ₱150/head (Day Tour) or ₱200/head per night (Night Tour & 22-Hr Overnight).',
+      'Only registered guests are allowed. Additional guests beyond package max capacity: {excessDay}/head (Day Tour) or {excessNight}/head per night (Night Tour & 22-Hr Overnight).',
       'Events Venue Rental accommodates 31–100+ guests under a customized event quotation.'
     ]
   },
@@ -267,7 +267,7 @@ export const FAQS_DATA = [
   {
     question: 'How many nights can we book, and what are the add-on prices?',
     answer:
-      'Overnight exclusive stays can be booked for up to 3 Days & 2 Nights. Optional add-ons include Kitchen LPG cooking (+₱400/night), Extra Single Mattress (+₱150/night), Extra Double Mattress (+₱200/night), Pool Floater (+₱75 + ₱100 refundable deposit), Ice Box (₱210), Ice Pack (₱35), and Charcoal (₱20).'
+      'Overnight exclusive stays can be booked for up to 3 Days & 2 Nights. Optional add-ons include Kitchen LPG cooking (+₱400/night), Extra Single Mattress (+{mattressSingle}/night), Extra Double Mattress (+{mattressDouble}/night), Pool Floater (+₱75 + ₱100 refundable deposit), Ice Box (₱210), Ice Pack (₱35), and Charcoal (₱20).'
   },
   {
     question: 'How do I confirm my 24-hour reservation hold?',

@@ -12,6 +12,7 @@ import {
   DEFAULT_PROMO_CODES,
 } from '../src/data/siteContent.js';
 import { PACKAGE_DISPLAY_KEYS } from '../functions/lib/catalog.js';
+import { fillPrices } from '../functions/lib/priceText.js';
 
 const OUT = fileURLToPath(new URL('../db/migrations/0002_catalog_seed.sql', import.meta.url));
 
@@ -95,7 +96,7 @@ export function buildCatalogSeedSql() {
   ];
   for (const [key, value] of config) {
     lines.push(
-      insert('site_config', { config_key: key, config_json: JSON.stringify(stripIcons(value)), is_public: 1 }),
+      insert('site_config', { config_key: key, config_json: fillPrices(JSON.stringify(stripIcons(value)), {}), is_public: 1 }),
     );
   }
   lines.push('');

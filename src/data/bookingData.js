@@ -465,7 +465,7 @@ export const ROOMS_DATA = [
     beds: ['2 Double Beds', 'Sofa'],
     cr: 'Private Bathroom',
     hasPrivateCR: true,
-    extraMattressNote: 'Extra mattress available (+₱150 single / +₱200 double per night)',
+    extraMattressNote: 'Extra mattress available (+{mattressSingle} single / +{mattressDouble} double per night)',
     features: [
       'Air-conditioned room',
       '2 double beds & comfortable sofa',
@@ -513,7 +513,7 @@ export const ROOMS_DATA = [
     beds: ['2 Double Bunk Beds', '3 Single Bunk Beds'],
     cr: 'Private Bathroom',
     hasPrivateCR: true,
-    extraMattressNote: 'Extra mattress available (+₱150 single / +₱200 double per night)',
+    extraMattressNote: 'Extra mattress available (+{mattressSingle} single / +{mattressDouble} double per night)',
     features: [
       'Air-conditioned room',
       '2 double bunk beds & 3 single bunk beds',

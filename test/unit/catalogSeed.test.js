@@ -6,6 +6,7 @@ import { serializePackage } from '../../functions/lib/catalog.js';
 import { buildCatalogSeedSql } from '../../scripts/gen-catalog-seed.mjs';
 import { PACKAGES_DATA, ROOM_TIERS, ROOMS_DATA } from '../../src/data/bookingData.js';
 import {
+  AMENITIES_GALLERY,
   DEFAULT_ANNOUNCEMENT_BANNER,
   DEFAULT_PAYMENT_ACCOUNTS,
   FAQS_DATA,
@@ -54,7 +55,10 @@ test('site_config seeds match v2', async () => {
       return [r.config_key, JSON.parse(r.config_json)];
     }),
   );
-  assert.deepEqual(Object.keys(cfg).sort(), ['banner', 'faqs', 'holidays', 'payment_accounts', 'promo_system_enabled', 'room_tiers', 'room_upgrade_rate', 'rooms']);
+  assert.deepEqual(Object.keys(cfg).sort(), ['amenities', 'banner', 'faqs', 'holidays', 'mattress_fees', 'payment_accounts', 'promo_system_enabled', 'room_tiers', 'room_upgrade_rate', 'rooms', 'site_photos']);
+  assert.deepEqual(cfg.amenities, AMENITIES_GALLERY.map(({ id, title, tag, description }) => ({ id, title, tag, description })));
+  assert.deepEqual(cfg.mattress_fees, { single: 150, double: 200 });
+  assert.deepEqual(cfg.site_photos, {});
   assert.deepEqual(cfg.banner, DEFAULT_ANNOUNCEMENT_BANNER);
   assert.deepEqual(cfg.payment_accounts, DEFAULT_PAYMENT_ACCOUNTS);
   assert.deepEqual(cfg.room_tiers, stripIcons(ROOM_TIERS));

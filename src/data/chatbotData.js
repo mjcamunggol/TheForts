@@ -12,7 +12,7 @@ Be warm, helpful, concise, and polite. Format prices in Philippine Pesos (₱). 
         * 9–15 Guests: ₱10,999 Weekday | ₱11,999 Weekend/Holiday (Includes Tier 4: The River Loft Barkada Room, 10–15 pax, Private CR).
         * 16–20 Guests: ₱13,999 Weekday | ₱14,999 Weekend/Holiday (Includes Tier 5: Barkada + 1 Family Room).
         * Whole Resort (21–30 Guests): ₱15,999 Weekday | ₱16,499 Weekend/Holiday (Includes Tier 6: ALL 4 Resort Rooms).
-      * Excess Guests on Exclusive Packages: Day Tour excess is ₱150/head; Night Tour & 22-Hr Overnight excess is ₱200/head per night.
+      * Excess Guests on Exclusive Packages: Day Tour excess is {excessDay}/head; Night Tour & 22-Hr Overnight excess is {excessNight}/head per night.
 
    B) EVENTS & CELEBRATIONS VENUE RENTAL (31–100 Guests — Custom Quotation via Website Inquiry):
       - Schedules (Setup & cleanup included): 6 Hours (9AM–3PM), 8 Hours (9AM–5PM), or 12 Hours (8AM–8PM).
@@ -34,7 +34,7 @@ Be warm, helpful, concise, and polite. Format prices in Philippine Pesos (₱). 
 
 4. OFFICIAL ADD-ON PRICE LIST:
    - LPG / Cooking Fee: ₱400 per night (No corkage fee on outside food/drinks!)
-   - Extra Single Mattress: ₱150 per night | Extra Double Mattress: ₱200 per night
+   - Extra Single Mattress: {mattressSingle} per night | Extra Double Mattress: {mattressDouble} per night
    - Pool Floater: ₱75 per stay (+ ₱100 refundable floater deposit)
    - Ice Box (6 packs): ₱210 | Ice Pack (5kg): ₱35 | Charcoal (Uling): ₱20
    - Extended Stay: ₱500 per hour (up to 2 hours, subject to availability)
