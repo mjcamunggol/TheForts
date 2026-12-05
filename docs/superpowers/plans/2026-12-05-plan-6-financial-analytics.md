@@ -315,6 +315,7 @@ Deleted in Task 3: `functions/api/admin/analytics.js` and `functions/lib/auth.js
   - Board 9's filter row replaces the old Year/Month selects: an **All time** pill, a **Year** `<select>` filled from `years`, and **Custom dates** (`From`/`To` date inputs plus **Show**, rounded with `roundToMonths`).
   - The default view is the current year if it has data, otherwise All time.
   - The chosen range filters the cached months with `monthsIn`. Changing it never refetches.
+  - A **Refresh** button (owner request 2026-12-05) sits in the header card beside Export CSV, in the same button style. It refetches the report, keeps the chosen range and selected bar when that month still exists, disables itself and reads `Refreshing…` while loading, and on failure shows the error and keeps the old numbers on screen.
 - [ ] **Step 2: Clickable bars.**
   - The chart shows `bars(monthsInView)`. Each bar is a `<button>` with `aria-pressed`.
   - The selected bar turns gold `#C8AD7F` and the others dim, as on board 9. Clicking the selected bar again clears it.
