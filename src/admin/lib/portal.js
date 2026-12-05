@@ -35,3 +35,7 @@ export const errorText = (res) => (res.status === 403 && res.error.code === 'FOR
 
 export const manilaDate = (d = new Date()) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
 export const manilaMonth = (d = new Date()) => manilaDate(d).slice(0, 7);
+// crypto.randomUUID needs iOS 15.4+; older staff phones get 32 random hex digits instead.
+export const newKey = () => (crypto.randomUUID
+  ? crypto.randomUUID()
+  : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''));

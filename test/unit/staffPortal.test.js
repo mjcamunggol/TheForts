@@ -136,3 +136,18 @@ test('stays past their check-out time join the to-do list until completed', () =
     ['LEFT', 'Stay ended · mark it completed', true],
   ]);
 });
+
+test('newKey makes a valid idempotency key, also on phones without crypto.randomUUID', async () => {
+  const { newKey } = await import('../../src/admin/lib/portal.js');
+  const { IDEMPOTENCY_RE } = await import('../../functions/lib/payments.js');
+  const real = crypto.randomUUID;
+  try {
+    Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true });
+    const a = newKey();
+    assert.match(a, IDEMPOTENCY_RE);
+    assert.notEqual(a, newKey());
+  } finally {
+    Object.defineProperty(crypto, 'randomUUID', { value: real, configurable: true });
+  }
+  assert.match(newKey(), IDEMPOTENCY_RE);
+});

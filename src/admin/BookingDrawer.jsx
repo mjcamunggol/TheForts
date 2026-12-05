@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '../api/client.js';
-import { errorText } from './lib/portal.js';
+import { errorText, newKey } from './lib/portal.js';
 import { formatPHP } from '../utils/dateUtils.js';
 import CompleteStay from './CompleteStay.jsx';
 import { outstandingOf } from './lib/bookings.js';
@@ -70,7 +70,7 @@ export default function BookingDrawer({ reference, session, onClose, onChanged, 
   const [panel, setPanel] = useState(null); // 'cancel' | 'override' | 'price' | 'complete' | 'pay' | { void: paymentId }
   const [pay, setPay] = useState(emptyPay);
   const [notes, setNotes] = useState('');
-  const payKey = useRef(crypto.randomUUID());
+  const payKey = useRef(newKey());
   const path = `/bookings/${encodeURIComponent(reference)}`;
 
   const fail = useCallback((res) => {
@@ -120,7 +120,7 @@ export default function BookingDrawer({ reference, session, onClose, onChanged, 
     const body = { ...pay, amount: /^\d+$/.test(pay.amount) ? Number(pay.amount) : pay.amount };
     if (!body.paidOn) delete body.paidOn;
     run(() => api(`${path}/payments`, { method: 'POST', body, headers: { 'Idempotency-Key': payKey.current } }),
-      () => { setPay(emptyPay); payKey.current = crypto.randomUUID(); });
+      () => { setPay(emptyPay); payKey.current = newKey(); });
   };
 
   const b = data && data.booking;

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { CheckCircle2, Plus, QrCode, RefreshCw, ShoppingBag, Users } from 'lucide-react';
 import { api } from '../../api/client.js';
-import { errorText } from '../lib/portal.js';
+import { errorText, newKey } from '../lib/portal.js';
 import { TURNOVER_CHECKLIST_ITEMS } from '../../data/siteContent.js';
 import { formatPHP } from '../../utils/dateUtils.js';
 import CompleteStay from '../CompleteStay.jsx';
@@ -72,7 +72,7 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
     const body = { kind: 'PAYMENT', amount: Number(pay.amount), method: pay.method };
     if (pay.method === 'GCASH' && pay.reference.trim()) body.reference = pay.reference.trim();
     // paidOn is left out: the server fills in today's date in Manila.
-    if (await act({ ref: b.reference, to: 'payments' }, 'POST', body, { 'Idempotency-Key': (payKeys.current[b.reference] ??= crypto.randomUUID()) })) {
+    if (await act({ ref: b.reference, to: 'payments' }, 'POST', body, { 'Idempotency-Key': (payKeys.current[b.reference] ??= newKey()) })) {
       setPayFor(null);
       setPay(EMPTY_PAY);
       delete payKeys.current[b.reference];
@@ -218,7 +218,7 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {posCatalog.map((item) => (
-                        <button key={item.itemKey} type="button" disabled={busy} onClick={async () => { const k = `${b.reference}:${item.itemKey}`; if (await act({ ref: b.reference, to: 'addons' }, 'POST', { itemKey: item.itemKey, qty: 1 }, { 'Idempotency-Key': (posKeys.current[k] ??= crypto.randomUUID()) })) delete posKeys.current[k]; }}
+                        <button key={item.itemKey} type="button" disabled={busy} onClick={async () => { const k = `${b.reference}:${item.itemKey}`; if (await act({ ref: b.reference, to: 'addons' }, 'POST', { itemKey: item.itemKey, qty: 1 }, { 'Idempotency-Key': (posKeys.current[k] ??= newKey()) })) delete posKeys.current[k]; }}
                           className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-[#FAF8F5] hover:bg-[#F5EFE6] border border-[#E6DBC8] text-[11px] font-bold text-[#0B3553] cursor-pointer disabled:opacity-40">
                           <Plus className="w-3 h-3 text-[#8A6D3B]" />
                           {item.label} (+{formatPHP(item.unitPrice)})

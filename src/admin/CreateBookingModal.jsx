@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api/client.js';
-import { errorText } from './lib/portal.js';
+import { errorText, newKey } from './lib/portal.js';
 import { bookingRequest } from '../api/guest.js';
 import { ROOM_TIERS } from '../data/bookingData.js';
 import { formatPHP } from '../utils/dateUtils.js';
@@ -26,7 +26,7 @@ export default function CreateBookingModal({ session, onClose, onCreated, onSign
   const [quote, setQuote] = useState(null); // { quote, available } | { error }
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const key = useRef(crypto.randomUUID()); // a double tap replays one booking instead of creating two
+  const key = useRef(newKey()); // a double tap replays one booking instead of creating two
   const set = (patch) => setF((x) => ({ ...x, ...patch }));
   const bind = (name) => ({ value: f[name], onChange: (e) => set({ [name]: e.target.value }) });
   // A new package starts on its own room tier; the previous package's tier may not be allowed.
