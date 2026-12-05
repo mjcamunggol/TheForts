@@ -8,8 +8,9 @@ export const yearRange = (year, nowMonth) => {
   return { from: `${year}-01`, to: nowMonth < to ? nowMonth : to };
 };
 
-export function roundToMonths(fromDate, toDate) {
-  const [a, b] = [fromDate.slice(0, 7), toDate.slice(0, 7)].sort();
+// Whole months, never past nowMonth (the report has no future months).
+export function roundToMonths(fromDate, toDate, nowMonth = '9999-12') {
+  const [a, b] = [fromDate.slice(0, 7), toDate.slice(0, 7)].sort().map((m) => (m > nowMonth ? nowMonth : m));
   return { from: a, to: b };
 }
 

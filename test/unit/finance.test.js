@@ -28,6 +28,8 @@ test('range helpers', () => {
   assert.deepEqual(yearRange(2027, '2027-01'), { from: '2027-01', to: '2027-01' });
   assert.deepEqual(roundToMonths('2025-12-15', '2026-01-10'), { from: '2025-12', to: '2026-01' });
   assert.deepEqual(roundToMonths('2026-01-10', '2025-12-15'), { from: '2025-12', to: '2026-01' });
+  assert.deepEqual(roundToMonths('2026-12-01', '2027-03-31', '2026-12'), { from: '2026-12', to: '2026-12' }, 'future months never show');
+  assert.deepEqual(roundToMonths('2027-01-01', '2027-03-31', '2026-12'), { from: '2026-12', to: '2026-12' });
   assert.equal(allTimeRange([]), null);
   const ms = [sys('2025-01'), sys('2025-02'), sys('2025-03')];
   assert.deepEqual(allTimeRange(ms), { from: '2025-01', to: '2025-03' });

@@ -43,6 +43,17 @@ test('422 returns the server error object, data null', async () => {
   assert.deepEqual(r, { ok: false, status: 422, data: null, error });
 });
 
+test('a message that starts with the API field name reads in plain words', async () => {
+  const say = async (message, field) => {
+    stub(422, { error: { code: 'VALIDATION', message, details: { field } } });
+    return (await api('/x', { method: 'POST', body: {} })).error.message;
+  };
+  assert.equal(await say('expenseDate cannot be in the future', 'expenseDate'), 'Expense date cannot be in the future');
+  assert.equal(await say('priceOverride.finalPrice is invalid', 'priceOverride.finalPrice'), 'Final price is invalid');
+  assert.equal(await say('guestPhone has an invalid format', 'guestPhone'), 'Guest phone has an invalid format');
+  assert.equal(await say('Pick a date first', 'checkInDate'), 'Pick a date first');
+});
+
 test('500 JSON returns SERVICE_DOWN_MESSAGE with the server code', async () => {
   stub(500, { error: { code: 'INTERNAL', message: 'boom', details: { s: 1 } } });
   const r = await api('/x');

@@ -273,7 +273,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                     {years.map((y) => <option key={y} value={y} className="text-[#0B3553]">{y}</option>)}
                   </select>
                 </label>
-                <button type="button" aria-pressed={view.kind === 'custom'} onClick={() => pick(view.kind === 'custom' ? view : { kind: 'custom', ...roundToMonths(`${manilaMonth()}-01`, `${manilaMonth()}-01`) })} className={pill(view.kind === 'custom')}>
+                <button type="button" aria-pressed={view.kind === 'custom'} onClick={() => pick(view.kind === 'custom' ? view : { kind: 'custom', ...roundToMonths(`${manilaMonth()}-01`, `${manilaMonth()}-01`, manilaMonth()) })} className={pill(view.kind === 'custom')}>
                   Custom dates
                 </button>
               </fieldset>
@@ -291,7 +291,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                   <button
                     type="button"
                     disabled={!dates.from || !dates.to}
-                    onClick={() => pick({ kind: 'custom', ...roundToMonths(dates.from, dates.to) })}
+                    onClick={() => pick({ kind: 'custom', ...roundToMonths(dates.from, dates.to, manilaMonth()) })}
                     className="px-3.5 py-2 rounded-[10px] bg-[#0B3553] text-white font-bold cursor-pointer disabled:opacity-50"
                   >
                     Show

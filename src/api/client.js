@@ -1,5 +1,12 @@
 export const SERVICE_DOWN_MESSAGE = 'Booking service unavailable, please try again or message us on Facebook';
 
+// Server messages can start with the API field name ("expenseDate cannot be in the future"); people see plain words.
+const plain = (message, field) => {
+  if (typeof field !== 'string' || !field || !message.startsWith(field)) return message;
+  const w = field.split('.').pop().replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  return w.charAt(0).toUpperCase() + w.slice(1) + message.slice(field.length);
+};
+
 const down = (code) => ({ code: code || 'UNAVAILABLE', message: SERVICE_DOWN_MESSAGE, details: {} });
 
 export async function api(path, { method = 'GET', body, headers } = {}) {
@@ -23,7 +30,7 @@ export async function api(path, { method = 'GET', body, headers } = {}) {
     if (res.ok) return { ok: true, status: res.status, data: json, error: null };
     const e = json && json.error;
     const usable = res.status < 500 && e && typeof e.message === 'string' && e.message;
-    const error = usable ? { code: e.code, message: e.message, details: e.details || {} } : down(e && e.code);
+    const error = usable ? { code: e.code, message: plain(e.message, e.details && e.details.field), details: e.details || {} } : down(e && e.code);
     return { ok: false, status: res.status, data: null, error };
   } catch {
     return { ok: false, status: 0, data: null, error: down() };
