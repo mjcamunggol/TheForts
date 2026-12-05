@@ -1494,7 +1494,7 @@ export default function App() {
                             <div className="flex items-center justify-between">
                               <div>
                                 <p className="font-bold text-[#0B3553]">Kitchen LPG Cooking Use</p>
-                                <p className="text-xs text-slate-500">+₱400 per night</p>
+                                <p className="text-xs text-slate-500">+{formatPHP(selectedPackage.gasFeeOption)} per night</p>
                               </div>
                               <button
                                 type="button"
@@ -1505,7 +1505,7 @@ export default function App() {
                                     : 'bg-[#FAF8F5] text-[#0B3553] border-[#E6DBC8]'
                                 }`}
                               >
-                                {includeGasFee ? 'Added ✓' : 'Add +₱400/n'}
+                                {includeGasFee ? 'Added ✓' : `Add +${formatPHP(selectedPackage.gasFeeOption)}/n`}
                               </button>
                             </div>
 
@@ -1572,7 +1572,7 @@ export default function App() {
                             )}
 
                             <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                              <span>Extended Stay Hours (+₱500/hr, max 2 hrs)</span>
+                              <span>Extended Stay Hours (+{formatPHP(selectedPackage.extendedHourRate || 500)}/hr, max 2 hrs)</span>
                               <div className="flex items-center gap-2">
                                 <button
                                   type="button"
@@ -1892,7 +1892,7 @@ export default function App() {
                         {room.features.map((feat, i) => (
                           <li key={i} className="flex items-start gap-2 text-xs sm:text-sm text-slate-600">
                             <Check className="w-4 h-4 text-[#1D5B8C] shrink-0 mt-0.5" />
-                            <span>{feat}</span>
+                            <span>{fillPrices(feat, sitePrices)}</span>
                           </li>
                         ))}
                       </ul>
@@ -2071,7 +2071,7 @@ export default function App() {
                             className="inline-flex items-center gap-1 text-[11px] font-semibold bg-[#F5EFE6] text-[#0B3553] px-2.5 py-1 rounded-md border border-[#E6DBC8]"
                           >
                             <Check className="w-3 h-3 text-[#1D5B8C]" />
-                            {hl}
+                            {fillPrices(hl, sitePrices)}
                           </span>
                         ))}
                       </div>
@@ -2360,7 +2360,7 @@ export default function App() {
                     className="w-full p-5 text-left flex items-center justify-between gap-4 cursor-pointer"
                   >
                     <span className="font-bold text-[#0B3553] text-sm sm:text-base">
-                      {faq.question}
+                      {fillPrices(faq.question, sitePrices)}
                     </span>
                     {isOpen ? (
                       <ChevronUp className="w-5 h-5 text-[#1D5B8C] shrink-0" />

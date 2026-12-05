@@ -86,3 +86,20 @@ test('system prompt states the stored fees', async () => {
   for (const s of ['₱175', '₱225', '₱160']) assert.ok(prompt.includes(s), s);
   assert.ok(!prompt.includes('{mattress') && !prompt.includes('{excess'));
 });
+
+test('system prompt states the stored upgrade, gas and extra-hour rates', async () => {
+  net = stubFetch(async () => Response.json({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }));
+  const db = createTestDb();
+  await db.prepare(`UPDATE site_config SET config_json = '1200' WHERE config_key = 'room_upgrade_rate'`).run();
+  await db.prepare(`UPDATE packages SET gas_fee = 450, extended_hour_rate = 600 WHERE id = 'overnight-family'`).run();
+  const res = await call(chat, {
+    path: '/api/public/chat',
+    body: { messages: [{ role: 'user', text: 'hi' }] },
+    env: bookingEnv(db, { GEMINI_API_KEY: 'k' }),
+    ip: '5.5.5.6',
+  });
+  assert.equal(res.status, 200);
+  const prompt = JSON.parse(net.calls[0].init.body).systemInstruction.parts[0].text;
+  for (const s of ['+₱1,200 PER TIER UP', 'LPG / Cooking Fee: ₱450 per night', 'Extended Stay: ₱600 per hour']) assert.ok(prompt.includes(s), s);
+  assert.ok(!/\{(upgradeRate|gasFee|extendedRate)\}/.test(prompt));
+});

@@ -470,7 +470,7 @@ export const ROOMS_DATA = [
       'Air-conditioned room',
       '2 double beds & comfortable sofa',
       'Private bathroom',
-      'Included on Night Tour or available as +₱1,000/night tier upgrade'
+      'Included on Night Tour or available as +{upgradeRate}/night tier upgrade'
     ],
     localSrc: SITE_IMAGES.vistaRoom,
     image: FALLBACK_IMAGES.vistaRoom
@@ -494,7 +494,7 @@ export const ROOMS_DATA = [
       'Air-conditioned room',
       '2 single bunk beds & 1 double bed',
       'Shared bathroom access',
-      'Upgradeable to higher barkada tiers at +₱1,000/night per tier'
+      'Upgradeable to higher barkada tiers at +{upgradeRate}/night per tier'
     ],
     localSrc: SITE_IMAGES.hideoutRoom,
     image: FALLBACK_IMAGES.hideoutRoom

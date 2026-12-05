@@ -73,7 +73,7 @@ export const AMENITIES_GALLERY = [
     icon: Utensils,
     description:
       'Prepare hot meals with ease. Includes prep counter, sink, and zero corkage on outside food and drinks (optional +₱400/night LPG cooking use).',
-    highlights: ['Optional LPG (+₱400/night)', 'Prep Counter & Sink', 'No Corkage on Food']
+    highlights: ['Optional LPG (+{gasFee}/night)', 'Prep Counter & Sink', 'No Corkage on Food']
   },
   {
     id: 'amenity-recreation',
@@ -107,7 +107,7 @@ export const STAYCATION_POLICIES_PDF = [
     items: [
       '22-Hour Overnight Exclusive: Check-in 2:00 PM | Check-out 12:00 NN next day.',
       'Day Tour: 8:00 AM – 5:00 PM (9 hrs) | Night Tour: 8:00 PM – 5:00 AM (9 hrs).',
-      'Extended stay is subject to availability at ₱500/hour (max 2 hours).'
+      'Extended stay is subject to availability at {extendedRate}/hour (max 2 hours).'
     ]
   },
   {
@@ -124,7 +124,7 @@ export const STAYCATION_POLICIES_PDF = [
     title: 'Room Selection & Tier Upgrades',
     icon: BedDouble,
     items: [
-      'Guests may upgrade their included room tier for +₱1,000 per tier up per night.',
+      'Guests may upgrade their included room tier for +{upgradeRate} per tier up per night.',
       'Room downgrades below your registered guest count are not permitted (e.g., a 10-pax group may book rooms accommodating 10 pax and up, starting at The River Loft).'
     ]
   },
@@ -152,7 +152,7 @@ export const STAYCATION_POLICIES_PDF = [
     icon: Utensils,
     items: [
       'Outside food and drinks are welcome with ZERO corkage fee.',
-      'LPG cooking use is available for +₱400/night. Turn off LPG valves after cooking and keep kitchen counters tidy.'
+      'LPG cooking use is available for +{gasFee}/night. Turn off LPG valves after cooking and keep kitchen counters tidy.'
     ]
   },
   {
@@ -255,9 +255,9 @@ export const FAQS_DATA = [
       'We offer (1) Exclusive Resort Bookings for 1–30 guests (choose Day Tour 8AM–5PM, Night Tour 8PM–5AM, or 22-Hour Overnight 2PM–12NN with private access to pools, pavilion, riverside balcony & rooms) and (2) Events & Celebrations Venue Rental for 31–100 guests (6, 8, or 12 hours).'
   },
   {
-    question: 'How do Room Selection and Room Tier Upgrades (+₱1,000/night) work?',
+    question: 'How do Room Selection and Room Tier Upgrades (+{upgradeRate}/night) work?',
     answer:
-      'Every Exclusive Resort package comes with an included room tier matched to your group size. You can upgrade to a higher room tier for +₱1,000 per tier up per night! To ensure guest comfort, room downgrades below your registered headcount are disabled (e.g., a 10-guest booking can select rooms accommodating 10 guests and up, starting at The River Loft).'
+      'Every Exclusive Resort package comes with an included room tier matched to your group size. You can upgrade to a higher room tier for +{upgradeRate} per tier up per night! To ensure guest comfort, room downgrades below your registered headcount are disabled (e.g., a 10-guest booking can select rooms accommodating 10 guests and up, starting at The River Loft).'
   },
   {
     question: 'How do Promo Codes work?',
@@ -267,7 +267,7 @@ export const FAQS_DATA = [
   {
     question: 'How many nights can we book, and what are the add-on prices?',
     answer:
-      'Overnight exclusive stays can be booked for up to 3 Days & 2 Nights. Optional add-ons include Kitchen LPG cooking (+₱400/night), Extra Single Mattress (+{mattressSingle}/night), Extra Double Mattress (+{mattressDouble}/night), Pool Floater (+₱75 + ₱100 refundable deposit), Ice Box (₱210), Ice Pack (₱35), and Charcoal (₱20).'
+      'Overnight exclusive stays can be booked for up to 3 Days & 2 Nights. Optional add-ons include Kitchen LPG cooking (+{gasFee}/night), Extra Single Mattress (+{mattressSingle}/night), Extra Double Mattress (+{mattressDouble}/night), Pool Floater (+₱75 + ₱100 refundable deposit), Ice Box (₱210), Ice Pack (₱35), and Charcoal (₱20).'
   },
   {
     question: 'How do I confirm my 24-hour reservation hold?',

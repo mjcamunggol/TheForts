@@ -2,7 +2,7 @@ import { clientIp } from '../../lib/guard.js';
 import { ApiError } from '../../lib/http.js';
 import { hit } from '../../lib/rateLimit.js';
 import { RESORT_SYSTEM_PROMPT } from '../../../src/data/chatbotData.js';
-import { fillPrices } from '../../lib/priceText.js';
+import { fillPrices, pricesFrom } from '../../lib/priceText.js';
 
 const MAX_TURNS = 20; // caps tokens per call; older turns are dropped
 
@@ -21,13 +21,15 @@ export async function onRequestPost({ request, env }) {
     let promoContext = '';
     let prices = {};
     try {
-      const [fees, excess] = await env.DB.batch([
-        env.DB.prepare("SELECT config_json FROM site_config WHERE config_key = 'mattress_fees'"),
-        env.DB.prepare("SELECT id, excess_fee_per_head FROM packages WHERE id IN ('day-tour', 'night-tour')")
+      const [cfg, pkgs] = await env.DB.batch([
+        env.DB.prepare("SELECT config_key, config_json FROM site_config WHERE config_key IN ('mattress_fees', 'room_upgrade_rate')"),
+        env.DB.prepare("SELECT id, excess_fee_per_head, gas_fee, extended_hour_rate FROM packages WHERE id IN ('day-tour', 'night-tour', 'overnight-family')")
       ]);
-      const m = JSON.parse(fees.results?.[0]?.config_json || '{}');
-      const e = Object.fromEntries((excess.results || []).map((r) => [r.id, r.excess_fee_per_head]));
-      prices = { mattressSingle: m.single, mattressDouble: m.double, excessDay: e['day-tour'], excessNight: e['night-tour'] };
+      const c = Object.fromEntries((cfg.results || []).map((r) => [r.config_key, JSON.parse(r.config_json)]));
+      prices = pricesFrom({
+        ...c,
+        packages: (pkgs.results || []).map((r) => ({ id: r.id, excessFeePerHead: r.excess_fee_per_head, gasFeeOption: r.gas_fee, extendedHourRate: r.extended_hour_rate })),
+      });
       const activePromos = await env.DB.prepare(
         `SELECT code, discount_type, discount_value, description, valid_until
          FROM promo_codes WHERE is_active = 1`

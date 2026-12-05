@@ -3,6 +3,7 @@ import { Bot, MessageCircle, Send, X } from 'lucide-react';
 import { QUICK_CHAT_QUESTIONS } from '../data/chatbotData.js';
 import { API_BASE_URL } from '../config.js';
 import { getLocalFallbackAnswer } from '../utils/chatbotUtils.js';
+import { fillPrices } from '../../functions/lib/priceText.js';
 
 export default function FortsAIChatbot({ prices } = {}) {
   const [isOpen, setIsOpen] = useState(false);
@@ -11,9 +12,12 @@ export default function FortsAIChatbot({ prices } = {}) {
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
-      text: 'Hello! 👋 Welcome to The Forts Riverside Private Resort. Ask me about our Exclusive Resort Packages, Room Upgrades (+₱1,000/night), Active Promos, or Event Venue Rentals!'
+      text: 'Hello! 👋 Welcome to The Forts Riverside Private Resort. Ask me about our Exclusive Resort Packages, Room Upgrades (+{upgradeRate}/night), Active Promos, or Event Venue Rentals!'
     }
   ]);
+
+  // The greeting holds a price token and is set before prices load, so assistant text is filled when shown and sent.
+  const shown = (m) => (m.role === 'assistant' ? fillPrices(m.text, prices) : m.text);
 
   const sendMessage = async (customQuestion = null) => {
     const textToSend = (customQuestion ?? input).trim();
@@ -30,7 +34,7 @@ export default function FortsAIChatbot({ prices } = {}) {
         const proxyRes = await fetch(`${API_BASE_URL}/public/chat`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: updatedMessages })
+          body: JSON.stringify({ messages: updatedMessages.map((m) => ({ ...m, text: shown(m) })) })
         });
         if (proxyRes.ok) {
           const proxyJson = await proxyRes.json();
@@ -99,7 +103,7 @@ export default function FortsAIChatbot({ prices } = {}) {
                       : 'bg-white text-slate-800 border border-[#E6DBC8] rounded-bl-xs shadow-2xs'
                   }`}
                 >
-                  {msg.text}
+                  {shown(msg)}
                 </div>
               </div>
             ))}
