@@ -7,6 +7,8 @@ import { formatPHP } from '../../utils/dateUtils.js';
 import { allTimeRange, yearRange, roundToMonths, monthsIn, summarize, bars } from '../lib/finance.js';
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const fullMonth = (ym) => `${FULL[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 const monthName = (ym) => `${SHORT[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 const manilaToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
 const pill = (on) =>
@@ -15,12 +17,15 @@ const pill = (on) =>
   }`;
 const btn = 'px-3.5 py-2 rounded-xl bg-[#F5EFE6] hover:bg-[#ebe1d1] text-[#0B3553] border border-[#E6DBC8] text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50';
 
+// The link must be in the document and the URL must outlive the click, or Safari and Firefox cancel the download.
 function save(blob, name) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(a.href);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 // The one raw fetch: api() parses JSON, and the CSV must stay text. Errors are shaped like api()'s.
@@ -101,57 +106,85 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
   const maxBar = Math.max(1, ...barList.map((b) => b.revenue));
   const long = barList.length > 12;
   const rangeName = !barList.length ? '' : barList.length === 1 ? monthName(barList[0].month) : `${monthName(barList[0].month)} – ${monthName(barList[barList.length - 1].month)}`;
-  const periodName = selected ? monthName(selected.month)
-    : view?.kind === 'all' ? 'All time' : view?.kind === 'year' ? String(view.year) : rangeName || 'No months in range';
+  // Board 9 wording; a custom range has no board pattern for months, so it reads "<range> Financial Report".
+  const heading = selected ? `${fullMonth(selected.month)} Financial Report`
+    : view?.kind === 'year' ? `Annual Financial Report — ${view.year}`
+    : view?.kind === 'all' ? `All-Time Financial Report${rangeName && ` (${rangeName})`}`
+    : `${rangeName || 'No months in range'} Financial Report`;
 
   const pick = (v) => { setView(v); setSelMonth(null); };
   const years = (report?.years || []).filter((y) => y <= thisYear);
 
   const exportCsv = async () => {
+    if (busy || loading) return;
     setBusy('csv');
-    const pages = [];
-    let cursor = '';
-    for (;;) {
-      const res = await csvPage(cursor);
-      if (!res.ok) { fail(res); setBusy(''); return; }
-      pages.push(res.text);
-      if (!res.next) break;
-      cursor = res.next;
+    try {
+      const pages = [];
+      let cursor = '';
+      for (;;) {
+        const res = await csvPage(cursor);
+        if (!res.ok) { fail(res); return; }
+        pages.push(res.text);
+        if (!res.next) break;
+        cursor = res.next;
+      }
+      save(new Blob(pages, { type: 'text/csv' }), `forts-bookings-${manilaToday()}.csv`);
+    } finally {
+      setBusy('');
     }
-    save(new Blob(pages, { type: 'text/csv' }), `forts-bookings-${manilaToday()}.csv`);
-    setBusy('');
   };
 
   const downloadBackup = async () => {
+    if (busy || loading) return;
     setBusy('backup');
-    const list = await api('/exports/backup.json');
-    if (!list.ok) { fail(list); setBusy(''); return; }
-    const tables = {};
-    for (const t of list.data.tables) {
-      tables[t] = [];
-      let cursor = '';
-      while (cursor !== null) {
-        const res = await api(`/exports/backup.json?table=${encodeURIComponent(t)}&cursor=${encodeURIComponent(cursor)}`);
-        if (!res.ok) { fail(res); setBusy(''); return; }
-        tables[t].push(...res.data.rows);
-        cursor = res.data.nextCursor ?? null;
+    try {
+      const list = await api('/exports/backup.json');
+      if (!list.ok) { fail(list); return; }
+      const tables = {};
+      for (const t of list.data.tables) {
+        tables[t] = [];
+        let cursor = '';
+        while (cursor !== null) {
+          const res = await api(`/exports/backup.json?table=${encodeURIComponent(t)}&cursor=${encodeURIComponent(cursor)}`);
+          if (!res.ok) { fail(res); return; }
+          tables[t].push(...res.data.rows);
+          cursor = res.data.nextCursor ?? null;
+        }
       }
+      save(new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), tables })], { type: 'application/json' }), `forts-backup-${manilaToday()}.json`);
+    } finally {
+      setBusy('');
     }
-    save(new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), tables })], { type: 'application/json' }), `forts-backup-${manilaToday()}.json`);
-    setBusy('');
   };
 
   const recordExpense = async (e) => {
     e.preventDefault();
+    if (busy || loading) return;
     setBusy('expense');
     setExpError('');
-    const res = await api('/expenses', { method: 'POST', body: { ...expenseForm, amount: Number(expenseForm.amount) } });
-    if (!res.ok) { fail(res, setExpError); setBusy(''); return; }
-    flash('Expense recorded');
-    setExpenseForm((f) => ({ ...f, amount: '', description: '' }));
-    await load();
-    setBusy('');
+    try {
+      const res = await api('/expenses', { method: 'POST', body: { ...expenseForm, amount: Number(expenseForm.amount) } });
+      if (!res.ok) { fail(res, setExpError); return; }
+      flash('Expense recorded');
+      setExpenseForm((f) => ({ ...f, amount: '', description: '' }));
+      await load();
+    } finally {
+      setBusy('');
+    }
   };
+
+  const refresh = async () => {
+    if (busy || loading) return;
+    setLoading(true);
+    try { await load(); } finally { setLoading(false); }
+  };
+
+  const refreshButton = (
+    <button type="button" onClick={refresh} disabled={!!busy || loading} className={btn}>
+      <RefreshCw className="w-3.5 h-3.5" />
+      {loading ? 'Refreshing…' : 'Refresh'}
+    </button>
+  );
 
   return (
     <>
@@ -166,6 +199,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
               </div>
             )}
             {!report && !error && <p className="text-sm text-slate-500">Loading…</p>}
+            {!report && <div>{refreshButton}</div>}
             {report && view && (<>
             {/* Report Filter & Export Controls */}
             <div className="bg-white rounded-3xl border border-[#E6DBC8] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 print:border-0 print:p-0">
@@ -174,26 +208,18 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                   Official Financial Statement
                 </span>
                 <h2 className="text-2xl font-brand-serif font-bold text-[#0B3553]">
-                  Financial Report — {periodName}
+                  {heading}
                 </h2>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 print:hidden">
-                <button
-                  type="button"
-                  onClick={async () => { setLoading(true); await load(); setLoading(false); }}
-                  disabled={loading}
-                  className={btn}
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  {loading ? 'Refreshing…' : 'Refresh'}
-                </button>
+                {refreshButton}
 
                 {can('exports.download') && (
                   <button
                     type="button"
                     onClick={exportCsv}
-                    disabled={!!busy}
+                    disabled={!!busy || loading}
                     className={btn}
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -205,7 +231,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                   <button
                     type="button"
                     onClick={downloadBackup}
-                    disabled={!!busy}
+                    disabled={!!busy || loading}
                     className={btn}
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -335,7 +361,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                 {barList.map((bar) => {
                   const pct = Math.max(4, Math.round((bar.revenue / maxBar) * 100));
                   const on = bar.month === selMonth;
-                  const tip = `${monthName(bar.month)}: ${formatPHP(bar.revenue)}${bar.hand ? ' (entered by hand)' : ''} · click to see this month`;
+                  const tip = `${fullMonth(bar.month)}: ${formatPHP(bar.revenue)}${bar.hand ? ' (entered by hand)' : ''} · click to see this month`;
                   return (
                     <button
                       type="button"
@@ -364,7 +390,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
               </div>
               {selected && (
                 <div className="mt-2.5 flex items-center gap-2.5 text-[11px] text-slate-500">
-                  <span>Showing {monthName(selected.month)} only. Click it again to go back.</span>
+                  <span>Showing {fullMonth(selected.month)} only. Click it again to go back.</span>
                   <button
                     type="button"
                     onClick={() => setSelMonth(null)}
@@ -375,7 +401,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                 </div>
               )}
               {!selected && barList.length > 0 && (
-                <p className="mt-2.5 text-[11px] text-slate-500">Click a bar to see that month's report.</p>
+                <p className="mt-2.5 text-[11px] text-slate-500">Click a bar to see that month’s report.</p>
               )}
             </div>
 
@@ -418,7 +444,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                 </h3>
                 {expError && <p className="text-xs font-semibold text-rose-700">{expError}</p>}
                 <form onSubmit={recordExpense} className="text-xs">
-                  <fieldset disabled={busy === 'expense'} className="space-y-2.5 disabled:opacity-60">
+                  <fieldset disabled={!!busy || loading} className="space-y-2.5 disabled:opacity-60">
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       type="date"
