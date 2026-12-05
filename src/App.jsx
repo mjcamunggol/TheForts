@@ -74,6 +74,8 @@ import { api } from './api/client.js';
 import { isSlotFree, bookingRequest, eventDurationHours, remarksFor } from './api/guest.js';
 import { getTurnstileToken } from './api/turnstile.js';
 import { startsTooSoon } from '../functions/lib/leadTime.js';
+import { photoUrl } from '../functions/lib/sitePhotos.js';
+import { fillPrices, pricesFrom, PRICE_DEFAULTS } from '../functions/lib/priceText.js';
 import { FacebookIcon, InstagramIcon } from './components/SocialIcons.jsx';
 import FortsAIChatbot from './components/FortsAIChatbot.jsx';
 import { FortsBrandLogo, SmartResortImage } from './components/SiteImages.jsx';
@@ -99,7 +101,24 @@ export default function App() {
   const activePaymentAccounts = cmsConfig?.payment_accounts || DEFAULT_PAYMENT_ACCOUNTS;
   const activeUpgradeRate = Number(cmsConfig?.room_upgrade_rate ?? ROOM_UPGRADE_RATE_PER_TIER);
   const activeRoomTiers = cmsConfig?.room_tiers?.length ? cmsConfig.room_tiers : ROOM_TIERS;
-  const activeRoomsData = cmsConfig?.rooms?.length ? cmsConfig.rooms : ROOMS_DATA;
+  const rawPrices = pricesFrom(cmsConfig || {});
+  const sitePrices = Object.fromEntries(
+    Object.entries(PRICE_DEFAULTS).map(([k, d]) => [k, rawPrices[k] ?? d])
+  );
+  const activeRoomsData = (cmsConfig?.rooms?.length ? cmsConfig.rooms : ROOMS_DATA).map((room) => ({
+    ...room,
+    uploadedSrc: photoUrl(cmsConfig?.site_photos, room.id)
+  }));
+  const activeAmenities = AMENITIES_GALLERY.map((item) => {
+    const edit = cmsConfig?.amenities?.find?.((a) => a.id === item.id);
+    return {
+      ...item,
+      title: edit?.title ?? item.title,
+      tag: edit?.tag ?? item.tag,
+      description: edit?.description ?? item.description,
+      uploadedSrc: photoUrl(cmsConfig?.site_photos, item.id)
+    };
+  });
   const activeFaqs = cmsConfig?.faqs?.length ? cmsConfig.faqs : FAQS_DATA;
   const customHolidays = useMemo(
     () => cmsConfig?.holidays || DEFAULT_PH_HOLIDAYS,
@@ -437,7 +456,7 @@ export default function App() {
     const excessFee = excessGuests * selectedPackage.excessFeePerHead * nightsCount;
 
     const mattressFee =
-      (extraSingleMattresses * 150 + extraDoubleMattresses * 200) * nightsCount;
+      (extraSingleMattresses * sitePrices.mattressSingle + extraDoubleMattresses * sitePrices.mattressDouble) * nightsCount;
     const gasFee = includeGasFee ? selectedPackage.gasFeeOption * nightsCount : 0;
     const extendedFee = extendedHours * (selectedPackage.extendedHourRate || 500);
 
@@ -919,6 +938,7 @@ export default function App() {
       <section id="home" className="relative overflow-hidden bg-[#0B3553] text-white">
         <div className="absolute inset-0 opacity-25">
           <SmartResortImage
+            uploadedSrc={photoUrl(cmsConfig?.site_photos, 'cover')}
             localSrc={SITE_IMAGES.heroBackground}
             fallbackSrc={FALLBACK_IMAGES.heroBackground}
             alt="The Forts Riverside Resort Background"
@@ -1492,7 +1512,7 @@ export default function App() {
                             {selectedPackage.isOvernightMultiDay && (
                               <>
                                 <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                                  <span>Extra Single Mattress (+₱150/night)</span>
+                                  <span>{`Extra Single Mattress (+${fillPrices('{mattressSingle}', sitePrices)}/night)`}</span>
                                   <div className="flex items-center gap-2">
                                     <button
                                       type="button"
@@ -1521,7 +1541,7 @@ export default function App() {
                                 </div>
 
                                 <div className="flex items-center justify-between">
-                                  <span>Extra Double Mattress (+₱200/night)</span>
+                                  <span>{`Extra Double Mattress (+${fillPrices('{mattressDouble}', sitePrices)}/night)`}</span>
                                   <div className="flex items-center gap-2">
                                     <button
                                       type="button"
@@ -1826,6 +1846,7 @@ export default function App() {
                 >
                   <div className="relative h-64 w-full overflow-hidden bg-slate-100">
                     <SmartResortImage
+                      uploadedSrc={room.uploadedSrc}
                       localSrc={room.localSrc}
                       fallbackSrc={room.image}
                       alt={room.name}
@@ -1878,7 +1899,7 @@ export default function App() {
                     </div>
 
                     <div className="mt-6 pt-4 border-t border-[#E6DBC8]/70 flex flex-wrap items-center justify-between gap-3">
-                      <span className="text-[11px] text-slate-500">{room.extraMattressNote}</span>
+                      <span className="text-[11px] text-slate-500">{fillPrices(room.extraMattressNote, sitePrices)}</span>
                       <button
                         type="button"
                         disabled={lockedForCurrentPax}
@@ -1999,7 +2020,7 @@ export default function App() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-            {AMENITIES_GALLERY.map((item) => {
+            {activeAmenities.map((item) => {
               const IconComp = item.icon;
               return (
                 <div
@@ -2010,6 +2031,7 @@ export default function App() {
                   <div>
                     <div className="relative h-56 w-full overflow-hidden bg-slate-100">
                       <SmartResortImage
+                        uploadedSrc={item.uploadedSrc}
                         localSrc={item.localSrc}
                         fallbackSrc={item.fallbackSrc}
                         alt={item.title}
@@ -2103,7 +2125,7 @@ export default function App() {
                         className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 leading-relaxed"
                       >
                         <CheckCircle2 className="w-4 h-4 text-[#1D5B8C] shrink-0 mt-0.5" />
-                        <span>{it}</span>
+                        <span>{fillPrices(it, sitePrices)}</span>
                       </li>
                     ))}
                   </ul>
@@ -2348,7 +2370,7 @@ export default function App() {
                   </button>
                   {isOpen && (
                     <div className="px-5 pb-5 text-sm text-slate-600 leading-relaxed border-t border-[#E6DBC8]/60 pt-3">
-                      {faq.answer}
+                      {fillPrices(faq.answer, sitePrices)}
                     </div>
                   )}
                 </div>
@@ -2477,6 +2499,7 @@ export default function App() {
           >
             <div className="relative h-72 sm:h-80 bg-slate-900">
               <SmartResortImage
+                uploadedSrc={activeLightboxAmenity.uploadedSrc}
                 localSrc={activeLightboxAmenity.localSrc}
                 fallbackSrc={activeLightboxAmenity.fallbackSrc}
                 alt={activeLightboxAmenity.title}
@@ -2730,7 +2753,7 @@ export default function App() {
         </div>
       )}
 
-      <FortsAIChatbot />
+      <FortsAIChatbot prices={sitePrices} />
     </div>
   );
 }

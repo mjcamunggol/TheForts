@@ -18,18 +18,18 @@ export function FortsBrandLogo({ className = 'w-12 h-12' }) {
   );
 }
 
-export function SmartResortImage({ localSrc, fallbackSrc, alt, className }) {
-  const [useFallback, setUseFallback] = useState(!localSrc);
-  const activeSrc = useFallback ? fallbackSrc : localSrc;
+export function SmartResortImage({ uploadedSrc, localSrc, fallbackSrc, alt, className }) {
+  const chain = [uploadedSrc, localSrc, fallbackSrc].filter(Boolean);
+  const [state, setState] = useState({ key: uploadedSrc, step: 0 });
+  // A changed uploadedSrc starts the chain again.
+  const step = state.key === uploadedSrc ? state.step : 0;
 
   return (
     <img
-      src={activeSrc}
+      src={chain[Math.min(step, chain.length - 1)]}
       alt={alt}
       onError={() => {
-        if (!useFallback && fallbackSrc) {
-          setUseFallback(true);
-        }
+        if (step < chain.length - 1) setState({ key: uploadedSrc, step: step + 1 });
       }}
       className={className}
     />
