@@ -16,8 +16,9 @@ export function makeContext({ method = 'GET', url = 'https://theforts.pages.dev/
   if (cookie) h.set('Cookie', cookie);
   let payload;
   if (body !== undefined) {
-    payload = typeof body === 'string' ? body : JSON.stringify(body);
-    if (!h.has('Content-Type')) h.set('Content-Type', 'application/json');
+    const raw = body instanceof Uint8Array || body instanceof ArrayBuffer;
+    payload = raw || typeof body === 'string' ? body : JSON.stringify(body);
+    if (!h.has('Content-Type')) h.set('Content-Type', raw ? 'application/octet-stream' : 'application/json');
   }
   const request = new Request(url, { method, headers: h, body: payload });
   const context = { request, env, params, data: {}, waitUntil: (p) => p };

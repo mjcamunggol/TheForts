@@ -4,18 +4,13 @@ import { logStmt } from '../../../lib/activity.js';
 import { clock } from '../../../lib/clock.js';
 import { clientIp } from '../../../lib/guard.js';
 import { ApiError, json, readJson } from '../../../lib/http.js';
+import { imageTypeOf } from '../../../lib/imageType.js';
 import { hit } from '../../../lib/rateLimit.js';
 import { liveBookingByCode } from '../../../lib/trackBooking.js';
 
 const MAX_BYTES = 153600;
 const MAX_RECEIPTS = 5;
 const bad = (message, field) => new ApiError(422, 'VALIDATION', message, { field });
-const at = (b, i, s) => [...s].every((c, k) => b[i + k] === c.charCodeAt(0));
-const MAGIC = {
-  jpeg: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
-  png: (b) => b[0] === 0x89 && at(b, 1, 'PNG'),
-  webp: (b) => at(b, 0, 'RIFF') && at(b, 8, 'WEBP'),
-};
 
 export async function onRequestPost({ request, env }) {
   const db = env.DB;
@@ -35,7 +30,7 @@ export async function onRequestPost({ request, env }) {
     throw bad('image is not valid base64', 'image');
   }
   if (bytes.length > MAX_BYTES) throw new ApiError(413, 'RECEIPT_TOO_LARGE', 'Receipt image must be 150 KB or smaller');
-  if (!MAGIC[m[1]](bytes)) throw bad('image content does not match its type', 'image');
+  if (imageTypeOf(bytes) !== `image/${m[1]}`) throw bad('image content does not match its type', 'image');
   if (!['GCASH', 'BDO', 'OTHER'].includes(body.method)) throw bad('method must be GCASH, BDO or OTHER', 'method');
   const reference = body.reference ?? null;
   if (reference !== null && (typeof reference !== 'string' || reference.length > 100)) throw bad('reference must be at most 100 characters', 'reference');

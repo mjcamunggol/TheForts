@@ -22,6 +22,7 @@ Permission "Admin" below means the system role (`role.isSystem`).
 |---|---|---|---|
 | `GET /api/public/bootstrap` | none | public CMS keys, active packages, promo cards, promo on/off, taken blocks (18 months) | |
 | `GET /api/public/availability` | `?from&to` | `{ takenBlocks }` | 422 |
+| `GET /api/public/photos/:slot/:id` | none | the stored photo bytes (immutable cache) | 404 `NOT_FOUND` (also when photo storage is not set up) |
 | `POST /api/public/quote` | `{ packageId, checkInDate, nights, guestCount, roomTierLevel, extras, promoCode }` | `{ quote, available }` | 422 `PROMO_INVALID`, `TOO_SOON` (stay starts in under 24 h), 429 `RATE_LIMITED` |
 | `POST /api/public/bookings` | quote fields + guest details, `remarks`, `turnstileToken`; optional `Idempotency-Key` | 201 `{ reference, trackerUrl, finalPrice, requiredDeposit, expiresAt }` | 403 `BOT_CHECK_FAILED`, 422 `TOO_SOON`, 409 `SLOT_TAKEN`, `PROMO_LIMIT`, `IDEMPOTENCY_CONFLICT`, 429 `RATE_LIMITED` |
 | `GET /api/public/track` | `?code=FORTS-######` | guest-safe booking view | 429 |
@@ -86,6 +87,8 @@ Permission "Admin" below means the system role (`role.isSystem`).
 | `PUT /api/packages` | `site.manage` | edited prices and content | `{ items }` | 422 `UNKNOWN_PACKAGE` |
 | `GET /api/settings` | `site.manage` | none | `{ items: { key: value } }` | |
 | `PUT /api/settings` | `site.manage` | `{ key, value }` | `{ key, value }` | 422 `UNKNOWN_SETTING`, `USE_PROMOS_ENDPOINT` |
+| `POST /api/photos/:slot` | `site.manage` | raw JPEG, PNG or WebP bytes, at most 1.5 MB | `{ slot, key, url }` | 404 `NOT_FOUND`, 413 `PHOTO_TOO_LARGE`, 422 `VALIDATION`, 503 `PHOTOS_UNAVAILABLE` |
+| `DELETE /api/photos/:slot` | `site.manage` | none | `{ slot }` (restores the built-in photo; empty slot is a no-op) | 404 `NOT_FOUND`, 503 `PHOTOS_UNAVAILABLE` |
 | `GET /api/promos` | `promos.view` | none | codes (with redeemed flag) and the global switch | |
 | `POST /api/promos` | `promos.manage` | promo fields | 201 `{ id }` | 409 `PROMO_CODE_TAKEN` |
 | `PATCH /api/promos/:id` | `promos.manage` | any promo field | `{ ok }` | 404, 409 `PROMO_CODE_TAKEN`, `PROMO_REDEEMED`, 422 `PROMO_REDEEMED` |
