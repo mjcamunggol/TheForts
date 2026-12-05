@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Replace the placeholder Analytics tab with a working finance report (board 9), hand entry for months before the system (board 10), a real expenses API, and the bookings CSV and backup exports.
+**Goal:** Replace the placeholder Analytics tab with a working finance report (board 9), hand-entered months before the system (loaded from the owner's data; owner dropped the board 10 page 2026-12-05), a real expenses API, and the bookings CSV and backup exports.
 
 **Architecture:**
 - **Server:** four new Pages Functions areas: `/api/past-months`, `/api/expenses`, `/api/analytics/finance` and `/api/exports/*`. They sit on migration `0006`. Each write is one `db.batch()` with its `logStmt` row, as in Plans 1–4.
@@ -27,9 +27,8 @@
 
   Only the data, the filter row and the board 9/10 additions change.
 - **Copy from the boards, verbatim:**
-  - `+ Add past month (revenue & expenses)`, `All time`, `Custom dates`, `From`, `To`, `Show`;
+  - `All time`, `Custom dates`, `From`, `To`, `Show`;
   - card labels: `Gross Confirmed Revenue`, `Upgrades & POS Add-Ons`, `Logged Resort Expenses`, `True Net Profit` with the subline `Revenue + add-ons − expenses`;
-  - board 10: `← Back to reports`, `Past records`, `Add a past month`, `For months before the new system. Enter the month's totals; they show in the reports next to the real bookings.`, `Month`, `Revenue ₱`, `Packages booked this month`, `bookings`, `Expenses ₱`, `Save month`, `Past months entered`, `One entry per month. Saving a month that's already here replaces it.`
 - **True Net Profit = revenue + pos − expenses.** Upgrades are already inside revenue and are never added again (design §6.3; board 9's sample adds them twice, and the build must not).
 - **The server decides money.** The page never computes a figure that is sent to the server. Revenue and expense totals come from `/api/analytics/finance`.
 - **Expense categories, exactly and in this order:** `Maintenance`, `Repairs`, `Electricity`, `Water`, `Internet`, `Cleaning`, `Staff`, `Pool maintenance`, `Equipment`, `Other`. They are defined once in `functions/lib/expenses.js` and served to the page; the page never keeps its own copy.
@@ -75,7 +74,6 @@
 | `functions/api/exports/bookings.csv.js`, `backup.json.js` | 4 | paged exports |
 | `src/admin/lib/finance.js` | 5 | pure report helpers for the page |
 | `src/admin/tabs/AnalyticsTab.jsx` | 6 | board 9 on the new data |
-| `src/admin/tabs/PastMonthsView.jsx` | 7 | board 10 |
 | `API.md`, `docs/superpowers/plans/plan-6-smoke.md` | 8 | docs and the owner smoke list |
 
 Deleted in Task 3: `functions/api/admin/analytics.js` and `functions/lib/auth.js` (its only caller).
@@ -92,7 +90,7 @@ Deleted in Task 3: `functions/api/admin/analytics.js` and `functions/lib/auth.js
 - Produces:
   - `isHandMonth(db, month: 'YYYY-MM') → Promise<boolean>`, used by Task 2.
   - The `past_months` / `past_month_packages` tables, used by Task 3.
-  - `GET /api/past-months` → `{ items: [{ month, revenue, expenses, bookings, packages: [{ packageId, name, bookings }], updatedAt }], packages: [{ id, name, isActive }] }`. `items` are newest month first; `bookings` = sum of the package counts. `packages` is every package, inactive included, for the form's checkboxes, because `/api/packages` needs `site.manage`. Used by Task 7.
+  - `GET /api/past-months` → `{ items: [{ month, revenue, expenses, bookings, packages: [{ packageId, name, bookings }], updatedAt }], packages: [{ id, name, isActive }] }`. `items` are newest month first; `bookings` = sum of the package counts. `packages` is every package, inactive included, for a future entry form. No page uses this API in Plan 6: the owner sends the old months' figures and they are loaded directly (owner decision 2026-12-05).
   - `PUT /api/past-months/:month {revenue, expenses, packages: [{packageId, bookings}]}` → `{ item }` in the same shape.
   - `DELETE /api/past-months/:month` → `{ ok: true }`.
 - Permission: `p('analytics.past_months', 'Analytics', 'Enter past months', 'Enter revenue, bookings and expenses for months before the new system')`, placed right after `analytics.finance`. The system role gets it automatically (`session.js` skips the permission lookup for `is_system`).
@@ -308,7 +306,7 @@ Deleted in Task 3: `functions/api/admin/analytics.js` and `functions/lib/auth.js
 
 **Interfaces:**
 - Consumes: `/api/analytics/finance` (Task 3), `POST /api/expenses` and `GET /api/expenses?pageSize=1` for `categories` (Task 2), the exports (Task 4) and the helpers (Task 5).
-- Produces: `onPastMonths()`, which switches the tab to `PastMonthsView` (Task 7). That view's `onBack()` returns here and refetches the report.
+- Produces: nothing for later tasks. There is no past-months page and no `+ Add past month` button (owner decision 2026-12-05).
 
 - [ ] **Step 1: Load the report and filter it.**
   - Make one `GET /api/analytics/finance` (no params) on mount and after each save.
@@ -336,37 +334,13 @@ Deleted in Task 3: `functions/api/admin/analytics.js` and `functions/lib/auth.js
     - This is the one place a raw `fetch` is allowed. Say so in a one-line comment.
   - **Download backup** (shown only when `session.role.isSystem`), next to Export CSV, in the same button style. It loops over the Task 4 allowed tables, follows `nextCursor` for each, and saves one `forts-backup-YYYY-MM-DD.json` shaped `{ exportedAt, tables: { name: rows[] } }`.
   - Both buttons disable while running and show `Preparing…`.
-  - **+ Add past month (revenue & expenses)** (`analytics.past_months`) calls `onPastMonths()`.
   - Remove the old "Coming in the next update" notes and the 401 "not connected" special case; a 401 now signs out normally.
 - [ ] **Step 6: Verify** `npm test && npm run lint && npm run build`. Then do a local browser check if possible (`npx wrangler d1 migrations apply theforts-db --local`, `npx wrangler pages dev dist --port 8799`), and record what was and wasn't checked.
 - [ ] **Step 7: Commit** `feat(analytics): board 9 report with period filter and clickable months`.
 
-### Task 7: Past months screen (board 10)
+### Task 7: (removed)
 
-**Files:**
-- Create: `src/admin/tabs/PastMonthsView.jsx`
-- Modify: `src/admin/tabs/AnalyticsTab.jsx` (render it when chosen)
-- Reference: `PastMonths.dc.html`
-
-**Interfaces:**
-- Consumes:
-  - `GET/PUT/DELETE /api/past-months` (Task 1).
-  - The package checkboxes come from the same GET's `packages`.
-- Produces: `onBack()`.
-
-- [ ] **Step 1: Form**, with board 10's copy:
-  - a **Month** input (`type="month"`, `max` = the month before `manilaMonth()`);
-  - **Revenue ₱**;
-  - **Packages booked this month**: one checkbox per package, each with a `bookings` count input that is enabled only when ticked;
-  - a read-only **Total bookings** = the sum of the ticked counts;
-  - **Expenses ₱**;
-  - **Save month**, which PUTs the month.
-
-  Picking a month that is already entered fills the form from the list. On success, flash `Saved <Mon YYYY>`. Server errors (MONTH_HAS_BOOKINGS, validation) show beside Save.
-- [ ] **Step 2: List.** The "Past months entered" table has columns Month / Revenue / Bookings / Expenses, an **Edit** button that loads the row into the form, and a **Delete** button that asks `Delete <Mon YYYY>? Its totals leave the reports.` before sending. The footnote is `One entry per month. Saving a month that's already here replaces it.`
-- [ ] **Step 3:** **← Back to reports** calls `onBack()`.
-- [ ] **Step 4: Verify** `npm test && npm run lint && npm run build`, and run the local browser check if possible.
-- [ ] **Step 5: Commit** `feat(analytics): board 10 past months entry`.
+The owner dropped the past-months page on 2026-12-05. Old months are loaded directly from the owner's data, outside this plan.
 
 ### Task 8: API docs and owner smoke list
 
@@ -381,7 +355,7 @@ Deleted in Task 3: `functions/api/admin/analytics.js` and `functions/lib/auth.js
   - the expense form, including the hand-month refusal;
   - Export CSV opens in Sheets with no formula running;
   - Download backup (Admin only);
-  - board 10: add, edit, replace and delete a month; the current month and a month with bookings are refused;
+  - a hand-entered month (once loaded) shows in the report with `—` for add-ons;
   - Review Focus 1–5.
 - [ ] **Step 3: Run** `npm test && npm run lint && npm run build`. Expected: all pass.
 - [ ] **Step 4: Commit** `docs(plan-6): API reference and preview smoke list`.
