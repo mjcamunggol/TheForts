@@ -115,3 +115,25 @@ test('budget', async () => {
   assert.equal((await add({ ...env, DB: cdb }, cookies, b.reference, { itemKey: 'ice-box', qty: 1 })).status, 201);
   assert.ok(counter.n <= 15, String(counter.n));
 });
+
+test('Idempotency-Key: a retry returns the first sale once; a new key adds again; reuse elsewhere is refused', async () => {
+  const { db, env, b, cookies } = await setup();
+  const addKey = (ref, key, body = { itemKey: 'ice-box', qty: 1 }) =>
+    call(addAddon, { path: `/api/bookings/${ref}/addons`, method: 'POST', body, env, cookies, params: { ref }, headers: { 'Idempotency-Key': key } });
+  const first = await addKey(b.reference, 'pos-key-0001');
+  assert.equal(first.status, 201);
+  const firstId = (await first.json()).addon.id;
+  const again = await addKey(b.reference, 'pos-key-0001');
+  assert.equal(again.status, 200);
+  assert.equal((await again.json()).addon.id, firstId);
+  assert.equal((await row(db, b.id)).onsite_addons_total, 210);
+  assert.equal(await stock(db, 'ice-box'), 9);
+  assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM activity_log WHERE action = 'POS_ADDED'").first('n'), 1);
+  assert.equal((await addKey(b.reference, 'pos-key-0002')).status, 201);
+  assert.equal((await row(db, b.id)).onsite_addons_total, 420);
+  const other = await seedBooking(db, env, { status: 'CONFIRMED', body: { checkInDate: '2026-12-20' } });
+  const clash = await addKey(other.reference, 'pos-key-0001');
+  assert.equal(clash.status, 409);
+  assert.equal((await clash.json()).error.code, 'IDEMPOTENCY_CONFLICT');
+  assert.equal((await addKey(b.reference, 'bad key!')).status, 422);
+});

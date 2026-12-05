@@ -29,6 +29,7 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
   const [pay, setPay] = useState(EMPTY_PAY);
   const [completing, setCompleting] = useState(null); // reference
   const payKeys = useRef({}); // one idempotency key per booking, so a lost response on one card cannot block another
+  const posKeys = useRef({}); // per booking+item until it succeeds: a re-tap after a lost response replays instead of charging twice
 
   const fail = useCallback((res) => {
     if (res.status === 401) onSignedOut(true);
@@ -217,7 +218,7 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {posCatalog.map((item) => (
-                        <button key={item.itemKey} type="button" disabled={busy} onClick={() => act({ ref: b.reference, to: 'addons' }, 'POST', { itemKey: item.itemKey, qty: 1 })}
+                        <button key={item.itemKey} type="button" disabled={busy} onClick={async () => { const k = `${b.reference}:${item.itemKey}`; if (await act({ ref: b.reference, to: 'addons' }, 'POST', { itemKey: item.itemKey, qty: 1 }, { 'Idempotency-Key': (posKeys.current[k] ??= crypto.randomUUID()) })) delete posKeys.current[k]; }}
                           className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-[#FAF8F5] hover:bg-[#F5EFE6] border border-[#E6DBC8] text-[11px] font-bold text-[#0B3553] cursor-pointer disabled:opacity-40">
                           <Plus className="w-3 h-3 text-[#8A6D3B]" />
                           {item.label} (+{formatPHP(item.unitPrice)})

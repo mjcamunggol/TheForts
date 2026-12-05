@@ -63,7 +63,7 @@ Permission "Admin" below means the system role (`role.isSystem`).
 | `POST /api/bookings/:ref/payments` | `payments.record`, or `payments.record_gate` (cash/GCash, not refunds); refunds need `payments.refund` | `{ kind, amount, method, reference, paidOn, notes }` | 201 payment and totals (200 on replay) | 403, 404, 409 `INVALID_STATE`, `CONFLICT`, `IDEMPOTENCY_CONFLICT`, 422 `AMOUNT_EXCEEDS_BALANCE`, `REFUND_EXCEEDS_PAID`, `METHOD_NOT_ALLOWED` |
 | `POST /api/payments/:id/void` | `payments.void` | `{ reason }` | `{ reference, ...totals }` | 404, 409 `ALREADY_VOIDED` |
 | `GET /api/bookings/:ref/receipts/:id` | `payments.view` | none | the receipt image | 404 |
-| `POST /api/bookings/:ref/addons` | `pos.add` | `{ itemKey, qty }` (price from the server catalog) | 201 `{ addon, ...totals }` | 409 `INVALID_STATE`, 422 `UNKNOWN_ITEM` |
+| `POST /api/bookings/:ref/addons` | `pos.add` | `{ itemKey, qty }` (price from the server catalog); optional `Idempotency-Key` header | 201 `{ addon, ...totals }`; a repeated key returns the first sale with 200 | 409 `INVALID_STATE`, 409 `IDEMPOTENCY_CONFLICT`, 422 `UNKNOWN_ITEM` |
 
 ## Operations, inventory and gatepass
 

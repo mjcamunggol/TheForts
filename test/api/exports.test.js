@@ -120,7 +120,7 @@ const EXPORT_COLUMNS = {
   promos_tab: ["id","title","badge_label","description","promo_code","target_package_id","valid_until","is_active","sort_order"],
   bookings: ["id","reference","status","category","package_id","time_slot","room_tier_level","room_tier_name","check_in_date","check_out_date","check_in_time","check_out_time","nights","guest_name","guest_email","guest_phone","guest_count","customer_remarks","internal_notes","extras_json","base_amount","upgrade_amount","extras_amount","original_price","promo_code","promo_type","promo_value","discount_amount","final_price","price_overridden","required_deposit","amount_paid","onsite_addons_total","payment_status","source","expires_at","confirmed_at","cancelled_at","cancel_reason","gatepass_code","gatepass_issued_at","completed_at","completed_by_user_id","waiver_signed_at","waiver_signer_name","floater_deposit_status","turnover_checklist_json","idempotency_key","created_by_user_id","created_at","updated_at"],
   booking_slots: ["slot_date","block","booking_id"],
-  booking_addons: ["id","booking_id","item_key","label","qty","unit_price","line_total","added_by_user_id","created_at"],
+  booking_addons: ["id","booking_id","item_key","label","qty","unit_price","line_total","added_by_user_id","created_at","idempotency_key"],
   booking_receipts: ["id","booking_id","mime","size","uploaded_at","purged_at"],
   payments: ["id","booking_id","idempotency_key","kind","amount","method","reference","paid_on","notes","recorded_by_user_id","created_at","voided_at","voided_by_user_id","void_reason"],
   promo_redemptions: ["booking_id","promo_code_id","redeemed_at","released_at"],
