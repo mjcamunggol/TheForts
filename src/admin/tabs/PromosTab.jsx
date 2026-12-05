@@ -104,6 +104,7 @@ export default function PromosTab({ session, onSignedOut, flash }) {
           type="button"
           disabled={busy || !canManage}
           onClick={() => act('/promos/system', 'PUT', { enabled: !systemEnabled }, `Promo Code System turned ${systemEnabled ? 'OFF' : 'ON'}.`)}
+          aria-pressed={systemEnabled}
           className={`px-5 py-2.5 rounded-full text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50 ${
             systemEnabled ? 'bg-emerald-600 text-white shadow-sm' : 'bg-slate-200 text-slate-600'
           }`}
@@ -120,6 +121,7 @@ export default function PromosTab({ session, onSignedOut, flash }) {
           {canManage && (
             <form onSubmit={createCode} aria-label="New promo code" className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 p-4 rounded-2xl bg-[#FAF8F5] border border-[#E6DBC8] text-xs">
               <input
+                aria-label="Promo code"
                 type="text"
                 required
                 placeholder="CODE (e.g. SUMMER500)"
@@ -128,6 +130,7 @@ export default function PromosTab({ session, onSignedOut, flash }) {
                 className="px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono uppercase font-bold"
               />
               <select
+                aria-label="Discount type"
                 value={codeForm.discountType}
                 onChange={(e) => setCodeForm({ ...codeForm, discountType: e.target.value })}
                 className="px-3 py-2 rounded-xl bg-white border border-slate-200 font-semibold"
@@ -136,6 +139,7 @@ export default function PromosTab({ session, onSignedOut, flash }) {
                 <option value="PERCENT">Percentage (%)</option>
               </select>
               <input
+                aria-label="Discount amount"
                 type="number"
                 required
                 placeholder="Amount (500 or 10)"
@@ -144,6 +148,7 @@ export default function PromosTab({ session, onSignedOut, flash }) {
                 className="px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold"
               />
               <input
+                aria-label="Minimum spend in pesos"
                 type="number"
                 placeholder="Min Spend ₱"
                 value={codeForm.minSpend}
@@ -241,6 +246,8 @@ export default function PromosTab({ session, onSignedOut, flash }) {
                     type="button"
                     disabled={busy || !canManage}
                     onClick={() => act(`/promos/${c.id}`, 'PATCH', { isActive: !c.isActive })}
+                    aria-label={`${c.code} active`}
+                    aria-pressed={c.isActive}
                     className={`px-3 py-1.5 rounded-full font-extrabold cursor-pointer disabled:opacity-50 ${c.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}
                   >
                     {c.isActive ? 'ON' : 'OFF'}
@@ -268,6 +275,7 @@ export default function PromosTab({ session, onSignedOut, flash }) {
           {canManage && (
             <form onSubmit={createCard} className="space-y-2.5 p-4 rounded-2xl bg-[#FAF8F5] border border-[#E6DBC8] text-xs">
               <input
+                aria-label="Promo headline"
                 type="text"
                 required
                 placeholder="Promo Headline (e.g. Weekday Barkada Saver)"
@@ -277,6 +285,7 @@ export default function PromosTab({ session, onSignedOut, flash }) {
               />
               <div className="grid grid-cols-2 gap-2">
                 <input
+                  aria-label="Badge"
                   type="text"
                   placeholder="Badge (e.g. ₱500 OFF)"
                   value={cardForm.badgeLabel}
@@ -284,6 +293,7 @@ export default function PromosTab({ session, onSignedOut, flash }) {
                   className="px-3 py-2 rounded-xl bg-white border border-slate-200"
                 />
                 <input
+                  aria-label="Linked promo code (optional)"
                   type="text"
                   placeholder="Linked Code (Optional)"
                   value={cardForm.promoCode}
@@ -292,6 +302,7 @@ export default function PromosTab({ session, onSignedOut, flash }) {
                 />
               </div>
               <textarea
+                aria-label="Promo details shown on the website"
                 rows={2}
                 required
                 placeholder="Short promo details shown on website..."
@@ -316,6 +327,8 @@ export default function PromosTab({ session, onSignedOut, flash }) {
                   type="button"
                   disabled={busy || !canManage}
                   onClick={() => act(`/promo-cards/${card.id}`, 'PATCH', { isActive: !card.isActive })}
+                  aria-label={`Show "${card.title}" on the website`}
+                  aria-pressed={card.isActive}
                   className={`px-3 py-1 rounded-full font-extrabold cursor-pointer disabled:opacity-50 ${card.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}
                 >
                   {card.isActive ? 'Shown' : 'Hidden'}

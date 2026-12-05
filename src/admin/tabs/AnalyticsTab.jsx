@@ -462,6 +462,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                   <fieldset disabled={!!busy || loading} className="space-y-2.5 disabled:opacity-60">
                   <div className="grid grid-cols-2 gap-2">
                     <input
+                      aria-label="Expense date"
                       type="date"
                       value={expenseForm.expenseDate}
                       onChange={(e) =>
@@ -470,6 +471,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                       className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
                     />
                     <select
+                      aria-label="Expense category"
                       value={expenseForm.category}
                       onChange={(e) =>
                         setExpenseForm({ ...expenseForm, category: e.target.value })
@@ -481,6 +483,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <input
+                      aria-label="Expense note"
                       type="text"
                       placeholder="Note (e.g. Chlorine)"
                       value={expenseForm.description}
@@ -490,6 +493,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                       className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"
                     />
                     <input
+                      aria-label="Expense amount in pesos"
                       type="number"
                       required
                       placeholder="Amount ₱"
