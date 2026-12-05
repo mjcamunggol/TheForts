@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PERMISSIONS } from '../../functions/lib/permissions.js';
-import { visibleTabs, groupPermissions, needsSignIn, errorText, manilaMonth } from '../../src/admin/lib/portal.js';
+import { visibleTabs, groupPermissions, toggleGroup, needsSignIn, errorText, manilaMonth } from '../../src/admin/lib/portal.js';
 import {
   stayBadge, payBadge, paidLine, completeWarning, gateAmountError, rejectReason, listQuery,
 } from '../../src/admin/lib/bookings.js';
@@ -69,4 +69,11 @@ test('errorText follows the 403 ruling', () => {
 test('manilaMonth uses the Manila calendar', () => {
   assert.equal(manilaMonth(new Date('2026-12-31T17:00:00Z')), '2027-01');
   assert.equal(manilaMonth(new Date('2026-12-31T15:59:00Z')), '2026-12');
+});
+
+test('toggleGroup checks every box in a category, or clears them when all are checked', () => {
+  const keys = ['bookings.view', 'bookings.create'];
+  assert.deepEqual(toggleGroup(['users.manage', 'bookings.view'], keys), ['users.manage', 'bookings.view', 'bookings.create']);
+  assert.deepEqual(toggleGroup(['users.manage', 'bookings.view', 'bookings.create'], keys), ['users.manage']);
+  assert.deepEqual(toggleGroup([], keys), keys);
 });

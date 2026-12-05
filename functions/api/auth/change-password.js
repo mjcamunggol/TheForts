@@ -17,9 +17,9 @@ export async function onRequestPost(context) {
   const body = await readJson(request, { maxBytes: 4096 });
   const { currentPassword, newPassword } = body;
   if (typeof currentPassword !== 'string' || !currentPassword || currentPassword.length > 1024) {
-    throw invalid('currentPassword', 'currentPassword is required');
+    throw invalid('currentPassword', 'Current password is required');
   }
-  checkPasswordRules(newPassword, auth.user.username, 'newPassword');
+  checkPasswordRules(newPassword, auth.user.username, 'newPassword', 'New password');
   const username = auth.user.username;
   const ip = clientIp(request);
 

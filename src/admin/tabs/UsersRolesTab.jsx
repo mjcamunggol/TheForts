@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Lock } from 'lucide-react';
 import { api } from '../../api/client.js';
-import { groupPermissions, errorText } from '../lib/portal.js';
+import { groupPermissions, toggleGroup, errorText } from '../lib/portal.js';
 
 const card = 'bg-white rounded-3xl border border-[#E6DBC8] overflow-hidden shadow-2xs';
 const field = 'mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-normal';
@@ -259,7 +259,19 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
             <div className="grid md:grid-cols-2 gap-4">
               {groupPermissions(catalog).map((g) => (
                 <fieldset key={g.tab} className="rounded-2xl border border-slate-100 p-3">
-                  <legend className="px-1 text-[11px] uppercase font-extrabold text-[#0B3553]">{g.tab}</legend>
+                  <legend className="px-1 text-[11px] uppercase font-extrabold text-[#0B3553]">
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        disabled={lockedRole}
+                        checked={g.items.every((p) => draft.permissions.includes(p.key))}
+                        ref={(el) => { if (el) el.indeterminate = g.items.some((p) => draft.permissions.includes(p.key)) && !g.items.every((p) => draft.permissions.includes(p.key)); }}
+                        onChange={() => setDraft((d) => ({ ...d, permissions: toggleGroup(d.permissions, g.items.map((p) => p.key)) }))}
+                        aria-label={`All ${g.tab} permissions`}
+                      />
+                      {g.tab}
+                    </label>
+                  </legend>
                   {g.items.map((p) => (
                     <label key={p.key} className="flex items-start gap-2 py-1 text-xs">
                       <input type="checkbox" className="mt-0.5" disabled={lockedRole} checked={draft.permissions.includes(p.key)} onChange={() => toggleKey(p.key)} />

@@ -16,11 +16,12 @@ export function normalizeUsername(raw, field = 'username') {
 }
 
 // At least 10 characters, at most 1024, and must not contain the username (case-insensitive).
-export function checkPasswordRules(password, username, field = 'password') {
-  if (typeof password !== 'string' || password.length < 10) throw invalid(field, `${field} must be at least 10 characters`);
-  if (password.length > 1024) throw invalid(field, `${field} must be at most 1024 characters`);
+// `label` is what staff read; `field` is the API name, kept in details only.
+export function checkPasswordRules(password, username, field = 'password', label = 'Password') {
+  if (typeof password !== 'string' || password.length < 10) throw invalid(field, `${label} must be at least 10 characters`);
+  if (password.length > 1024) throw invalid(field, `${label} must be at most 1024 characters`);
   if (username && password.toLowerCase().includes(String(username).toLowerCase())) {
-    throw invalid(field, `${field} must not contain the username`);
+    throw invalid(field, `${label} must not contain the username`);
   }
 }
 

@@ -23,6 +23,11 @@ export function groupPermissions(items) {
   return groups;
 }
 
+// Category checkbox: checks every box in the group, or clears them all when every one is already checked.
+export const toggleGroup = (perms, keys) => (keys.every((k) => perms.includes(k))
+  ? perms.filter((k) => !keys.includes(k))
+  : [...perms, ...keys.filter((k) => !perms.includes(k))]);
+
 export const needsSignIn = (res) => res.status === 401;
 
 // Ruling: 403 FORBIDDEN gets the plain text; every other error shows the server's message. Callers handle 401 themselves.

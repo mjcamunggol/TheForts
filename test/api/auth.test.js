@@ -495,9 +495,15 @@ test('change-password enforces rules and clears must_change_password', async () 
   assert.equal((await errorOf(res)).code, 'UNAUTHENTICATED');
   res = await change({ currentPassword: CLERK_PW, newPassword: 'short' });
   assert.equal(res.status, 422);
-  assert.equal((await errorOf(res)).code, 'VALIDATION');
+  let err = await errorOf(res);
+  assert.equal(err.code, 'VALIDATION');
+  // staff read this message: plain words, never the API field name
+  assert.equal(err.message, 'New password must be at least 10 characters');
   res = await change({ currentPassword: CLERK_PW, newPassword: 'my-CLERK1-password' });
   assert.equal(res.status, 422);
+  assert.equal((await errorOf(res)).message, 'New password must not contain the username');
+  res = await change({ currentPassword: '', newPassword: 'brand-new-password' });
+  assert.equal((await errorOf(res)).message, 'Current password is required');
   res = await change({ currentPassword: 'not-the-password', newPassword: 'brand-new-password' });
   assert.equal(res.status, 401);
   assert.equal((await errorOf(res)).code, 'INVALID_CREDENTIALS');
