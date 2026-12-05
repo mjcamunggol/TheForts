@@ -90,3 +90,13 @@ test('a planned time slot that nobody holds fails the check', async () => {
   assert.equal(ok, false);
   assert.match(report, /| FORTS-900001 | 2026-12-20:AM | (free) |/);
 });
+
+test('reconcile CLI options need a value, and --seed a whole number', async () => {
+  const { parseArgs } = await import('../../scripts/reconcile-sheet.mjs');
+  const a = parseArgs(['--db', 'theforts-db-preview', '--seed', '42', '--env', 'preview', '--remote']);
+  assert.deepEqual([a.db, a.seed, a.wrangler], ['theforts-db-preview', 42, ['--env', 'preview', '--remote']]);
+  assert.throws(() => parseArgs(['--db', 'x', '--seed']), /--seed needs a whole number/);
+  assert.throws(() => parseArgs(['--db', 'x', '--seed', 'abc']), /--seed needs a whole number/);
+  assert.throws(() => parseArgs(['--db', '--env', 'preview']), /--db needs a value/);
+  assert.throws(() => parseArgs(['--db', 'x', '--plan']), /--plan needs a value/);
+});

@@ -12,12 +12,18 @@ const WRANGLER = join(REPO, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
 
 export function parseArgs(argv) {
   const out = { db: null, plan: join(REPO, 'migration-out', 'plan.json'), seed: Date.now(), wrangler: [] };
+  const value = (i, name) => {
+    if (!argv[i] || argv[i].startsWith('--')) throw new Error(`${name} needs a value`);
+    return argv[i];
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--db') out.db = argv[++i];
-    else if (a === '--plan') out.plan = resolve(argv[++i]);
-    else if (a === '--seed') out.seed = Number(argv[++i]);
-    else out.wrangler.push(a);
+    if (a === '--db') out.db = value(++i, a);
+    else if (a === '--plan') out.plan = resolve(value(++i, a));
+    else if (a === '--seed') {
+      out.seed = Number(argv[++i]);
+      if (!Number.isInteger(out.seed)) throw new Error('--seed needs a whole number');
+    } else out.wrangler.push(a);
   }
   if (!out.db) throw new Error('Usage: node scripts/reconcile-sheet.mjs --db <name> [--plan <plan.json>] [--seed N] [--env preview --remote | --local]');
   return out;
