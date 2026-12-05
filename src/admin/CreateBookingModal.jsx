@@ -29,6 +29,9 @@ export default function CreateBookingModal({ session, onClose, onCreated, onSign
   const key = useRef(crypto.randomUUID()); // a double tap replays one booking instead of creating two
   const set = (patch) => setF((x) => ({ ...x, ...patch }));
   const bind = (name) => ({ value: f[name], onChange: (e) => set({ [name]: e.target.value }) });
+  // A new package starts on its own room tier; the previous package's tier may not be allowed.
+  const tierFor = (p, tiers) => p?.defaultRoomTier ?? tiers[0]?.tierLevel ?? '';
+  const pickPackage = (id) => set({ packageId: id, roomTierLevel: tierFor(catalog.packages.find((p) => p.id === id), catalog.tiers) });
 
   useEffect(() => {
     api('/public/bootstrap').then((res) => {
@@ -36,7 +39,7 @@ export default function CreateBookingModal({ session, onClose, onCreated, onSign
       const packages = res.data.siteConfig.packages || [];
       const tiers = res.data.siteConfig.room_tiers?.length ? res.data.siteConfig.room_tiers : ROOM_TIERS;
       setCatalog({ packages, tiers });
-      setF((x) => ({ ...x, packageId: packages[0]?.id || '', roomTierLevel: tiers[0]?.tierLevel ?? '' }));
+      setF((x) => ({ ...x, packageId: packages[0]?.id || '', roomTierLevel: tierFor(packages[0], tiers) }));
     });
   }, []);
 
@@ -87,7 +90,7 @@ export default function CreateBookingModal({ session, onClose, onCreated, onSign
 
   const tier = catalog?.tiers.find((t) => t.tierLevel === Number(f.roomTierLevel));
   return (
-    <div className="fixed inset-0 z-50 bg-[#0B3553]/55 overflow-y-auto p-4 sm:py-10 flex justify-center items-start">
+    <div role="dialog" aria-modal="true" aria-label="Create booking" className="fixed inset-0 z-50 bg-[#0B3553]/55 overflow-y-auto p-4 sm:py-10 flex justify-center items-start">
       <form onSubmit={submit} aria-label="Create booking" className="w-full max-w-3xl bg-white rounded-3xl overflow-hidden shadow-2xl">
         <div className="bg-[#0B3553] text-white px-6 py-4 flex justify-between items-start border-b-2 border-[#C8AD7F]">
           <div>
@@ -104,7 +107,7 @@ export default function CreateBookingModal({ session, onClose, onCreated, onSign
               <fieldset className={box}>
                 <legend className={legend}>Stay</legend>
                 <label className={`${label} col-span-2`}>Package
-                  <select {...bind('packageId')} className={field}>{catalog.packages.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+                  <select value={f.packageId} onChange={(e) => pickPackage(e.target.value)} className={field}>{catalog.packages.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
                 </label>
                 <label className={label}>Check-in date<input type="date" {...bind('checkInDate')} required className={field} /></label>
                 {pkg?.isOvernightMultiDay && (

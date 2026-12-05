@@ -19,10 +19,12 @@ Run this on the preview after the owner-approved push to `v2-backend`. Nothing i
 - [ ] A role with no tabs at all sees "Your role has no dashboard tabs yet. Ask the owner." and can still Sign Out.
 
 ## Reservations
-- [ ] Make two bookings on the public site. The calendar shows a dot on each stay date, and the tab label count goes up.
+- [ ] Make two bookings on the public site. Each shows as an amber "Reserved" bar from check-in to check-out on the calendar, both appear in "To do · Pending" (soonest hold first), and the tab label count goes up. Two stays sharing a day stack, one above the other.
+- [ ] Tap a day. The right-hand panel lists that day's bookings with guest, package, room, stay times, total and paid; "Open full booking" opens the drawer. Tap a to-do card: the calendar jumps to its check-in day.
+- [ ] The list puts the nearest upcoming stay on top, then past stays (latest first).
 - [ ] Each filter (search, status, from, to) returns the right rows. Paging shows 25 at a time with Previous/Next.
 - [ ] The calendar for December 2026 then January 2027 shows every day, with no day missing or shifted. February 2027 also looks right.
-- [ ] Sign in as a role without payment viewing: no money in the list and no "Has unpaid balance" option.
+- [ ] Sign in as a role without payment viewing: no money in the list or in the day panel. (The "Has unpaid balance" filter was removed on 2026-12-06 at the owner's request.)
 
 ## Booking drawer
 - [ ] Internal notes in the drawer save. Receipt thumbnails load.
@@ -77,8 +79,7 @@ Run this on the preview after the owner-approved push to `v2-backend`. Nothing i
 - [ ] Change a weekday rate. The public site shows the new rate.
 
 ## Financial Analytics & Reports
-- [ ] Open the tab. The layout shows. Export CSV is greyed out, and the expense form is greyed out with "Coming in the next update".
-- [ ] Today the report may show a notice that analytics is not connected to the new sign-in yet. That is expected until Plan 6. You must not be signed out.
+- [ ] Covered by `plan-6-smoke.md` (Plan 6 connected the report, expenses and exports).
 
 ## Users & Roles
 - [ ] Add a staff user. Create, edit and delete a role. Deleting a role is refused while users still have it.

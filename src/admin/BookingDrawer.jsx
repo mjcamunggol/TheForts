@@ -134,7 +134,7 @@ export default function BookingDrawer({ reference, session, onClose, onChanged, 
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={onClose}>
-      <aside role="dialog" aria-label={`Booking ${reference}`} className="bg-white w-full sm:max-w-xl h-full overflow-y-auto shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <aside role="dialog" aria-modal="true" aria-label={`Booking ${reference}`} className="bg-white w-full sm:max-w-xl h-full overflow-y-auto shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="p-5 bg-[#0B3553] text-white border-b-2 border-[#C8AD7F] flex items-start justify-between gap-3 sticky top-0 z-10">
           <div>
             <span className="text-[10px] uppercase tracking-widest text-[#C8AD7F] font-bold">Reservation</span>
@@ -233,7 +233,7 @@ export default function BookingDrawer({ reference, session, onClose, onChanged, 
 
             {b.internalNotes !== undefined && (b.internalNotes || can('bookings.edit')) && (
               <Section title="Internal notes">
-                <textarea value={notes} onChange={(e) => setNotes(e.target.value)} readOnly={!can('bookings.edit')} maxLength={2000} rows={3} className={field} />
+                <textarea aria-label="Internal notes" value={notes} onChange={(e) => setNotes(e.target.value)} readOnly={!can('bookings.edit')} maxLength={2000} rows={3} className={field} />
                 {can('bookings.edit') && (
                   <button type="button" disabled={busy || notes === (b.internalNotes || '')} onClick={() => run(() => api(path, { method: 'PATCH', body: { internalNotes: notes } }))} className={ghost}>Save notes</button>
                 )}
