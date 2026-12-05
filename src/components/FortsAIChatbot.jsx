@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Bot, MessageCircle, Send, X } from 'lucide-react';
-import { QUICK_CHAT_QUESTIONS, RESORT_SYSTEM_PROMPT } from '../data/chatbotData.js';
-import { API_BASE_URL, GEMINI_API_KEY } from '../config.js';
+import { QUICK_CHAT_QUESTIONS } from '../data/chatbotData.js';
+import { API_BASE_URL } from '../config.js';
 import { getLocalFallbackAnswer } from '../utils/chatbotUtils.js';
 
 export default function FortsAIChatbot() {
@@ -30,10 +30,7 @@ export default function FortsAIChatbot() {
         const proxyRes = await fetch(`${API_BASE_URL}/public/chat`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            messages: updatedMessages,
-            fallbackSystemPrompt: RESORT_SYSTEM_PROMPT
-          })
+          body: JSON.stringify({ messages: updatedMessages })
         });
         if (proxyRes.ok) {
           const proxyJson = await proxyRes.json();
@@ -47,41 +44,9 @@ export default function FortsAIChatbot() {
         // Fallback to direct/local mode below
       }
 
-      // 2. Fallback to VITE_GEMINI_API_KEY if set in local dev, or built-in offline concierge
-      if (!GEMINI_API_KEY) {
-        await new Promise((r) => setTimeout(r, 350));
-        setMessages((prev) => [
-          ...prev,
-          { role: 'assistant', text: getLocalFallbackAnswer(textToSend) }
-        ]);
-        setIsLoading(false);
-        return;
-      }
-
-      const contents = updatedMessages.map((msg) => ({
-        role: msg.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: msg.text }]
-      }));
-
-      const response = await fetch(
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': GEMINI_API_KEY
-          },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: RESORT_SYSTEM_PROMPT }] },
-            contents
-          })
-        }
-      );
-
-      const data = await response.json();
-      const aiReply =
-        data?.candidates?.[0]?.content?.parts?.[0]?.text || getLocalFallbackAnswer(textToSend);
-      setMessages((prev) => [...prev, { role: 'assistant', text: aiReply }]);
+      // 2. Server unavailable or no key: built-in offline answers. The AI key never ships to the browser.
+      await new Promise((r) => setTimeout(r, 350));
+      setMessages((prev) => [...prev, { role: 'assistant', text: getLocalFallbackAnswer(textToSend) }]);
     } catch {
       setMessages((prev) => [
         ...prev,

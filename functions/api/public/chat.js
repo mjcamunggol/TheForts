@@ -1,13 +1,16 @@
 import { clientIp } from '../../lib/guard.js';
 import { ApiError } from '../../lib/http.js';
 import { hit } from '../../lib/rateLimit.js';
+import { RESORT_SYSTEM_PROMPT } from '../../../src/data/chatbotData.js';
+
+const MAX_TURNS = 20; // caps tokens per call; older turns are dropped
 
 export async function onRequestPost({ request, env }) {
   if (!(await hit(env.DB, `pub-chat:${clientIp(request)}`, 3600, 30)).allowed) {
     throw new ApiError(429, 'RATE_LIMITED', 'Too many messages. Please try again later.');
   }
   try {
-    const { messages = [], fallbackSystemPrompt = '' } = await request.json();
+    const { messages = [] } = await request.json();
     const apiKey = env.GEMINI_API_KEY;
     if (!apiKey) {
       return Response.json({ status: 'no_key' }, { status: 200 });
@@ -36,7 +39,7 @@ export async function onRequestPost({ request, env }) {
       // Ignore if DB not initialized
     }
 
-    const contents = messages.map((msg) => ({
+    const contents = (Array.isArray(messages) ? messages.slice(-MAX_TURNS) : []).map((msg) => ({
       role: msg.role === 'assistant' ? 'model' : 'user',
       parts: [{ text: String(msg.text || '').slice(0, 1500) }]
     }));
@@ -51,7 +54,7 @@ export async function onRequestPost({ request, env }) {
         },
         body: JSON.stringify({
           systemInstruction: {
-            parts: [{ text: `${fallbackSystemPrompt}${promoContext}` }]
+            parts: [{ text: `${RESORT_SYSTEM_PROMPT}${promoContext}` }]
           },
           contents
         })
