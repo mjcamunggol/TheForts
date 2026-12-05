@@ -17,17 +17,14 @@ export function parseRange(q) {
   return { from, to };
 }
 
-// One db.batch of 5 aggregates, merged in JS. D1: 5 statements.
+// One db.batch of 5 aggregates, merged in JS. D1: 5 statements. Month totals are summed from the per-package rows.
 export async function financeReport(db, { from, to }) {
   const lo = from ? `${from}-01` : '0000-01-01';
   const hi = to ? `${to}-31` : '9999-12-31';
-  const [bk, bp, ex, pm, pp] = await db.batch([
+  const [bp, ex, pm, pp, yr] = await db.batch([
     db.prepare(
-      `SELECT substr(check_in_date, 1, 7) AS month, COUNT(*) AS n, SUM(final_price) AS revenue, SUM(upgrade_amount) AS upgrades, SUM(onsite_addons_total) AS pos
-         FROM bookings WHERE status = 'CONFIRMED' AND check_in_date BETWEEN ? AND ? GROUP BY month`
-    ).bind(lo, hi),
-    db.prepare(
-      `SELECT substr(b.check_in_date, 1, 7) AS month, b.package_id, p.name, COUNT(*) AS n, SUM(b.final_price) AS revenue
+      `SELECT substr(b.check_in_date, 1, 7) AS month, b.package_id, p.name, COUNT(*) AS n, SUM(b.final_price) AS revenue,
+              SUM(b.upgrade_amount) AS upgrades, SUM(b.onsite_addons_total) AS pos
          FROM bookings b JOIN packages p ON p.id = b.package_id
         WHERE b.status = 'CONFIRMED' AND b.check_in_date BETWEEN ? AND ? GROUP BY month, b.package_id ORDER BY p.sort_order, p.id`
     ).bind(lo, hi),
@@ -39,16 +36,25 @@ export async function financeReport(db, { from, to }) {
       `SELECT m.month, m.package_id, m.bookings, p.name FROM past_month_packages m JOIN packages p ON p.id = m.package_id
         WHERE m.month BETWEEN ? AND ? ORDER BY p.sort_order, p.id`
     ).bind(lo.slice(0, 7), hi.slice(0, 7)),
+    // Unbounded on purpose: `years` lists every year with data, whatever range was asked for.
+    db.prepare(
+      `SELECT substr(check_in_date, 1, 4) AS y FROM bookings WHERE status = 'CONFIRMED' UNION SELECT substr(expense_date, 1, 4) FROM expenses UNION SELECT substr(month, 1, 4) FROM past_months`
+    ),
   ]);
   const byMonth = (r) => new Map(r.results.map((x) => [x.month, x]));
-  const bkM = byMonth(bk);
+  const bkM = new Map();
+  for (const x of bp.results) {
+    const t = bkM.get(x.month) ?? { n: 0, revenue: 0, upgrades: 0, pos: 0 };
+    for (const k of ['n', 'revenue', 'upgrades', 'pos']) t[k] += x[k];
+    bkM.set(x.month, t);
+  }
   const exM = byMonth(ex);
   const pmM = byMonth(pm);
   const dataMonths = [...bkM.keys(), ...exM.keys(), ...pmM.keys()].sort();
-  if (!dataMonths.length && !from) return { years: [], months: [] };
+  if (!yr.results.length && !from) return { years: [], months: [] };
   const first = from ?? dataMonths[0];
   const last = to ?? manilaToday().slice(0, 7);
-  const years = [...new Set(dataMonths.map((m) => Number(m.slice(0, 4))))].sort((a, b) => b - a);
+  const years = yr.results.map((x) => Number(x.y)).sort((a, b) => b - a);
 
   const months = [];
   for (let i = monthIndex(first); i <= monthIndex(last); i++) {

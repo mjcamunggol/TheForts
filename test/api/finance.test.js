@@ -92,6 +92,15 @@ test('fills empty months and lists years', async () => {
   assert.deepEqual(r.months[1], { month: '2025-08', source: 'system', revenue: 0, upgrades: 0, pos: 0, expenses: 0, expenseCount: 0, bookings: 0, ignoredBookings: 0, packages: [] });
 });
 
+test('years ignores the requested range', async () => {
+  const s = await setup();
+  await expense(s.db, '2024-03-05', 100);
+  await seed(s, '2026-11-10');
+  const r = await (await GET(s, '?from=2026-11&to=2026-11')).json();
+  assert.equal(r.months.length, 1);
+  assert.deepEqual(r.years, [2026, 2024]);
+});
+
 test('range ends at the Manila month', async () => {
   const s = await setup(['analytics.finance'], '2026-12-31T17:00:00.000Z');
   await expense(s.db, '2026-12-01', 100);
