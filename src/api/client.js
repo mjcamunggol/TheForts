@@ -5,13 +5,15 @@ const down = (code) => ({ code: code || 'UNAVAILABLE', message: SERVICE_DOWN_MES
 export async function api(path, { method = 'GET', body, headers } = {}) {
   const h = { ...headers };
   if (method !== 'GET') h['X-Forts-Request'] = '1';
-  if (body !== undefined) h['Content-Type'] = 'application/json';
+  const raw = typeof Blob !== 'undefined' && body instanceof Blob;
+  if (raw) h['Content-Type'] = body.type;
+  else if (body !== undefined) h['Content-Type'] = 'application/json';
   try {
     const res = await fetch(`/api${path}`, {
       method,
       headers: h,
       credentials: 'same-origin',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined || raw ? body : JSON.stringify(body),
     });
     if (res.status === 204) return { ok: true, status: 204, data: null, error: null };
     const json = (res.headers.get('content-type') || '').includes('json')

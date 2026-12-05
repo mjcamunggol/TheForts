@@ -2,11 +2,17 @@ import { useState, useEffect, useCallback } from 'react';
 import { Save } from 'lucide-react';
 import { api } from '../../api/client.js';
 import { errorText } from '../lib/portal.js';
+import { shrinkPhoto } from '../lib/photoUpload.js';
+import { AMENITIES_GALLERY } from '../../data/siteContent.js';
+import BuilderPhotos from './BuilderPhotos.jsx';
 
-const SETTING_KEYS = ['banner', 'room_upgrade_rate', 'payment_accounts'];
+const SETTING_KEYS = ['banner', 'room_upgrade_rate', 'payment_accounts', 'rooms', 'amenities', 'mattress_fees'];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const inputCls = 'w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm';
 const payInput = 'w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs';
+const DEFAULT_FEES = { single: 150, double: 200 };
+const DEFAULT_AMENITIES = AMENITIES_GALLERY.map(({ id, title, tag, description }) => ({ id, title, tag, description }));
+const PKG_FIELDS = ['timeLabel', 'paxLabel', 'minPax', 'excessFeePerHead', 'extendedHourRate', 'gasFeeOption'];
 const pkgNum = 'w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold';
 
 export default function BuilderTab({ onSignedOut, flash }) {
@@ -16,6 +22,8 @@ export default function BuilderTab({ onSignedOut, flash }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
+  const [photos, setPhotos] = useState({}); // site_photos: {slot: key}; changed only by upload/restore, never saved with settings
+  const [busySlot, setBusySlot] = useState('');
 
   const fail = useCallback((res) => {
     if (res.status === 401) onSignedOut(true);
@@ -30,6 +38,10 @@ export default function BuilderTab({ onSignedOut, flash }) {
       const bad = [s, p].find((x) => !x.ok);
       if (bad) return fail(bad);
       const cfg = Object.fromEntries(SETTING_KEYS.map((k) => [k, s.data.items[k]]));
+      cfg.mattress_fees = { ...DEFAULT_FEES, ...cfg.mattress_fees };
+      cfg.amenities = Array.isArray(cfg.amenities) && cfg.amenities.length ? cfg.amenities : DEFAULT_AMENITIES;
+      cfg.rooms = Array.isArray(cfg.rooms) ? cfg.rooms : [];
+      setPhotos(s.data.items.site_photos || {});
       setSaved({ settings: cfg, packages: p.data.items });
       setSettings(cfg);
       setPackages(p.data.items);
@@ -38,6 +50,33 @@ export default function BuilderTab({ onSignedOut, flash }) {
   }, [reload, fail]);
 
   const setPkg = (idx, patch) => setPackages((list) => list.map((p, i) => (i === idx ? { ...p, ...patch } : p)));
+
+  const replacePhoto = async (slot, file) => {
+    if (busySlot) return;
+    setBusySlot(slot);
+    setError('');
+    try {
+      const blob = await shrinkPhoto(file);
+      const res = await api(`/photos/${slot}`, { method: 'POST', body: blob });
+      if (!res.ok) fail(res);
+      else { setPhotos((p) => ({ ...p, [slot]: res.data.key })); flash('Photo updated on the website.'); }
+    } catch (e) {
+      setError(e.message === 'TOO_LARGE'
+        ? 'This photo is still too large after shrinking. Please choose a smaller one.'
+        : "This photo can't be opened here. Please choose a JPEG or PNG.");
+    }
+    setBusySlot('');
+  };
+
+  const restorePhoto = async (slot) => {
+    if (busySlot) return;
+    setBusySlot(slot);
+    setError('');
+    const res = await api(`/photos/${slot}`, { method: 'DELETE' });
+    if (!res.ok) fail(res);
+    else { setPhotos((p) => Object.fromEntries(Object.entries(p).filter(([k]) => k !== slot))); flash('Original photo restored.'); }
+    setBusySlot('');
+  };
 
   const save = async () => {
     if (busy || !saved) return;
@@ -51,7 +90,7 @@ export default function BuilderTab({ onSignedOut, flash }) {
     }
     const changed = packages.filter((p, i) => !same(p, saved.packages[i]));
     if (!failed && changed.length) {
-      const packagesBody = changed.map((p) => ({ id: p.id, name: p.name, weekdayRate: p.weekdayRate, weekendRate: p.weekendRate, maxPax: p.maxPax, includedRooms: p.includedRooms }));
+      const packagesBody = changed.map((p) => ({ id: p.id, name: p.name, weekdayRate: p.weekdayRate, weekendRate: p.weekendRate, maxPax: p.maxPax, includedRooms: p.includedRooms, ...Object.fromEntries(PKG_FIELDS.map((k) => [k, p[k]])) }));
       const res = await api('/packages', { method: 'PUT', body: { packages: packagesBody } });
       if (!res.ok) failed = res;
     }
@@ -73,7 +112,7 @@ export default function BuilderTab({ onSignedOut, flash }) {
         <div>
           <h2 className="text-xl font-brand-serif font-bold text-[#0B3553]">Live Website Content &amp; Rate Builder</h2>
           <p className="text-xs text-slate-500">
-            Edit rates, room tiers, announcement banners, payment accounts, or FAQs below and
+            Edit rates, packages, mattress prices, photos, room and amenity text, the announcement banner and payment accounts below and
             click Save to update the website immediately without editing GitHub code.
           </p>
         </div>
@@ -110,6 +149,17 @@ export default function BuilderTab({ onSignedOut, flash }) {
               className={`${inputCls} font-bold`}
             />
           </div>
+          {[['single', 'Extra Single Mattress (PHP/night)'], ['double', 'Extra Double Mattress (PHP/night)']].map(([k, label]) => (
+            <div key={k}>
+              <label className="block text-xs font-bold text-slate-600 mb-1">{label}</label>
+              <input
+                type="number"
+                value={settings.mattress_fees[k]}
+                onChange={(e) => setSettings({ ...settings, mattress_fees: { ...settings.mattress_fees, [k]: Number(e.target.value || 0) } })}
+                className={`${inputCls} font-bold`}
+              />
+            </div>
+          ))}
         </div>
 
         <div className="bg-white rounded-3xl border border-[#E6DBC8] p-6 space-y-3">
@@ -137,6 +187,8 @@ export default function BuilderTab({ onSignedOut, flash }) {
         </div>
       </div>
 
+      <BuilderPhotos settings={settings} setSettings={setSettings} photos={photos} onReplace={replacePhoto} onRestore={restorePhoto} busySlot={busySlot} />
+
       {/* Packages Editor */}
       <div className="bg-white rounded-3xl border border-[#E6DBC8] p-6 space-y-4">
         <h3 className="text-base font-bold text-[#0B3553]">Packages, Rates &amp; Guest Capacities</h3>
@@ -149,7 +201,16 @@ export default function BuilderTab({ onSignedOut, flash }) {
                 onChange={(e) => setPkg(idx, { name: e.target.value })}
                 className="w-full font-bold text-sm text-[#0B3553] bg-white px-3 py-1.5 rounded-lg border border-slate-200"
               />
+              <div className="grid grid-cols-2 gap-2">
+                {[['timeLabel', 'Time label'], ['paxLabel', 'Guests label']].map(([k, label]) => (
+                  <div key={k}>
+                    <label className="block text-[10px] font-bold text-slate-500">{label}</label>
+                    <input type="text" value={pkg[k] ?? ''} onChange={(e) => setPkg(idx, { [k]: e.target.value })} className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600" />
+                  </div>
+                ))}
+              </div>
               {!pkg.isEvent && (
+                <>
                 <div className="grid grid-cols-3 gap-2">
                   <div>
                     <label className="block text-[10px] font-bold text-slate-500">Weekday ₱</label>
@@ -164,6 +225,15 @@ export default function BuilderTab({ onSignedOut, flash }) {
                     <input type="number" value={pkg.maxPax} onChange={(e) => setPkg(idx, { maxPax: Number(e.target.value) })} className={pkgNum} />
                   </div>
                 </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {[['minPax', 'Min Pax'], ['excessFeePerHead', 'Excess ₱/head'], ['extendedHourRate', 'Extra hour ₱'], ['gasFeeOption', 'Gas fee ₱']].map(([k, label]) => (
+                    <div key={k}>
+                      <label className="block text-[10px] font-bold text-slate-500">{label}</label>
+                      <input type="number" value={pkg[k] ?? ''} onChange={(e) => setPkg(idx, { [k]: Number(e.target.value) })} className={pkgNum} />
+                    </div>
+                  ))}
+                </div>
+                </>
               )}
               <input
                 type="text"

@@ -79,3 +79,14 @@ test('204 No Content is ok with null data', async () => {
   globalThis.fetch = async () => new Response(null, { status: 204 });
   assert.deepEqual(await api('/admin/x', { method: 'DELETE' }), { ok: true, status: 204, data: null, error: null });
 });
+
+test('Blob body is sent raw with its own type', async () => {
+  const calls = stub(200, { slot: 'cover' });
+  const blob = new Blob([new Uint8Array([1, 2])], { type: 'image/webp' });
+  await api('/photos/cover', { method: 'POST', body: blob });
+  const { init } = calls[0];
+  assert.equal(init.body, blob);
+  assert.equal(init.headers['Content-Type'], 'image/webp');
+  assert.equal(init.headers['X-Forts-Request'], '1');
+  assert.equal(init.credentials, 'same-origin');
+});
