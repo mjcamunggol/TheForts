@@ -103,7 +103,7 @@ export async function loadPricingContext(db, { packageId, promoCode }) {
   const [pkgs, cfg, promos] = await db.batch([
     db.prepare('SELECT * FROM packages WHERE is_active = 1 OR id = ? ORDER BY sort_order, id').bind(packageId),
     db.prepare(
-      "SELECT config_key, config_json FROM site_config WHERE config_key IN ('room_tiers','room_upgrade_rate','holidays','promo_system_enabled')"
+      "SELECT config_key, config_json FROM site_config WHERE config_key IN ('room_tiers','room_upgrade_rate','holidays','promo_system_enabled','mattress_fees')"
     ),
     db.prepare('SELECT * FROM promo_codes WHERE code = ?').bind(promoCode ?? null),
   ]);
@@ -118,6 +118,7 @@ export async function loadPricingContext(db, { packageId, promoCode }) {
     tiers: Array.isArray(config.room_tiers) ? config.room_tiers : [],
     upgradeRate: Number(config.room_upgrade_rate) || 0,
     holidays: { ...custom, ...BUILTIN_PH_HOLIDAYS },
+    mattressFees: config.mattress_fees,
     promoEnabled,
     promo,
   };

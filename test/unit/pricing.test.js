@@ -220,3 +220,9 @@ test('events ignore includeGas', () => {
   const q = priceBooking(base('event-birthday', { guestCount: 40, extras: { includeGas: true } }));
   assert.equal(q.extras.includeGas, false);
 });
+
+test('mattress fees come from input, constants when absent', () => {
+  const input = { checkInDate: '2026-12-07', guestCount: 12, extras: { singleMattresses: 2, doubleMattresses: 1 } };
+  assert.equal(priceBooking(base('overnight-barkada', input)).mattressAmount, 500);
+  assert.equal(priceBooking({ ...base('overnight-barkada', input), mattressFees: { single: 200, double: 250 } }).mattressAmount, 650);
+});

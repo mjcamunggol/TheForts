@@ -28,7 +28,7 @@ const intIn = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 export function priceBooking(input) {
   const {
     pkg, packages, tiers, upgradeRate, holidays, today, checkInDate, nights, guestCount,
-    roomTierLevel, extras = {}, promo = null, promoEnabled, fixedPromo = null,
+    roomTierLevel, extras = {}, promo = null, promoEnabled, fixedPromo = null, mattressFees,
   } = input;
 
   if (!pkg || !pkg.is_active || !packages.some((p) => p.id === pkg.id)) {
@@ -66,6 +66,7 @@ export function priceBooking(input) {
   }
 
   // Extras
+  const feeOf = (k, d) => (Number.isInteger(mattressFees?.[k]) ? mattressFees[k] : d);
   const single = extras.singleMattresses ?? 0;
   const double = extras.doubleMattresses ?? 0;
   const includeGas = !isEvent && !!extras.includeGas;
@@ -119,7 +120,7 @@ export function priceBooking(input) {
       upgradeAmount: upgradeTiers * upgradeRate * nights,
       excessGuests,
       excessAmount: excessGuests * pkg.excess_fee_per_head * nights,
-      mattressAmount: (single * SINGLE_MATTRESS_FEE + double * DOUBLE_MATTRESS_FEE) * nights,
+      mattressAmount: (single * feeOf('single', SINGLE_MATTRESS_FEE) + double * feeOf('double', DOUBLE_MATTRESS_FEE)) * nights,
       gasAmount: includeGas ? pkg.gas_fee * nights : 0,
       extendedAmount: extendedHours * (pkg.extended_hour_rate || DEFAULT_EXTENDED_RATE),
     };

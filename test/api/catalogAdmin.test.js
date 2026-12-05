@@ -238,3 +238,13 @@ test('site_photos cannot be written through settings', async () => {
   const { db, token } = await setup();
   assert.equal(await codeOf(await putSet(db, token, 'site_photos', { 'room-vista': 'x' })), 'UNKNOWN_SETTING');
 });
+
+test('mattress_fees setting changes the next quote', async () => {
+  restore = fixedClock('2026-12-04T02:00:00.000Z');
+  const { db, token } = await setup();
+  const body = bookingBody({ packageId: 'overnight-barkada', nights: 1, guestCount: 12, checkInDate: '2026-12-10', extras: { singleMattresses: 1, doubleMattresses: 1 } });
+  assert.equal((await putSet(db, token, 'mattress_fees', { single: 300, double: 400 })).status, 200);
+  assert.equal((await quoteOf(db, body)).quote.mattressAmount, 700);
+  await db.prepare("DELETE FROM site_config WHERE config_key = 'mattress_fees'").run();
+  assert.equal((await quoteOf(db, body)).quote.mattressAmount, 350);
+});
