@@ -74,3 +74,19 @@ test('budget: at most 15 statements', async () => {
   assert.equal((await post({ ...env, DB: db }, cookies, b.reference)).status, 200);
   assert.ok(counter.n <= 15, `statements: ${counter.n}`);
 });
+
+test('a stay checking in later today cannot be completed until its entry window opens', async () => {
+  const { db, env, b, cookies } = await setup();
+  const at = await db.prepare('SELECT check_in_time FROM bookings WHERE id = ?').bind(b.id).first('check_in_time');
+  const opens = Date.parse(`2026-12-10T${at}:00+08:00`) - 2 * 3600 * 1000;
+  const early = fixedClock(new Date(opens - 60 * 1000).toISOString());
+  try {
+    const res = await post(env, cookies, b.reference);
+    assert.equal(res.status, 422);
+    assert.equal((await res.json()).error.code, 'NOT_STARTED');
+  } finally { early(); }
+  const open = fixedClock(new Date(opens).toISOString());
+  try {
+    assert.equal((await post(env, cookies, b.reference)).status, 200);
+  } finally { open(); }
+});

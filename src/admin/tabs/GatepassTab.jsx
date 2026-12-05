@@ -174,7 +174,7 @@ export default function GatepassTab({ session, onSignedOut, flash, initialCode =
         )}
         {can('gatepass.reject') && <button type="button" disabled={busy} onClick={() => { setRejectErr(''); setSheet(true); }}
           className="w-full p-3 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-sm font-bold cursor-pointer disabled:opacity-50">Reject…</button>}
-        <button type="button" onClick={() => setResult(null)} className="w-full text-xs font-bold text-[#1D5B8C] cursor-pointer">Scan another</button>
+        <button type="button" onClick={() => { setResult(null); setCode(''); }} className="w-full text-xs font-bold text-[#1D5B8C] cursor-pointer">Scan another</button>
 
         {sheet && (
           <div className="fixed inset-0 z-50 flex items-end bg-[#0B3553]/45">

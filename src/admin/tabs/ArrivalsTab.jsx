@@ -185,7 +185,7 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
                       <span className="font-semibold text-slate-600">₱100 Floater Deposit:</span>
                       <div className="flex gap-1">
                         {FLOATER.map((st) => (
-                          <button key={st} type="button" disabled={busy || !can('operations.update')}
+                          <button key={st} type="button" aria-pressed={(b.floaterDepositStatus || 'none') === st} disabled={busy || !can('operations.update')}
                             onClick={() => act({ ref: b.reference, to: 'operations' }, 'PATCH', { floaterDepositStatus: st })}
                             className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold capitalize cursor-pointer disabled:opacity-40 ${(b.floaterDepositStatus || 'none') === st ? 'bg-[#0B3553] text-white' : 'bg-white border border-slate-200 text-slate-600'}`}>
                             {st}
