@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fillPrices, pricesFrom } from '../../functions/lib/priceText.js';
 import { ROOMS_DATA, PACKAGES_DATA } from '../../src/data/bookingData.js';
-import { AMENITIES_GALLERY, FAQS_DATA, STAYCATION_POLICIES_PDF } from '../../src/data/siteContent.js';
+import { AMENITIES_GALLERY, FAQS_DATA, STAYCATION_POLICIES_PDF, DEFAULT_ANNOUNCEMENT_BANNER } from '../../src/data/siteContent.js';
 import { RESORT_SYSTEM_PROMPT } from '../../src/data/chatbotData.js';
 import { getLocalFallbackAnswer } from '../../src/utils/chatbotUtils.js';
 
@@ -29,6 +29,8 @@ test('pricesFrom reads fees and the two tour packages', () => {
 test("filled copy equals today's text", () => {
   const has = (s, t) => assert.ok(fillPrices(s, {}).includes(t), t);
   has(JSON.stringify(ROOMS_DATA), '+₱150 single / +₱200 double');
+  has(JSON.stringify(DEFAULT_ANNOUNCEMENT_BANNER), 'Flexible Room Tier Upgrades (+₱1,000/night per tier)');
+  assert.ok(!JSON.stringify(DEFAULT_ANNOUNCEMENT_BANNER).includes('₱'), 'banner default uses the token');
   has(JSON.stringify(FAQS_DATA), 'Extra Single Mattress (+₱150/night), Extra Double Mattress (+₱200/night)');
   has(JSON.stringify(STAYCATION_POLICIES_PDF), '₱150/head (Day Tour) or ₱200/head per night');
   has(RESORT_SYSTEM_PROMPT, 'Day Tour excess is ₱150/head; Night Tour & 22-Hr Overnight excess is ₱200/head per night');

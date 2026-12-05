@@ -16,7 +16,7 @@ import { FALLBACK_IMAGES, SITE_IMAGES } from './bookingData.js';
 export const DEFAULT_ANNOUNCEMENT_BANNER = {
   highlight: 'Now Open for Exclusive Resort & Event Bookings!',
   subtext1: '100% Private Pool, Pavilion & Riverside Access',
-  subtext2: 'Flexible Room Tier Upgrades (+₱1,000/night per tier)'
+  subtext2: 'Flexible Room Tier Upgrades (+{upgradeRate}/night per tier)'
 };
 
 export const DEFAULT_PAYMENT_ACCOUNTS = {

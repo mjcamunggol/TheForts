@@ -39,3 +39,15 @@ test('0011 puts price tokens in the kitchen amenity and the included-rooms lines
   await edited.exec(readFileSync(new URL('../../db/migrations/0011_amenity_room_price_tokens.sql', import.meta.url), 'utf8'));
   assert.equal(await edited.prepare("SELECT json_extract(display_json, '$.includedRooms') r FROM packages WHERE id = 'overnight-family'").first('r'), 'Includes 2 rooms (upgrade +₱1,200/tier)');
 });
+
+test('0012 puts the upgrade rate token in the banner, leaving edited text alone', async () => {
+  const db = createTestDb();
+  const banner = JSON.parse(await db.prepare("SELECT config_json FROM site_config WHERE config_key = 'banner'").first('config_json'));
+  assert.equal(banner.subtext2, 'Flexible Room Tier Upgrades (+{upgradeRate}/night per tier)');
+
+  const edited = createTestDb({ upTo: '0011_amenity_room_price_tokens.sql' });
+  const mine = '{"highlight":"x","subtext1":"y","subtext2":"Upgrades +₱1,000 (sale!)"}';
+  await edited.prepare("UPDATE site_config SET config_json = ? WHERE config_key = 'banner'").bind(mine).run();
+  await edited.exec(readFileSync(new URL('../../db/migrations/0012_banner_price_token.sql', import.meta.url), 'utf8'));
+  assert.equal(await edited.prepare("SELECT config_json FROM site_config WHERE config_key = 'banner'").first('config_json'), mine);
+});

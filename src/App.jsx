@@ -830,12 +830,12 @@ export default function App() {
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-x-6 gap-y-1">
           <span className="inline-flex items-center gap-1.5 font-semibold text-[#F5EFE6]">
             <Sparkles className="w-3.5 h-3.5 text-[#C8AD7F]" />
-            {activeBanner.highlight}
+            {fillPrices(activeBanner.highlight, sitePrices)}
           </span>
           <span className="hidden md:inline text-white/40">•</span>
-          <span className="text-white/90">{activeBanner.subtext1}</span>
+          <span className="text-white/90">{fillPrices(activeBanner.subtext1, sitePrices)}</span>
           <span className="hidden md:inline text-white/40">•</span>
-          <span className="text-white/90">{activeBanner.subtext2}</span>
+          <span className="text-white/90">{fillPrices(activeBanner.subtext2, sitePrices)}</span>
         </div>
       </div>
 
