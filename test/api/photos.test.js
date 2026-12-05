@@ -139,6 +139,8 @@ test('public GET serves bytes with stored type, immutable cache and nosniff; unk
   assert.equal(res.headers.get('X-Content-Type-Options'), 'nosniff');
   assert.deepEqual(new Uint8Array(await res.arrayBuffer()), PNG);
   assert.equal((await get(slot, '11111111-1111-1111-1111-111111111111')).status, 404);
+  await s.kv.put('cover/../x', PNG, { metadata: { contentType: 'image/png' } });
+  await s.kv.put('nope/' + id, PNG, { metadata: { contentType: 'image/png' } });
   assert.equal((await get(slot, '../x')).status, 404);
   assert.equal((await get('nope', id)).status, 404);
 });
