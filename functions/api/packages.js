@@ -27,7 +27,7 @@ const READ_ONLY = ['id', 'category', 'timeSlot', 'isOvernightMultiDay', 'isEvent
 
 const bad = (message, field) => new ApiError(422, 'VALIDATION', message, { field });
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
-const list = (db) => db.prepare('SELECT * FROM packages ORDER BY sort_order, id').all().then((r) => r.results);
+const list = (db) => db.prepare("SELECT * FROM packages WHERE json_extract(display_json, '$.retired') IS NULL ORDER BY sort_order, id").all().then((r) => r.results);
 
 function parseField(key, value) {
   const kind = FIELDS[key][1];

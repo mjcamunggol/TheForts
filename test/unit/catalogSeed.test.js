@@ -30,7 +30,7 @@ test('committed 0002 equals buildCatalogSeedSql()', () => {
 
 test('every v2 package round-trips through the DB', async () => {
   const db = createTestDb();
-  const rows = await all(db, 'SELECT * FROM packages ORDER BY sort_order');
+  const rows = await all(db, "SELECT * FROM packages WHERE json_extract(display_json, '$.retired') IS NULL ORDER BY sort_order");
   assert.equal(rows.length, 9);
   assert.ok(rows.every((r) => r.is_active === 1));
   for (const p of PACKAGES_DATA) {
