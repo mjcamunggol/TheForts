@@ -21,6 +21,7 @@ export const PERMISSIONS = [
   p('site.manage', 'Website Builder', 'Manage the website', 'Edit website content, packages, prices and holidays'),
   p('analytics.bookings', 'Analytics', 'See booking reports', 'See booking numbers and trends (no money figures)'),
   p('analytics.finance', 'Analytics', 'See finance reports', 'See income and money reports'),
+  p('analytics.past_months', 'Analytics', 'Enter past months', 'Enter revenue, bookings and expenses for months before the new system'),
   p('expenses.view', 'Expenses', 'See expenses', 'See the list of recorded expenses'),
   p('expenses.manage', 'Expenses', 'Manage expenses', 'Add, edit and delete expenses'),
   p('operations.view', 'Arrivals & Checklists', 'See arrivals and checklists', 'See today\'s arrivals and each stay\'s checklist'),
