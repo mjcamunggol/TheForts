@@ -8,7 +8,7 @@ const TABLES = ['roles', 'role_permissions', 'users', 'auth_events', 'packages',
   'bookings', 'booking_slots', 'booking_addons', 'booking_receipts', 'payments', 'promo_redemptions', 'expenses', 'past_months',
   'past_month_packages', 'gatepass_admissions', 'activity_log', 'email_outbox'];
 const COLUMNS = {
-  users: 'id, username, display_name, email, role_id, password_salt, password_iterations, is_active, must_change_password, created_at, updated_at',
+  users: 'id, username, display_name, email, role_id, is_active, must_change_password, created_at, updated_at',
   booking_receipts: 'id, booking_id, mime, size, uploaded_at, purged_at',
 };
 

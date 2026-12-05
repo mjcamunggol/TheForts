@@ -7,7 +7,7 @@ export const TABS = [
   { id: 'inventory', label: 'Inventory', any: ['inventory.view'] },
   { id: 'promos', label: 'Promos', any: ['promos.view'] },
   { id: 'builder', label: 'Site builder', any: ['site.manage'] },
-  { id: 'analytics', label: 'Analytics', any: ['analytics.finance', 'analytics.bookings', 'analytics.past_months'] },
+  { id: 'analytics', label: 'Analytics', any: ['analytics.finance', 'analytics.bookings'] },
   { id: 'users', label: 'Users', any: ['users.manage', 'roles.manage'] },
 ];
 

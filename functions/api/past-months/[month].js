@@ -1,4 +1,4 @@
-// PUT    /api/past-months/:month -> create or replace. D1: read 1-2 + package check 1 + bookings check 1 + batch 4 + re-read 2 + middleware 1-3 = max 12.
+// PUT    /api/past-months/:month -> create or replace. D1: read 1-2 + package check 1 + bookings check 1 + batch 3+N (N = packages) + re-read 2 + middleware 1-3 = worst case ~42 at 30 packages, under the free-tier 50.
 // DELETE /api/past-months/:month -> D1: read 2 + batch 2 + middleware 1-3 = max 7.
 import { ApiError, json, readJson } from '../../lib/http.js';
 import { clientIp, requirePermission } from '../../lib/guard.js';

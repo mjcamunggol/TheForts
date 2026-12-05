@@ -9,7 +9,7 @@ Run this on the preview after the owner-approved push to `v2-backend`. Tick each
 - [ ] The first load shows "Annual Financial Report — <this year>" when the current year has data (otherwise "All-Time Financial Report (…)").
 - [ ] Tap "All time". The heading reads "All-Time Financial Report (…)" with the first and last month in brackets, and the last month is the current Manila month.
 - [ ] Tap the Year drop-down and pick 2026. The heading reads "Annual Financial Report — 2026" and the bars show Jan to Dec.
-- [ ] Tap "Custom dates". Under Show, set From to 15 Dec 2026 and To to 10 Jan 2027, then tap Show. The range becomes Dec 2026 – Jan 2027 (whole months).
+- [ ] Tap "Custom dates". Under Show, set From to 15 Dec 2025 and To to 10 Jan 2026, then tap Show. The heading reads "Dec 2025 – Jan 2026 Financial Report" (whole months). Months after the current month never show in the report.
 - [ ] Click one bar. The heading becomes "<Month Year> Financial Report", the cards switch to that month, and a "Show all of 2026" (or "Show all time" / "Show the whole range") chip appears. Tap the chip to go back.
 - [ ] Hover a bar. The tooltip shows the month and revenue. A hand-entered month adds "(entered by hand)".
 - [ ] Tap Refresh. It reads "Refreshing…" and then returns, keeping the period you had chosen.
@@ -39,6 +39,7 @@ Once the owner's old-month figures have been loaded by Claude:
 - [ ] Sign in as a role with exports.download. Export CSV is available. A role without it sees no Export CSV button.
 - [ ] Tap Export CSV. The button reads "Preparing…" and a file named forts-bookings-<date>.csv downloads.
 - [ ] Open the CSV in Google Sheets. Add a test booking with the guest name `=1+1` first. That cell shows the text `'=1+1` or `=1+1` as plain text, not 2. No formula runs anywhere in the sheet.
+- [ ] Open the CSV in Excel. A guest name with ñ (for example Peña) shows correctly.
 - [ ] Open the CSV as a role without contact or payment viewing. The phone, email and money columns are missing.
 - [ ] As Admin, "Download backup" shows. Tap it. A file named forts-backup-<date>.json downloads.
 - [ ] Open the backup. It has tables for bookings, payments, expenses and so on. It has no sessions, recovery codes, password hashes or receipt images.
@@ -51,7 +52,7 @@ Once the owner's old-month figures have been loaded by Claude:
 
 ## Review Focus 1–5
 - [ ] 1. A month with both a hand entry and confirmed bookings counts only the hand entry and says how many bookings it ignored. Nothing is counted twice.
-- [ ] 2. Around New Year, "All time" still ends at the current Manila month. A Dec 15 – Jan 10 custom range shows as Dec–Jan.
+- [ ] 2. Around New Year, "All time" still ends at the current Manila month. A 15 Dec 2025 – 10 Jan 2026 custom range shows as Dec 2025 – Jan 2026.
 - [ ] 3. Hand-entering the current month, a future month, or a month that already has confirmed bookings is refused with a clear message. (Loading is done by Claude, so confirm this with the owner's first data load.)
 - [ ] 4. A guest named `=HYPERLINK("http://example.com","x")` does not become a clickable formula in the CSV. A role without contact or payment viewing does not get those columns.
 - [ ] 5. The backup file never contains password hashes, sessions, recovery codes, sign-in codes, rate-limit records or receipt image data.

@@ -10,6 +10,12 @@ const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'O
 const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const fullMonth = (ym) => `${FULL[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 const monthName = (ym) => `${SHORT[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+// Board 9 style: "Jul–Dec 2025" within one year, "Jul 2025–Jan 2026" across years. Takes sorted 'YYYY-MM' keys.
+const spanName = (ms) => {
+  const [a, z] = [ms[0], ms[ms.length - 1]];
+  if (a === z) return monthName(a);
+  return a.slice(0, 4) === z.slice(0, 4) ? `${SHORT[Number(a.slice(5, 7)) - 1]}–${monthName(z)}` : `${monthName(a)}–${monthName(z)}`;
+};
 const manilaToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
 const pill = (on) =>
   `px-3.5 py-2 rounded-full text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 border ${
@@ -103,6 +109,10 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
   const upgrades = shown.reduce((t, m) => t + (m.upgrades ?? 0), 0);
   const pos = shown.reduce((t, m) => t + (m.pos ?? 0), 0);
   const expenseCount = shown.reduce((t, m) => t + (m.expenseCount ?? 0), 0);
+  const handList = shown.filter((m) => m.source === 'hand').map((m) => m.month);
+  const mixed = handList.length > 0 && !sum.allHand;
+  const handName = handList.length ? spanName(handList) : '';
+  const sysName = mixed ? spanName(shown.filter((m) => m.source !== 'hand').map((m) => m.month)) : '';
   const maxBar = Math.max(1, ...barList.map((b) => b.revenue));
   const long = barList.length > 12;
   const rangeName = !barList.length ? '' : barList.length === 1 ? monthName(barList[0].month) : `${monthName(barList[0].month)} – ${monthName(barList[barList.length - 1].month)}`;
@@ -110,7 +120,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
   const heading = selected ? `${fullMonth(selected.month)} Financial Report`
     : view?.kind === 'year' ? `Annual Financial Report — ${view.year}`
     : view?.kind === 'all' ? `All-Time Financial Report${rangeName && ` (${rangeName})`}`
-    : `${rangeName || 'No months in range'} Financial Report`;
+    : `${view?.from === view?.to ? monthName(view.from) : `${monthName(view.from)} – ${monthName(view.to)}`} Financial Report`;
 
   const pick = (v) => { setView(v); setSelMonth(null); };
   const years = (report?.years || []).filter((y) => y <= thisYear);
@@ -119,7 +129,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
     if (busy || loading) return;
     setBusy('csv');
     try {
-      const pages = [];
+      const pages = ['﻿']; // BOM so Excel on Windows reads UTF-8 (Peña)
       let cursor = '';
       for (;;) {
         const res = await csvPage(cursor);
@@ -296,7 +306,9 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
 
             {sum.ignoredBookings > 0 && (
               <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm font-semibold rounded-2xl px-4 py-3">
-                {sum.ignoredBookings} bookings in this month aren't counted because it was entered by hand
+                {selected
+                  ? `${sum.ignoredBookings} ${sum.ignoredBookings === 1 ? "booking in this month isn't" : "bookings in this month aren't"} counted because it was entered by hand`
+                  : `${sum.ignoredBookings} ${sum.ignoredBookings === 1 ? "booking in a hand-entered month isn't" : "bookings in hand-entered months aren't"} counted`}
               </div>
             )}
 
@@ -322,7 +334,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                 <span className="text-[11px] text-slate-500">
                   {sum.allHand
                     ? 'Not recorded for hand-entered months'
-                    : `Upgrades: ${formatPHP(upgrades)} • POS: ${formatPHP(pos)}`}
+                    : `Upgrades: ${formatPHP(upgrades)} • POS: ${formatPHP(pos)}${mixed ? ` · none recorded in ${handName}` : ''}`}
                 </span>
               </div>
 
@@ -334,7 +346,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                   {formatPHP(sum.expenses)}
                 </p>
                 <span className="text-[11px] text-slate-500">
-                  {sum.allHand ? 'Entered as one total per month' : `${expenseCount} expenses logged`}
+                  {sum.allHand ? 'Entered as one total per month' : `${expenseCount} expenses logged${mixed ? ` + ${handName} monthly totals` : ''}`}
                 </span>
               </div>
 
@@ -434,6 +446,13 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                       ))}
                     </tbody>
                   </table>
+                )}
+                {handList.length > 0 && (
+                  <p className="mt-2.5 text-[11px] text-[#8A6D3B]">
+                    {mixed
+                      ? `Revenue per package covers ${sysName} only; ${handName} ${handList.length === 1 ? 'was' : 'were'} entered by hand with booking counts only.`
+                      : 'Hand-entered months have booking counts only, no revenue per package.'}
+                  </p>
                 )}
               </div>
 
