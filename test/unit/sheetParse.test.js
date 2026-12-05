@@ -76,3 +76,8 @@ test('readSheetRecords refuses a header row that lacks expected columns', () => 
   const header = SHEET_COLUMNS.map((c) => (c === 'Notes' ? 'Special Notes' : c));
   assert.throws(() => readSheetRecords(csv([header, row('FORTS-900001')]), 'main.csv'), /main.csv: header row lacks Notes/);
 });
+
+test('an unclosed quote stops the import instead of swallowing the rows after it', () => {
+  assert.throws(() => parseCsv('a,b\n1,"oops\n2,fine\n3,fine\n'), /unclosed quote.*line 2/);
+  assert.throws(() => readSheetRecords('FORTS-100001,"x\nFORTS-100002,y\n', 'bookings.csv'), /bookings\.csv: unclosed quote.*line 1/);
+});

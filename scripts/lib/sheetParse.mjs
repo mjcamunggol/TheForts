@@ -7,12 +7,13 @@ export const SHEET_COLUMNS = ['BookingID', 'Timestamp', 'Status', 'Category', 'P
   'CheckOutDate', 'OccupiedDates', 'GuestName', 'GuestEmail', 'GuestPhone', 'GuestCount', 'TotalRate', 'DownPayment50', 'Notes'];
 
 // RFC 4180 rows. Each row carries the 1-based line it starts on as `row.line`.
-function csvRows(text) {
+function csvRows(text, file = 'CSV') {
   const s = text.replace(/^﻿/, '');
   const rows = [];
   let row = [];
   let field = '';
   let quoted = false;
+  let quoteLine = 0;
   let line = 1;
   let rowLine = 1;
   const endRow = () => { row.push(field); row.line = rowLine; rows.push(row); row = []; field = ''; rowLine = line; };
@@ -22,7 +23,7 @@ function csvRows(text) {
       if (c === '"' && s[i + 1] === '"') { field += '"'; i++; }
       else if (c === '"') quoted = false;
       else { if (c === '\n') line++; field += c; }
-    } else if (c === '"') quoted = true;
+    } else if (c === '"') { quoted = true; quoteLine = line; }
     else if (c === ',') { row.push(field); field = ''; }
     else if (c === '\r' || c === '\n') {
       if (c === '\r' && s[i + 1] === '\n') i++;
@@ -30,6 +31,8 @@ function csvRows(text) {
       endRow();
     } else field += c;
   }
+  // Otherwise every row after a stray quote would land in one cell, silently.
+  if (quoted) throw new Error(`${file}: unclosed quote that starts on line ${quoteLine}`);
   if (field !== '' || row.length) endRow();
   return rows.filter((r) => r.some((x) => x !== ''));
 }
@@ -39,7 +42,7 @@ export const parseCsv = (text) => csvRows(text).map((r) => [...r]);
 const headerKey = (s) => String(s).toLowerCase().replace(/\s+/g, '');
 
 export function readSheetRecords(text, file) {
-  const rows = csvRows(text);
+  const rows = csvRows(text, file);
   const warnings = [];
   if (!rows.length) return { records: [], warnings };
   let index = SHEET_COLUMNS.map((_, i) => i);
