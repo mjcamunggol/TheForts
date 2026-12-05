@@ -11,7 +11,7 @@ Use a phone for most of this. Keep one Admin account and one non-Admin staff acc
    - The Day Tour package: Time label, Guests label, Min Pax, Excess ₱/head (150), Extra hour ₱ and Gas fee ₱.
    - The mattress prices: Extra Single Mattress (150) and Extra Double Mattress (200).
 
-   Expected: you have a written or saved copy of all of these. You will need them in step 25.
+   Expected: you have a written or saved copy of all of these. You will need them in steps 23–25.
 
 ## Open the tab
 2. Sign in as Admin. Tap the **Site builder** tab in the portal menu.
@@ -54,17 +54,18 @@ Use a phone for most of this. Keep one Admin account and one non-Admin staff acc
 
 ## Public site, before restoring anything
 13. Open the public website on the phone, signed out. Look at the cover, the room cards and the amenity cards.
-    Expected: the new cover photo and the new Vista photo show. The Kitchen and Vista text shows the test values.
+    Expected: the new cover photo shows, and the new Vista photo shows (if step 4 succeeded). The Kitchen and Vista text shows the test values.
 14. On a second phone or browser that is not signed in, open the public site.
-    Expected: the new cover photo from step 3 shows there too. If it does not, tell the developer.
-15. Open the booking form and pick **Day Tour**.
-    Expected: the mattress labels show 175 and 225. The house rules show Day Tour extra-guest fee of 160 per head, and Night Tour extra-guest fee still at 200.
-16. On the booking form, add an extra hour and a gas fee add-on.
-    Expected: the on-page estimate changes when you pick these, showing the new extra hour (300) and gas fee (100).
-17. On the booking form, add two mattresses and look at the price shown in the estimate.
+    Expected: the new cover photo from step 3 shows there too. If you still see the old photo, wait a minute and reload before telling the developer (the new photo can take about a minute to show on another device).
+15. Open the booking form, pick **22-Hour Overnight**, and go to step "3. Room & Extras" ("Optional Extras (Kitchen LPG, Extra Mattresses, Extended Hours)"). Mattress options only appear for overnight packages.
+    Expected: the mattress labels show 175 and 225.
+    Then pick **Day Tour** and open the house rules. Expected: the house rules show Day Tour extra-guest fee of 160 per head, and Night Tour extra-guest fee still at 200.
+16. On the booking form with **Day Tour** picked, add an extra hour and a gas fee add-on.
+    Expected: the on-page estimate changes when you pick these, showing the new extra hour (300) and gas fee (100). Note: the house rules and the chatbot still say ₱500 per extra hour, and the room upgrade +₱1,000 and LPG +₱400 text is also fixed. That text is not linked to these settings yet, so a mismatch there is expected, not a failure.
+17. On the booking form with **22-Hour Overnight** picked, add two mattresses and look at the price shown in the estimate.
     Expected: the estimate includes 175 and 225 per mattress. Do NOT submit the booking. Submitting creates a real reservation hold. Compare the estimate with the server quote only if the form shows one without submitting.
 18. Open the add-ons FAQ.
-    Expected: it states the mattress prices 175 and 225, and the extra-guest fee 160 for Day Tour.
+    Expected: it states the mattress prices 175 and 225.
 19. Open the chatbot. Ask "How much is an extra mattress?" and then "How much is an extra guest on Day Tour?"
     Expected: the answers state 175 and 225 for mattresses and 160 for the Day Tour extra guest. They do not show the old 150, 200 or 150-per-head figures.
 

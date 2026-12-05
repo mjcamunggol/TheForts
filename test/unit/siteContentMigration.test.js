@@ -14,3 +14,12 @@ test('0009 leaves owner-edited text alone', async () => {
   assert.equal(await get('faqs'), faqs);
   assert.equal(await get('mattress_fees'), fees);
 });
+
+test('0009 makes settings saved before it ran public without changing their value', async () => {
+  const db = createTestDb({ upTo: '0008_retired_packages.sql' });
+  await db.prepare("INSERT INTO site_config (config_key, config_json, is_public) VALUES ('mattress_fees', ?, 0)").bind('{"single":175,"double":225}').run();
+  await db.exec(readFileSync(new URL('../../db/migrations/0009_site_content.sql', import.meta.url), 'utf8'));
+  const row = await db.prepare("SELECT config_json, is_public FROM site_config WHERE config_key = 'mattress_fees'").first();
+  assert.equal(row.is_public, 1);
+  assert.equal(row.config_json, '{"single":175,"double":225}');
+});

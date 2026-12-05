@@ -27,6 +27,7 @@ export default function BuilderTab({ onSignedOut, flash }) {
 
   const fail = useCallback((res) => {
     if (res.status === 401) onSignedOut(true);
+    else if (res.error?.code === 'PHOTOS_UNAVAILABLE') setError('Photo storage is not set up yet.');
     else setError(errorText(res));
   }, [onSignedOut]);
 
