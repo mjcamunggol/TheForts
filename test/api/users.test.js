@@ -298,3 +298,17 @@ test('users.manage without an Admin role cannot touch Admin accounts, but manage
   assert.equal((await call(resetPassword, { path: `/api/users/${staff}/reset-password`, env, body: { password: 'brand-new-pass-1' }, cookies: cookieOf(t), params: { id: String(staff) } })).status, 200);
   assert.equal((await call(listUsers, { path: '/api/users', method: 'GET', env, cookies: cookieOf(t) })).status, 200);
 });
+
+test('GET /api/users lists roles (names only) so users.manage can pick one without roles.manage', async () => {
+  const { db, env } = await setup();
+  await db.prepare("INSERT INTO roles (name, is_system, requires_2fa, created_at, updated_at) VALUES ('Mgr',0,0,'x','x')").run();
+  await db.prepare("INSERT INTO role_permissions (role_id, permission_key) SELECT id, 'users.manage' FROM roles WHERE name = 'Mgr'").run();
+  const t = await sessionFor(db, await seedUser(db, { username: 'mgr2', password: PW, roleName: 'Mgr' }));
+  const res = await call(listUsers, { path: '/api/users', method: 'GET', env, cookies: cookieOf(t) });
+  assert.equal(res.status, 200);
+  const { roles } = await res.json();
+  const admin = roles.find((r) => r.name === 'Admin');
+  assert.equal(admin.isSystem, true);
+  assert.equal(roles.find((r) => r.name === 'Mgr').isSystem, false);
+  assert.deepEqual(Object.keys(admin).sort(), ['id', 'isSystem', 'name']);
+});

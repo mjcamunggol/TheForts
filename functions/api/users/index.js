@@ -1,4 +1,4 @@
-// GET  /api/users  -> list with role and last login. D1 statements: 1 + middleware loadAuth 1-3 = max 4.
+// GET  /api/users  -> list with role and last login, plus role names for the picker. D1 statements: batch 2 + middleware loadAuth 1-3 = max 5.
 // POST /api/users  -> create. D1 statements: role check 1 + batch 2 + middleware 1-3 = max 6.
 import { ApiError, json, readJson } from '../../lib/http.js';
 import { v } from '../../lib/validate.js';
@@ -9,14 +9,15 @@ import { adminOnly, checkPasswordRules, normalizeUsername } from '../../lib/user
 
 export async function onRequestGet(context) {
   requirePermission(context, 'users.manage');
-  const { results } = await context.env.DB.prepare(
+  const db = context.env.DB;
+  const [{ results }, roles] = await db.batch([db.prepare(
     `SELECT u.id, u.username, u.display_name, u.email, u.is_active, u.must_change_password,
             r.id AS role_id, r.name AS role_name,
             (SELECT MAX(e.created_at) FROM auth_events e
               WHERE e.user_id = u.id AND e.event IN ('LOGIN_OK','2FA_OK')) AS last_login_at
        FROM users u JOIN roles r ON r.id = u.role_id
       ORDER BY u.username`
-  ).all();
+  ), db.prepare('SELECT id, name, is_system FROM roles ORDER BY is_system DESC, name COLLATE NOCASE')]);
   return json({
     items: results.map((u) => ({
       id: u.id,
@@ -28,6 +29,8 @@ export async function onRequestGet(context) {
       mustChangePassword: !!u.must_change_password,
       lastLoginAt: u.last_login_at,
     })),
+    // Names only (no permissions): users.manage needs them to assign a role without roles.manage.
+    roles: roles.results.map((r) => ({ id: r.id, name: r.name, isSystem: !!r.is_system })),
   });
 }
 

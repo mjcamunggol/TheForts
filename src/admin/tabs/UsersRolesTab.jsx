@@ -44,6 +44,7 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
       if (bad) return fail(bad);
       if (u) setUsers(u.data.items);
       if (r) setRoles(r.data.items);
+      else if (u) setRoles(u.data.roles);
       if (p) setCatalog(p.data.items);
     })();
     return () => { live = false; };
@@ -151,7 +152,7 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
                     <>
                       <label>Display name<input required className={field} value={panel.displayName} onChange={(e) => setP({ displayName: e.target.value })} /></label>
                       <label>Email<input type="email" className={field} value={panel.email} onChange={(e) => setP({ email: e.target.value })} /></label>
-                      {canRoles && (
+                      {canUsers && (
                         <label>Role
                           <select required className={field} value={panel.roleId} onChange={(e) => setP({ roleId: e.target.value })}>
                             <option value="">Choose a role</option>

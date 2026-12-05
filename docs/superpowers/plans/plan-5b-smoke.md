@@ -85,7 +85,7 @@ Run this on the preview after the owner-approved push to `v2-backend`. Nothing i
 - [ ] Create a "Caretaker" role with: operations, gatepass, inventory view, POS add, and gate payments. Create a user in that role.
 - [ ] Sign in as that user. Only Gatepass, Arrivals & Checklists and Inventory & POS are visible. No money columns and no contact fields (phone, email) anywhere.
 - [ ] Reset a password, turn a user off, and view history. Each works. You cannot change your own role or switch yourself off.
-- [ ] A user with only user management (not role management) sees no role picker. The server still blocks forbidden changes with its own message.
+- [ ] A user with only user management (not role management) can add staff: the role picker lists every role except Admin. They can't edit or reset an Admin account (the server refuses with its own message).
 
 ## For the owner to accept
 Task 10 made these mobile tweaks. Say if any should go back.
