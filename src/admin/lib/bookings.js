@@ -45,15 +45,20 @@ export const KIND = {
 };
 
 // Pending bookings as a to-do: overdue holds, then holds by time left, then event inquiries (no expiry).
+const checkedOut = (b, now) => b.status === 'CONFIRMED' && !b.completedAt
+  && Date.parse(`${b.checkOutDate}T${b.checkOutTime}:00+08:00`) <= now;
+
+// Pending bookings that need money or a price, plus stays past check-out still to be marked completed.
 export function todoOf(items, now = Date.now()) {
   const left = (b) => (b.overdue ? -1 : b.expiresAt ? (Date.parse(b.expiresAt) - now) / 36e5 : Infinity);
-  return items.filter((b) => b.status === 'PENDING').map((b) => {
+  return items.filter((b) => b.status === 'PENDING' || checkedOut(b, now)).map((b) => {
+    if (b.status === 'CONFIRMED') return { ...b, hoursLeft: Infinity, action: 'Stay ended · mark it completed', urgent: false, ended: true };
     const h = left(b);
     let action = 'Deposit due';
     if (b.overdue) action = 'Hold ended · confirm or cancel';
     else if (b.category === 'events' && b.money && !b.money.priceOverridden) action = 'Set the event price';
     else if (Number.isFinite(h)) action = `Deposit due · hold ends in ${h < 1 ? 'under 1h' : `${Math.floor(h)}h`}`;
-    return { ...b, hoursLeft: h, action, urgent: h <= 18 };
+    return { ...b, hoursLeft: h, action, urgent: h <= 18, ended: false };
   }).sort((a, b) => (a.hoursLeft - b.hoursLeft) || a.checkInDate.localeCompare(b.checkInDate));
 }
 

@@ -185,3 +185,27 @@ test('completed and unpaid filters', async () => {
     assert.equal(err.details?.field ?? err.field, 'completed');
   } finally { restoreDay(); }
 });
+
+test('ended=1 lists confirmed stays checked out by today that are not completed', async () => {
+  let restoreDay = () => {};
+  try {
+    const db = createTestDb();
+    const env = bookingEnv(db);
+    const mk = async (checkInDate, { status = 'CONFIRMED', completed = false } = {}) => {
+      const r = await seedBooking(db, env, { status, body: { checkInDate, nights: 1 } });
+      if (completed) await db.prepare("UPDATE bookings SET completed_at = '2026-12-09T10:00:00.000Z' WHERE id = ?").bind(r.id).run();
+      return r.reference;
+    };
+    const past = await mk('2026-12-05');
+    await mk('2026-12-07', { completed: true });
+    const today = await mk('2026-12-09'); // overnight: checks out today, and the client compares the time
+    const pending = await mk('2026-12-11', { status: 'PENDING' });
+    await db.prepare("UPDATE bookings SET check_in_date = '2026-12-01', check_out_date = '2026-12-02' WHERE reference = ?").bind(pending).run();
+    await mk('2026-12-13');
+    restoreDay = fixedClock('2026-12-10T02:00:00.000Z');
+    const view = await staffCookie(db, ['bookings.view']);
+    const body = await (await get(list, db, '/api/bookings?ended=1&pageSize=100', view)).json();
+    assert.deepEqual(body.items.map((i) => i.reference).sort(), [past, today].sort());
+    assert.equal((await get(list, db, '/api/bookings?ended=2', view)).status, 422);
+  } finally { restoreDay(); }
+});

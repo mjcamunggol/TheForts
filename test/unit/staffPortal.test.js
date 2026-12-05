@@ -119,3 +119,20 @@ test('toggleGroup checks every box in a category, or clears them when all are ch
   assert.deepEqual(toggleGroup(['users.manage', 'bookings.view', 'bookings.create'], keys), ['users.manage']);
   assert.deepEqual(toggleGroup([], keys), keys);
 });
+
+test('stays past their check-out time join the to-do list until completed', () => {
+  const now = Date.parse('2026-12-10T05:00:00Z'); // 1 PM in Manila
+  const stay = (ref, out, more = {}) => ({ reference: ref, status: 'CONFIRMED', category: 'resort', checkInDate: '2026-12-09', checkOutDate: out[0], checkOutTime: out[1], completedAt: null, ...more });
+  const todo = todoOf([
+    stay('LEFT', ['2026-12-10', '12:00']),
+    stay('STAYING', ['2026-12-10', '17:00']),
+    stay('DONE', ['2026-12-09', '12:00'], { completedAt: 'x' }),
+    stay('OLD', ['2026-12-08', '12:00'], { checkInDate: '2026-12-07' }),
+    { reference: 'HOLD', status: 'PENDING', category: 'resort', checkInDate: '2026-12-20', expiresAt: new Date(now + 5 * 36e5).toISOString() },
+  ], now);
+  assert.deepEqual(todo.map((t) => [t.reference, t.action, t.ended]), [
+    ['HOLD', 'Deposit due · hold ends in 5h', false],
+    ['OLD', 'Stay ended · mark it completed', true],
+    ['LEFT', 'Stay ended · mark it completed', true],
+  ]);
+});

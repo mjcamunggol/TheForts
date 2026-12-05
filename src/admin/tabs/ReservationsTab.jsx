@@ -54,7 +54,7 @@ function TodoPanel({ items, onPick }) {
         </button>
       ))}
       {items.length === 0 && <p className="text-xs text-slate-500">Nothing pending right now.</p>}
-      <p className="text-[11px] text-slate-500">Reservations waiting for a deposit and event inquiries waiting for a price. Most urgent first; click one to jump to its date.</p>
+      <p className="text-[11px] text-slate-500">Reservations waiting for a deposit, event inquiries waiting for a price, and stays past check-out to mark completed. Click a stay to open it, or any other item to jump to its date.</p>
     </aside>
   );
 }
@@ -177,8 +177,8 @@ export default function ReservationsTab({ session, onSignedOut, flash, onTotal }
 
   useEffect(() => {
     let live = true;
-    api('/bookings?status=PENDING&pageSize=100').then((res) => {
-      if (live && res.ok) setPending(res.data.items);
+    Promise.all([api('/bookings?status=PENDING&pageSize=100'), api('/bookings?ended=1&pageSize=100')]).then(([held, ended]) => {
+      if (live) setPending([...(held.ok ? held.data.items : []), ...(ended.ok ? ended.data.items : [])]);
     });
     return () => { live = false; };
   }, [reload]);
@@ -201,7 +201,10 @@ export default function ReservationsTab({ session, onSignedOut, flash, onTotal }
   const dayRefs = (cal.days.find((d) => d.date === day) || { refs: [] }).refs;
   const pages = list ? Math.max(1, Math.ceil(list.total / PAGE_SIZE)) : 1;
 
-  const pick = (b) => { setMonth(b.checkInDate.slice(0, 7)); setDay(b.checkInDate); };
+  const pick = (b) => {
+    if (b.ended) return setOpenRef(b.reference); // the drawer has Mark stay completed
+    setMonth(b.checkInDate.slice(0, 7)); setDay(b.checkInDate);
+  };
 
   return (
     <div className="space-y-5">
