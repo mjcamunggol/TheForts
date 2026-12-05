@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Bot, MessageCircle, Send, X } from 'lucide-react';
 import { QUICK_CHAT_QUESTIONS } from '../data/chatbotData.js';
-import { API_BASE_URL } from '../config.js';
+import { api } from '../api/client.js';
 import { getLocalFallbackAnswer } from '../utils/chatbotUtils.js';
 import { fillPrices } from '../../functions/lib/priceText.js';
 
@@ -31,13 +31,9 @@ export default function FortsAIChatbot({ prices } = {}) {
     try {
       // 1. Try Server-Side Cloudflare Pages Function proxy first (keeps API key private + injects live D1 promos)
       try {
-        const proxyRes = await fetch(`${API_BASE_URL}/public/chat`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: updatedMessages.map((m) => ({ ...m, text: shown(m) })) })
-        });
-        if (proxyRes.ok) {
-          const proxyJson = await proxyRes.json();
+        const { ok, data: proxyJson } = await api('/public/chat', { method: 'POST',
+          body: { messages: updatedMessages.map((m) => ({ ...m, text: shown(m) })) } });
+        if (ok) {
           if (proxyJson.status === 'success' && proxyJson.reply) {
             setMessages((prev) => [...prev, { role: 'assistant', text: proxyJson.reply }]);
             setIsLoading(false);
