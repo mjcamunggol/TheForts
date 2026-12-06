@@ -112,7 +112,7 @@ export default function BuilderTab({ onSignedOut, flash }) {
         <div>
           <h2 className="text-xl font-brand-serif font-bold text-[#0B3553]">Live Website Content &amp; Rate Builder</h2>
           <p className="text-xs text-slate-500">
-            Edit rates, packages, mattress prices, photos, room and amenity text, the announcement banner and payment accounts below and
+            Edit rates, packages, extra room prices, photos, room and amenity text, the announcement banner and payment accounts below and
             click Save to update the website immediately without editing GitHub code.
           </p>
         </div>
@@ -130,7 +130,7 @@ export default function BuilderTab({ onSignedOut, flash }) {
       {/* Banner + Payment Accounts + Room Upgrade Fee */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-3xl border border-[#E6DBC8] p-6 space-y-3">
-          <h3 className="text-base font-bold text-[#0B3553]">Top Announcement Bar &amp; Upgrade Rate</h3>
+          <h3 className="text-base font-bold text-[#0B3553]">Top Announcement Bar &amp; Extra Room Prices</h3>
           <div>
             <label className="block text-xs font-bold text-slate-600 mb-1">Main Highlight Text</label>
             <input

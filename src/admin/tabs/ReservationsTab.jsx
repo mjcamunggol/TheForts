@@ -94,7 +94,7 @@ function DayPanel({ day, refs, bookings, onOpen }) {
             {b.guestPhone && <span className="block text-xs text-slate-500">{b.guestPhone}</span>}
             <span className="grid grid-cols-[auto_1fr] gap-x-2.5 gap-y-0.5 mt-2.5 text-xs">
               <span className="text-[#8A6D3B] font-bold">Package</span><span>{b.packageName}</span>
-              {b.roomTierName && <><span className="text-[#8A6D3B] font-bold">Room</span><span>{b.roomTierName}</span></>}
+              {b.roomTierName && <><span className="text-[#8A6D3B] font-bold">Room</span><span>{[b.roomTierName, ...(b.prep?.extraRooms || [])].join(' + ')}</span></>}
               <span className="text-[#8A6D3B] font-bold">Stay</span><span>{stay}</span>
               {m && <>
                 <span className="text-[#8A6D3B] font-bold">Total</span><span className="font-extrabold text-[#0B3553]">{m.total}</span>
@@ -124,7 +124,7 @@ function Row({ b, onOpen }) {
       </td>
       <td className="py-3.5 px-4">
         <p className="font-bold text-[#0B3553]">{b.packageName}</p>
-        {b.roomTierName && <p className="text-[#8A6D3B] font-semibold">{b.roomTierName}</p>}
+        {b.roomTierName && <p className="text-[#8A6D3B] font-semibold">{[b.roomTierName, ...(b.prep?.extraRooms || [])].join(' + ')}</p>}
       </td>
       <td className="py-3.5 px-4">
         <p className="font-semibold">{b.checkInDate} → {b.checkOutDate}</p>

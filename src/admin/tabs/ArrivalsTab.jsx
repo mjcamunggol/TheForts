@@ -280,7 +280,7 @@ function WalkInAddons({ catalog, lines, busy, onSet, onClear, onSave }) {
     <div className="pt-2 border-t border-slate-100">
       <p className="text-xs font-bold text-[#0B3553] flex items-center gap-1.5 mb-2">
         <ShoppingBag className="w-3.5 h-3.5 text-[#8A6D3B]" />
-        Quick Log On-Site Walk-In Add-On (Auto-syncs to Analytics &amp; Deducts Stock):
+        Quick Log On-Site Walk-In Add-On (Auto-syncs to Analytics):
       </p>
       <div className="flex flex-wrap gap-1.5">
         {catalog.map((item) => (
