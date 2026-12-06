@@ -42,7 +42,8 @@ test('holidays merge custom config with built-ins', async () => {
   assert.equal(ctx.holidays['2026-12-22'], 'Custom Day');
   assert.equal(ctx.holidays['2026-12-25'], BUILTIN_PH_HOLIDAYS['2026-12-25']);
   assert.equal(ctx.promoEnabled, true);
-  assert.equal(ctx.upgradeRate, 1000);
+  assert.deepEqual(ctx.rooms.map((r) => r.addonPrice), [1000, 1500, 1200, 1800]);
+  assert.equal(ctx.addons[0].itemKey, 'lpg-cooking');
   assert.equal(ctx.promo, null);
 });
 
@@ -143,7 +144,7 @@ test('malformed input -> VALIDATION', async () => {
   restore = fixedClock(NOW);
   const db = createTestDb();
   for (const over of [{ nights: 0 }, { nights: 31 }, { guestCount: 0 }, { guestCount: 201 }, { checkInDate: '2026-02-30' },
-    { packageId: 5 }, { extras: 'x' }, { roomTierLevel: 21 }]) {
+    { packageId: 5 }, { extras: 'x' }, { extras: { rooms: 'room-vista' } }, { extras: { addons: { charcoal: -1 } } }, { extras: { addons: [1] } }]) {
     const res = await post(db, bookingBody(over));
     assert.equal(res.status, 422, JSON.stringify(over));
     assert.equal((await errOf(res)).code, 'VALIDATION', JSON.stringify(over));

@@ -183,7 +183,7 @@ export async function onRequestPost(context) {
   const ctx = await loadPricingContext(db, { ...input, now });
   const quote = priceBooking({
     ...ctx, today: manilaToday(nowDate), checkInDate: input.checkInDate, nights: input.nights,
-    guestCount: input.guestCount, roomTierLevel: input.roomTierLevel, extras: input.extras,
+    guestCount: input.guestCount, extras: input.extras,
   });
   const finalPrice = override ? override.finalPrice : quote.finalPrice;
   const requiredDeposit = override ? Math.round(finalPrice * 0.5) : quote.requiredDeposit;

@@ -2,6 +2,7 @@ import { ApiError } from './http.js';
 import { overdueSql } from './expiry.js';
 import { BUILTIN_PH_HOLIDAYS } from './holidays.js';
 import { clock } from './clock.js';
+import { parseAddons } from './addons.js';
 
 // Catalog row -> v2 camelCase shape. display_json (v2 labels) is spread last so it wins
 // over the 24-hour DB columns for checkInTime / checkOutTime.
@@ -105,7 +106,7 @@ export async function loadPricingContext(db, { packageId, promoCode, now = clock
   const [pkgs, cfg, promos] = await db.batch([
     db.prepare('SELECT * FROM packages WHERE is_active = 1 OR id = ? ORDER BY sort_order, id').bind(packageId),
     db.prepare(
-      "SELECT config_key, config_json FROM site_config WHERE config_key IN ('room_tiers','room_upgrade_rate','holidays','promo_system_enabled','mattress_fees')"
+      "SELECT config_key, config_json FROM site_config WHERE config_key IN ('room_tiers','rooms','addons','holidays','promo_system_enabled')"
     ),
     db.prepare(`SELECT pc.*, (SELECT COUNT(*) FROM promo_redemptions r JOIN bookings b ON b.id = r.booking_id
       WHERE r.promo_code_id = pc.id AND r.released_at IS NULL AND ${overdueSql('b')}) AS overdue_holds FROM promo_codes pc WHERE pc.code = ?`)
@@ -121,9 +122,9 @@ export async function loadPricingContext(db, { packageId, promoCode, now = clock
     pkg: pkgs.results.find((p) => p.id === packageId) || null,
     packages: pkgs.results.filter((p) => p.is_active),
     tiers: Array.isArray(config.room_tiers) ? config.room_tiers : [],
-    upgradeRate: Number(config.room_upgrade_rate) || 0,
+    rooms: Array.isArray(config.rooms) ? config.rooms : [],
+    addons: parseAddons(config.addons),
     holidays: { ...custom, ...BUILTIN_PH_HOLIDAYS },
-    mattressFees: config.mattress_fees,
     promoEnabled,
     promo,
   };

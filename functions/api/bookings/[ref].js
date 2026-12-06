@@ -19,6 +19,7 @@ import { recomputePaidStmts } from '../../lib/money.js';
 import { redeemPromoStmts, releasePromoStmts } from '../../lib/lifecycle.js';
 import { normalizePhone } from '../../lib/phone.js';
 import { priceBooking } from '../../lib/pricing.js';
+import { extrasInput } from '../../lib/priceLines.js';
 import { v, blank, invalid, parsePriceOverride } from '../../lib/validate.js';
 
 export async function onRequestGet(context) {
@@ -60,7 +61,7 @@ export async function onRequestGet(context) {
 
 const has = (body, k) => body[k] !== undefined;
 const NOTES = ['internalNotes', 'customerRemarks'];
-const STAY = ['packageId', 'checkInDate', 'nights', 'guestCount', 'roomTierLevel', 'extras'];
+const STAY = ['packageId', 'checkInDate', 'nights', 'guestCount', 'extras'];
 const camel = (c) => c.replace(/_(\w)/g, (_, ch) => ch.toUpperCase());
 const jsonOr = (s) => { try { return JSON.parse(s) ?? {}; } catch { return {}; } };
 
@@ -110,14 +111,13 @@ export async function onRequestPatch(context) {
     const stored = jsonOr(row.extras_json);
     const input = parseBookingInput({
       packageId: row.package_id, checkInDate: row.check_in_date, nights: row.nights, guestCount: row.guest_count,
-      roomTierLevel: row.room_tier_level,
-      extras: { singleMattresses: stored.singleMattresses, doubleMattresses: stored.doubleMattresses, includeGas: stored.includeGas, extendedHours: stored.extendedHours, eventDuration: stored.eventDuration },
+      extras: extrasInput(stored),
       ...Object.fromEntries(STAY.filter((k) => has(body, k)).map((k) => [k, body[k]])),
     });
     const ctx = await loadPricingContext(db, { packageId: input.packageId, promoCode: null });
     quote = priceBooking({
       ...ctx, today: manilaToday(nowDate), checkInDate: input.checkInDate, nights: input.nights, guestCount: input.guestCount,
-      roomTierLevel: input.roomTierLevel, extras: input.extras,
+      extras: input.extras,
       fixedPromo: row.promo_code ? { code: row.promo_code, type: row.promo_type, value: row.promo_value } : null,
     });
     Object.assign(cols, quoteColumns(quote), { guest_count: input.guestCount });

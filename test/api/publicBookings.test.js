@@ -95,8 +95,8 @@ test('creates a pending booking', async () => {
   assert.equal(row.check_out_date, '2026-12-12');
   assert.equal(row.gatepass_code, out.reference);
   assert.deepEqual(JSON.parse(row.extras_json), {
-    ...quote.extras, upgradeTiers: quote.upgradeTiers, excessGuests: quote.excessGuests, excessAmount: quote.excessAmount,
-    mattressAmount: quote.mattressAmount, gasAmount: quote.gasAmount, extendedAmount: quote.extendedAmount,
+    ...quote.extras, includedRooms: quote.includedRooms, roomLines: quote.roomLines, addonLines: quote.addonLines,
+    excessGuests: quote.excessGuests, excessAmount: quote.excessAmount, extendedAmount: quote.extendedAmount,
   });
 
   const slots = await all(raw, 'SELECT slot_date || \':\' || block AS k FROM booking_slots WHERE booking_id = ? ORDER BY k', row.id);

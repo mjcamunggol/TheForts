@@ -6,7 +6,8 @@ import { serializePackage } from '../../functions/lib/catalog.js';
 import { BUILTIN_PH_HOLIDAYS } from '../../functions/lib/holidays.js';
 import { addDays } from '../../functions/lib/dates.js';
 import { checkPromo } from '../../functions/lib/promos.js';
-import { priceBooking, matchOvernightPackage, EVENT_DURATIONS, MAX_EXTRA_HEADS, MAX_MATTRESSES, MAX_OVERNIGHT_NIGHTS } from '../../functions/lib/pricing.js';
+import { priceBooking, matchOvernightPackage, EVENT_DURATIONS, MAX_EXTRA_HEADS, MAX_OVERNIGHT_NIGHTS } from '../../functions/lib/pricing.js';
+import { discountFor } from '../../functions/lib/promos.js';
 import { PACKAGES_DATA } from '../../src/data/bookingData.js';
 
 const TODAY = '2026-12-01';
@@ -14,17 +15,20 @@ const CUSTOM = { '2027-02-10': 'Resort Anniversary' };
 const HOLIDAYS = { ...CUSTOM, ...BUILTIN_PH_HOLIDAYS };
 const UPGRADE_RATE = 1000;
 
-let rows, tiers, promos, byId;
+let rows, tiers, rooms, addons, promos, byId;
 before(async () => {
   const db = await createTestDb();
   rows = (await db.prepare('SELECT * FROM packages WHERE is_active = 1 ORDER BY sort_order').all()).results;
-  tiers = JSON.parse(await db.prepare("SELECT config_json FROM site_config WHERE config_key = 'room_tiers'").first('config_json'));
+  const cfg = async (k) => JSON.parse(await db.prepare('SELECT config_json FROM site_config WHERE config_key = ?').bind(k).first('config_json'));
+  tiers = await cfg('room_tiers');
+  rooms = await cfg('rooms');
+  addons = await cfg('addons');
   promos = Object.fromEntries((await db.prepare('SELECT * FROM promo_codes').all()).results.map((p) => [p.code, p]));
   byId = Object.fromEntries(rows.map((r) => [r.id, r]));
 });
 
 const base = (id, over = {}) => ({
-  pkg: byId[id], packages: rows, tiers, upgradeRate: UPGRADE_RATE, holidays: HOLIDAYS, today: TODAY,
+  pkg: byId[id], packages: rows, tiers, rooms, addons, holidays: HOLIDAYS, today: TODAY,
   checkInDate: '2026-12-03', nights: 1, guestCount: byId[id].min_pax, extras: {}, promo: null, promoEnabled: true, ...over,
 });
 const rejects = (input, code) => assert.throws(() => priceBooking(input), (e) => e.status === 422 && e.code === code, code);
@@ -33,7 +37,6 @@ test('constants', () => {
   assert.deepEqual(EVENT_DURATIONS, { 6: ['09:00', '15:00'], 8: ['09:00', '17:00'], 12: ['08:00', '20:00'] });
   assert.equal(MAX_OVERNIGHT_NIGHTS, 2);
   assert.equal(MAX_EXTRA_HEADS, 60);
-  assert.equal(MAX_MATTRESSES, 60);
 });
 
 test('matches v2 calculator across the grid', () => {
@@ -50,95 +53,134 @@ test('matches v2 calculator across the grid', () => {
         const dts = overnight ? Array.from({ length: nights + 1 }, (_, i) => addDays(checkInDate, i)) : [checkInDate];
         for (const guestCount of [row.min_pax, row.max_pax, row.max_pax + 5]) {
           if (overnight && matchOvernightPackage(rows, guestCount).id !== row.id) continue;
-          const minTier = row.time_slot === 'event' ? null : priceBooking(base(row.id, { checkInDate, nights, guestCount })).minRoomTierLevel;
-          const tierChoices = minTier === null ? [undefined] : tiers.map((t) => t.tierLevel).filter((l) => l >= minTier && (row.allow_room_upgrade || l === minTier));
-          for (const tier of tierChoices) {
-            const extraSets = [{}, {
-              singleMattresses: row.allow_extra_mattress ? 2 : 0, doubleMattresses: row.allow_extra_mattress ? 1 : 0,
-              includeGas: true, extendedHours: row.max_extended_hours,
-            }];
-            for (const extras of extraSets) {
-              for (const code of [null, 'RIVERSIDE500', 'FORTSEARLY10']) {
-                const input = base(row.id, { checkInDate, nights, guestCount, roomTierLevel: tier, extras, promo: code ? promos[code] : null });
-                const oracle = (promo) => v2Price({
-                  pkg: v2pkg, tiers, upgradeRate: UPGRADE_RATE, customHolidays: CUSTOM, dates: dts, guestCount,
-                  selectedTier: tier ?? 1, single: extras.singleMattresses || 0, double: extras.doubleMattresses || 0,
-                  gas: !!extras.includeGas, extendedHours: extras.extendedHours || 0,
-                  appliedPromo: promo ? { code: promo.code, discountType: promo.discount_type, discountValue: promo.discount_value, minSpend: promo.min_spend } : null,
-                  promoSystemEnabled: true,
-                });
-                if (code) {
-                  const sub = oracle(null).subtotal;
-                  if (!checkPromo(promos[code], { stayDate: checkInDate, category: row.category, subtotal: sub, enabled: true, isEvent: row.time_slot === 'event' }).ok) continue;
-                }
-                const q = priceBooking(input);
-                const o = oracle(code ? promos[code] : null);
-                const label = JSON.stringify({ id: row.id, checkInDate, nights, guestCount, tier, extras, code });
-                assert.equal(q.finalPrice, o.total, label);
-                assert.equal(q.requiredDeposit, o.downPayment50, label);
-                assert.equal(q.discountAmount, o.promoDiscount, label);
-                if (row.time_slot === 'event') { assert.equal(q.extrasAmount + q.baseAmount + q.upgradeAmount, 0, label); cases++; continue; }
-                assert.equal(q.baseAmount, o.baseRate, label);
-                assert.equal(q.upgradeAmount, o.roomUpgradeFee, label);
-                assert.equal(q.excessAmount, o.excessFee, label);
-                assert.equal(q.mattressAmount, o.mattressFee, label);
-                assert.equal(q.gasAmount, o.gasFee, label);
-                assert.equal(q.extendedAmount, o.extendedFee, label);
-                assert.equal(q.originalPrice, o.subtotal, label);
-                cases++;
-              }
+          const extraSets = [{}, { extendedHours: row.max_extended_hours }];
+          for (const extras of extraSets) {
+            const q = priceBooking(base(row.id, { checkInDate, nights, guestCount, extras }));
+            const o = v2Price({ pkg: v2pkg, tiers, upgradeRate: UPGRADE_RATE, customHolidays: CUSTOM, dates: dts, guestCount,
+              selectedTier: 1, extendedHours: extras.extendedHours || 0, promoSystemEnabled: true });
+            const label = JSON.stringify({ id: row.id, checkInDate, nights, guestCount, extras });
+            assert.equal(q.finalPrice, o.total, label);
+            assert.equal(q.requiredDeposit, o.downPayment50, label);
+            if (row.time_slot !== 'event') {
+              assert.equal(q.baseAmount, o.baseRate, label);
+              assert.equal(q.excessAmount, o.excessFee, label);
+              assert.equal(q.extendedAmount, o.extendedFee, label);
             }
+            cases++;
           }
         }
       }
     }
   }
-  assert.ok(cases > 1000, `ran ${cases} cases`);
+  assert.ok(cases > 300, `ran ${cases} cases`);
 });
 
-test('pinned: overnight-family 2 nights', () => {
+const roomName = (id) => rooms.find((r) => r.id === id).name;
+
+test('pinned: overnight-family 2 nights comes with its fixed rooms', () => {
   const q = priceBooking(base('overnight-family', { nights: 2, guestCount: 8 }));
   assert.equal(q.baseAmount, 16998);
   assert.equal(q.finalPrice, 16998);
   assert.equal(q.requiredDeposit, 8499);
   assert.equal(q.balance, 8499);
   assert.equal(q.checkOutDate, '2026-12-05');
-  assert.equal(q.nights, 2);
   assert.equal(q.promo, null);
   assert.equal(q.nightly.length, 2);
-  const up = priceBooking(base('overnight-family', { nights: 2, guestCount: 8, roomTierLevel: 5 }));
-  assert.equal(up.upgradeAmount, 4000);
-  assert.equal(up.finalPrice, 20998);
-  assert.equal(up.requiredDeposit, 10499);
-  assert.equal(up.roomTierName, tiers.find((t) => t.tierLevel === 5).name);
-  const pr = priceBooking(base('overnight-family', { nights: 2, guestCount: 8, roomTierLevel: 5, promo: promos.FORTSEARLY10 }));
-  assert.equal(pr.discountAmount, 2100);
-  assert.equal(pr.finalPrice, 18898);
-  assert.equal(pr.requiredDeposit, 9449);
-  assert.deepEqual(pr.promo, { code: 'FORTSEARLY10', type: 'PERCENT', value: 10 });
+  assert.equal(q.roomTierLevel, 3);
+  assert.deepEqual(q.includedRooms, [{ id: 'room-hideout', name: roomName('room-hideout') }, { id: 'room-cozy-den', name: roomName('room-cozy-den') }]);
+  assert.equal(q.roomTierName, `${roomName('room-hideout')} + ${roomName('room-cozy-den')}`);
+  assert.deepEqual(q.roomLines, []);
+  assert.equal(q.upgradeAmount, 0);
 });
 
-test('pinned: day-tour on a holiday with excess', () => {
+test('extra rooms are priced per room per night at the owner prices', () => {
+  const q = priceBooking(base('overnight-family', { nights: 2, guestCount: 8, extras: { rooms: ['room-vista', 'room-river-loft'] } }));
+  assert.deepEqual(q.roomLines, [
+    { id: 'room-vista', name: roomName('room-vista'), price: 1500, nights: 2, amount: 3000 },
+    { id: 'room-river-loft', name: roomName('room-river-loft'), price: 1800, nights: 2, amount: 3600 },
+  ]);
+  assert.equal(q.upgradeAmount, 6600);
+  assert.equal(q.originalPrice, 16998 + 6600);
+  assert.deepEqual(q.extras.rooms, ['room-vista', 'room-river-loft']);
+  const day = priceBooking(base('day-tour', { extras: { rooms: ['room-hideout'] } }));
+  assert.deepEqual(day.roomLines.map((r) => r.amount), [1200]);
+  assert.deepEqual(day.includedRooms.map((r) => r.id), ['room-cozy-den']);
+});
+
+test('the promo discounts the package only', () => {
+  const input = base('overnight-family', { nights: 2, guestCount: 8, extras: { rooms: ['room-vista'], addons: { 'lpg-cooking': 1 } } });
+  const plain = priceBooking(input);
+  const pr = priceBooking({ ...input, promo: promos.FORTSEARLY10 });
+  assert.equal(pr.discountAmount, discountFor('PERCENT', 10, 16998));
+  assert.equal(pr.finalPrice, plain.originalPrice - pr.discountAmount);
+  assert.deepEqual(pr.promo, { code: 'FORTSEARLY10', type: 'PERCENT', value: 10 });
+  const fixed = priceBooking({ ...input, fixedPromo: { code: 'X', type: 'FIXED', value: 999999 } });
+  assert.equal(fixed.discountAmount, 16998);
+  assert.equal(fixed.finalPrice, plain.originalPrice - 16998);
+});
+
+test('the promo minimum spend is checked against the package price', () => {
+  const promo = { ...promos.RIVERSIDE500, min_spend: 5000 };
+  rejects(base('day-tour', { checkInDate: '2026-12-03', promo }), 'PROMO_INVALID');
+  rejects(base('day-tour', { checkInDate: '2026-12-03', promo, extras: { rooms: ['room-river-loft'] } }), 'PROMO_INVALID');
+  assert.equal(priceBooking(base('day-tour', { checkInDate: '2026-12-05', promo })).discountAmount, 500);
+});
+
+test('add-ons: per night items follow the nights, per stay items do not', () => {
+  const extras = { addons: { 'mattress-single': 2, 'mattress-double': 1, 'lpg-cooking': 1, charcoal: 3 }, extendedHours: 2 };
+  const one = priceBooking(base('overnight-barkada', { checkInDate: '2026-12-07', guestCount: 12, extras }));
+  assert.deepEqual(one.addonLines.map((l) => [l.key, l.qty, l.unitPrice, l.per, l.nights, l.amount]), [
+    ['lpg-cooking', 1, 400, 'night', 1, 400], ['mattress-single', 2, 150, 'night', 1, 300],
+    ['mattress-double', 1, 200, 'night', 1, 200], ['charcoal', 3, 20, 'stay', 1, 60],
+  ]);
+  assert.equal(one.addonLines[0].label, 'Kitchen LPG');
+  assert.equal(one.addonLines[0].prep, 'Hook a filled LPG tank to the kitchen stove.');
+  assert.equal(one.extendedAmount, 1000);
+  assert.equal(one.extrasAmount, one.excessAmount + 960 + 1000);
+  assert.equal(one.finalPrice, 10999 + 960 + 1000);
+  assert.deepEqual(one.extras, { rooms: [], addons: { 'lpg-cooking': 1, 'mattress-single': 2, 'mattress-double': 1, charcoal: 3 }, extendedHours: 2 });
+  const two = priceBooking(base('overnight-barkada', { checkInDate: '2026-12-07', nights: 2, guestCount: 12, extras }));
+  assert.equal(two.addonLines.reduce((s, l) => s + l.amount, 0), 2 * 900 + 60);
+});
+
+test('add-on rules: online and enabled only, within max, mattresses only where allowed, nothing on events', () => {
+  rejects(base('day-tour', { extras: { addons: { 'mattress-single': 1 } } }), 'EXTRAS_NOT_ALLOWED');
+  assert.equal(priceBooking(base('day-tour', { extras: { addons: { charcoal: 2 } } })).addonLines[0].amount, 40);
+  rejects(base('day-tour', { extras: { addons: { 'pool-floater': 1 } } }), 'EXTRAS_NOT_ALLOWED');
+  rejects(base('day-tour', { extras: { addons: { nope: 1 } } }), 'EXTRAS_NOT_ALLOWED');
+  rejects(base('day-tour', { extras: { addons: { 'lpg-cooking': 2 } } }), 'EXTRAS_NOT_ALLOWED');
+  rejects(base('day-tour', { extras: { addons: { charcoal: 1.5 } } }), 'EXTRAS_NOT_ALLOWED');
+  rejects(base('day-tour', { extras: { addons: { constructor: 1 } } }), 'EXTRAS_NOT_ALLOWED');
+  const off = addons.map((i) => (i.itemKey === 'charcoal' ? { ...i, enabled: false } : i));
+  rejects(base('day-tour', { addons: off, extras: { addons: { charcoal: 1 } } }), 'EXTRAS_NOT_ALLOWED');
+  rejects(base('event-birthday', { guestCount: 50, extras: { addons: { charcoal: 1 } } }), 'EXTRAS_NOT_ALLOWED');
+  const zero = priceBooking(base('day-tour', { extras: { addons: { charcoal: 0 } } }));
+  assert.deepEqual([zero.addonLines, zero.extras.addons], [[], {}]);
+});
+
+test('room rules: no included, unknown or repeated rooms, none on events', () => {
+  rejects(base('day-tour', { extras: { rooms: ['room-cozy-den'] } }), 'ROOM_NOT_ALLOWED');
+  rejects(base('day-tour', { extras: { rooms: ['room-nope'] } }), 'ROOM_NOT_ALLOWED');
+  rejects(base('day-tour', { extras: { rooms: ['room-vista', 'room-vista'] } }), 'ROOM_NOT_ALLOWED');
+  rejects(base('overnight-wholeresort', { guestCount: 30, extras: { rooms: ['room-vista'] } }), 'ROOM_NOT_ALLOWED');
+  rejects(base('event-birthday', { guestCount: 50, extras: { rooms: ['room-vista'] } }), 'ROOM_NOT_ALLOWED');
+});
+
+test('old client fields are ignored, never charged', () => {
+  const plain = priceBooking(base('overnight-family', { guestCount: 8 }));
+  const stale = priceBooking(base('overnight-family', { guestCount: 8, roomTierLevel: 5, extras: { singleMattresses: 2, includeGas: true } }));
+  assert.equal(stale.finalPrice, plain.finalPrice);
+  assert.equal(stale.roomTierLevel, plain.roomTierLevel);
+});
+
+test('pinned: day-tour on a holiday with extra guests', () => {
   const q = priceBooking(base('day-tour', { checkInDate: '2026-12-08', guestCount: 35 }));
   assert.deepEqual(q.nightly[0], { date: '2026-12-08', rate: 5000, peak: true, holidayName: 'Feast of the Immaculate Conception' });
-  assert.equal(q.minRoomTierLevel, 6);
+  assert.equal(q.excessGuests, 5);
   assert.equal(q.excessAmount, 750);
   assert.equal(q.finalPrice, 5750);
   assert.equal(q.requiredDeposit, 2875);
-});
-
-test('pinned: overnight-barkada extras', () => {
-  const q = priceBooking(base('overnight-barkada', {
-    checkInDate: '2026-12-07', guestCount: 12,
-    extras: { singleMattresses: 2, doubleMattresses: 1, includeGas: true, extendedHours: 2 },
-  }));
-  assert.equal(q.mattressAmount, 500);
-  assert.equal(q.gasAmount, 400);
-  assert.equal(q.extendedAmount, 1000);
-  assert.equal(q.extrasAmount, q.excessAmount + 500 + 400 + 1000);
-  assert.equal(q.finalPrice, 12899);
-  assert.equal(q.requiredDeposit, 6450);
-  assert.deepEqual(q.extras, { singleMattresses: 2, doubleMattresses: 1, includeGas: true, extendedHours: 2 });
+  assert.deepEqual(q.includedRooms.map((r) => r.id), ['room-cozy-den']);
 });
 
 test('pinned: night tour spans midnight', () => {
@@ -146,6 +188,7 @@ test('pinned: night tour spans midnight', () => {
   assert.equal(q.checkOutDate, '2026-12-06');
   assert.equal(q.checkInTime, '20:00');
   assert.equal(q.checkOutTime, '05:00');
+  assert.deepEqual(q.includedRooms.map((r) => r.id), ['room-vista']);
 });
 
 test('pinned: event inquiry is free', () => {
@@ -156,14 +199,9 @@ test('pinned: event inquiry is free', () => {
   assert.equal(q.checkOutDate, '2026-12-05');
   assert.equal(q.roomTierLevel, null);
   assert.equal(q.roomTierName, null);
+  assert.deepEqual(q.includedRooms, []);
   assert.equal(q.extras.eventDuration, 12);
   assert.equal(priceBooking(base('event-birthday', { guestCount: 50 })).extras.eventDuration, 8);
-});
-
-test('default tier is the min tier', () => {
-  const q = priceBooking(base('overnight-family', { guestCount: 8 }));
-  assert.equal(q.roomTierLevel, q.minRoomTierLevel);
-  assert.equal(q.upgradeTiers, 0);
 });
 
 test('matchOvernightPackage picks smallest fitting, else largest', () => {
@@ -182,21 +220,11 @@ test('rejections', () => {
   priceBooking(base('day-tour', { checkInDate: addDays(TODAY, 548) }));
   priceBooking(base('day-tour', { checkInDate: TODAY }));
   rejects(base('day-tour', { checkInDate: '2026-13-01' }), 'INVALID_DATES');
-  rejects(base('overnight-barkada', { guestCount: 12, roomTierLevel: 3 }), 'ROOM_TIER_NOT_ALLOWED');
-  rejects(base('overnight-wholeresort', { guestCount: 30, roomTierLevel: 7 }), 'ROOM_TIER_NOT_ALLOWED');
-  rejects(base('event-birthday', { guestCount: 50, extras: { singleMattresses: 1 } }), 'EXTRAS_NOT_ALLOWED');
   rejects(base('event-birthday', { guestCount: 50, extras: { extendedHours: 1 } }), 'EXTRAS_NOT_ALLOWED');
   rejects(base('event-birthday', { guestCount: 50, extras: { eventDuration: 'constructor' } }), 'EXTRAS_NOT_ALLOWED');
   rejects(base('event-birthday', { guestCount: 50, extras: { eventDuration: '12' } }), 'EXTRAS_NOT_ALLOWED');
-  const noUp = { ...byId['overnight-family'], allow_room_upgrade: 0 };
-  const noUpList = rows.map((r) => (r.id === noUp.id ? noUp : r));
-  rejects(base('overnight-family', { pkg: noUp, packages: noUpList, guestCount: 8, roomTierLevel: 4 }), 'ROOM_TIER_NOT_ALLOWED');
-  assert.equal(priceBooking(base('overnight-family', { pkg: noUp, packages: noUpList, guestCount: 8 })).upgradeAmount, 0);
-  rejects(base('day-tour', { extras: { singleMattresses: 1 } }), 'EXTRAS_NOT_ALLOWED');
-  rejects(base('overnight-family', { guestCount: 8, extras: { extendedHours: 3 } }), 'EXTRAS_NOT_ALLOWED');
-  rejects(base('overnight-family', { guestCount: 8, extras: { singleMattresses: 61 } }), 'EXTRAS_NOT_ALLOWED');
-  rejects(base('overnight-family', { guestCount: 8, extras: { singleMattresses: -1 } }), 'EXTRAS_NOT_ALLOWED');
   rejects(base('event-birthday', { guestCount: 50, extras: { eventDuration: 7 } }), 'EXTRAS_NOT_ALLOWED');
+  rejects(base('overnight-family', { guestCount: 8, extras: { extendedHours: 3 } }), 'EXTRAS_NOT_ALLOWED');
   rejects(base('day-tour', { guestCount: 91 }), 'GUEST_COUNT_OUT_OF_RANGE');
   rejects(base('day-tour', { guestCount: 0 }), 'GUEST_COUNT_OUT_OF_RANGE');
   rejects(base('day-tour', { guestCount: 1.5 }), 'GUEST_COUNT_OUT_OF_RANGE');
@@ -205,24 +233,4 @@ test('rejections', () => {
   rejects(base('day-tour', { promo: promos.RIVERSIDE500, promoEnabled: false }), 'PROMO_INVALID');
   rejects(base('event-birthday', { guestCount: 50, promo: promos.RIVERSIDE500 }), 'PROMO_INVALID');
   rejects(base('day-tour', { promo: promos.FORTSEARLY10 }), 'PROMO_INVALID');
-});
-
-test('fixedPromo applies stored terms even when the code is off', () => {
-  const input = base('overnight-family', { guestCount: 4, promoEnabled: false, promo: null });
-  const plain = priceBooking(input);
-  const q = priceBooking({ ...input, fixedPromo: { code: 'X', type: 'PERCENT', value: 10 } });
-  assert.equal(q.discountAmount, Math.round(plain.originalPrice * 0.1));
-  assert.deepEqual(q.promo, { code: 'X', type: 'PERCENT', value: 10 });
-  assert.equal(q.finalPrice, plain.originalPrice - q.discountAmount);
-});
-
-test('events ignore includeGas', () => {
-  const q = priceBooking(base('event-birthday', { guestCount: 40, extras: { includeGas: true } }));
-  assert.equal(q.extras.includeGas, false);
-});
-
-test('mattress fees come from input, constants when absent', () => {
-  const input = { checkInDate: '2026-12-07', guestCount: 12, extras: { singleMattresses: 2, doubleMattresses: 1 } };
-  assert.equal(priceBooking(base('overnight-barkada', input)).mattressAmount, 500);
-  assert.equal(priceBooking({ ...base('overnight-barkada', input), mattressFees: { single: 200, double: 250 } }).mattressAmount, 650);
 });

@@ -239,12 +239,14 @@ test('site_photos cannot be written through settings', async () => {
   assert.equal(await codeOf(await putSet(db, token, 'site_photos', { 'room-vista': 'x' })), 'UNKNOWN_SETTING');
 });
 
-test('mattress_fees setting changes the next quote', async () => {
+test('room prices set in the Builder change the next quote', async () => {
   restore = fixedClock('2026-12-04T02:00:00.000Z');
   const { db, token } = await setup();
-  const body = bookingBody({ packageId: 'overnight-barkada', nights: 1, guestCount: 12, checkInDate: '2026-12-10', extras: { singleMattresses: 1, doubleMattresses: 1 } });
-  assert.equal((await putSet(db, token, 'mattress_fees', { single: 300, double: 400 })).status, 200);
-  assert.equal((await quoteOf(db, body)).quote.mattressAmount, 700);
-  await db.prepare("DELETE FROM site_config WHERE config_key = 'mattress_fees'").run();
-  assert.equal((await quoteOf(db, body)).quote.mattressAmount, 350);
+  const body = bookingBody({ packageId: 'overnight-barkada', nights: 1, guestCount: 12, checkInDate: '2026-12-10', extras: { rooms: ['room-vista'] } });
+  assert.equal((await quoteOf(db, body)).quote.upgradeAmount, 1500);
+  const rooms = JSON.parse(await db.prepare("SELECT config_json FROM site_config WHERE config_key = 'rooms'").first('config_json'));
+  const sent = rooms.map((r) => ({ id: r.id, name: r.name, subtitle: r.subtitle, tagline: r.tagline, capacity: r.capacity, addonPrice: r.id === 'room-vista' ? 1700 : r.addonPrice }));
+  assert.equal((await putSet(db, token, 'rooms', sent)).status, 200);
+  assert.equal((await quoteOf(db, body)).quote.upgradeAmount, 1700);
+  assert.equal((await putSet(db, token, 'rooms', sent.map((r) => ({ ...r, addonPrice: -1 })))).status, 422);
 });

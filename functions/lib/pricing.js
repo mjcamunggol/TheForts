@@ -1,4 +1,5 @@
-// Server-side price quote, ported from v2 (src/App.jsx minRequiredRoomTier / priceBreakdown) and owning all stay rules.
+// Server-side price quote; owns all stay rules. Part B (2026-12-06): fixed included rooms per package, extra rooms
+// priced per room per night, add-ons from the one add-on list, and the promo discounting the package price only.
 import { ApiError } from './http.js';
 import { addDays, dayOfWeek, isDateKey } from './dates.js';
 import { checkPromo, discountFor } from './promos.js';
@@ -6,11 +7,7 @@ import { checkPromo, discountFor } from './promos.js';
 export const EVENT_DURATIONS = { 6: ['09:00', '15:00'], 8: ['09:00', '17:00'], 12: ['08:00', '20:00'] };
 export const MAX_OVERNIGHT_NIGHTS = 2;
 export const MAX_EXTRA_HEADS = 60;
-export const MAX_MATTRESSES = 60;
 const MAX_ADVANCE_DAYS = 548;
-
-const SINGLE_MATTRESS_FEE = 150;
-const DOUBLE_MATTRESS_FEE = 200;
 const DEFAULT_EXTENDED_RATE = 500;
 
 const reject = (code, message, details) => new ApiError(422, code, message, details);
@@ -27,8 +24,8 @@ const intIn = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 
 export function priceBooking(input) {
   const {
-    pkg, packages, tiers, upgradeRate, holidays, today, checkInDate, nights, guestCount,
-    roomTierLevel, extras = {}, promo = null, promoEnabled, fixedPromo = null, mattressFees,
+    pkg, packages, tiers, rooms = [], addons = [], holidays, today, checkInDate, nights, guestCount,
+    extras = {}, promo = null, promoEnabled, fixedPromo = null,
   } = input;
 
   if (!pkg || !pkg.is_active || !packages.some((p) => p.id === pkg.id)) {
@@ -51,27 +48,40 @@ export function priceBooking(input) {
     throw reject('INVALID_DATES', 'Check-in date is outside the bookable window.');
   }
 
-  // Room tier (v2 minRequiredRoomTier: strict no-downgrade)
-  let minTier = null;
-  let tier = null;
-  if (!isEvent) {
-    const byPax = tiers.find((t) => t.maxPax >= guestCount);
-    const paxTier = byPax ? byPax.tierLevel : tiers[tiers.length - 1]?.tierLevel || 6;
-    minTier = Math.max(pkg.default_room_tier || 1, paxTier);
-    const level = roomTierLevel ?? minTier;
-    tier = tiers.find((t) => t.tierLevel === level);
-    if (!tier || level < minTier || (level > minTier && !pkg.allow_room_upgrade)) {
-      throw reject('ROOM_TIER_NOT_ALLOWED', 'That room tier is not available for this booking.');
-    }
+  // Rooms: the package's default tier is included; any other room is an extra, per night.
+  const roomById = new Map(rooms.map((r) => [r.id, r]));
+  const tier = isEvent ? null : tiers.find((t) => t.tierLevel === pkg.default_room_tier) ?? null;
+  const includedRooms = (tier?.roomIds ?? []).map((id) => ({ id, name: roomById.get(id)?.name ?? id }));
+  const wanted = extras.rooms ?? [];
+  if (!Array.isArray(wanted) || (isEvent && wanted.length) || new Set(wanted).size !== wanted.length ||
+      wanted.some((id) => !roomById.has(id) || includedRooms.some((r) => r.id === id))) {
+    throw reject('ROOM_NOT_ALLOWED', 'That room cannot be added to this booking.');
   }
+  const roomLines = wanted.map((id) => {
+    const price = Number.isInteger(roomById.get(id).addonPrice) ? roomById.get(id).addonPrice : 0;
+    return { id, name: roomById.get(id).name, price, nights, amount: price * nights };
+  });
 
-  // Extras
-  const feeOf = (k, d) => (Number.isInteger(mattressFees?.[k]) ? mattressFees[k] : d);
-  const single = extras.singleMattresses ?? 0;
-  const double = extras.doubleMattresses ?? 0;
-  const includeGas = !isEvent && !!extras.includeGas;
+  // Add-ons: enabled, offered online, within their max; mattresses only where the package allows them.
+  const asked = extras.addons ?? {};
+  if (asked === null || typeof asked !== 'object' || Array.isArray(asked)) throw reject('EXTRAS_NOT_ALLOWED', 'Add-ons are not valid.');
+  const addonQty = {};
+  const addonLines = [];
+  for (const item of addons) {
+    const qty = Object.hasOwn(asked, item.itemKey) ? asked[item.itemKey] : 0;
+    if (qty === 0) continue;
+    if (!item.enabled || !item.online || isEvent || (item.mattress && !pkg.allow_extra_mattress) || !intIn(qty, 1, item.maxQty)) {
+      throw reject('EXTRAS_NOT_ALLOWED', `${item.label} is not available for this booking.`);
+    }
+    const n = item.per === 'night' ? nights : 1;
+    addonQty[item.itemKey] = qty;
+    addonLines.push({ key: item.itemKey, label: item.label, prep: item.description ?? '', qty, unitPrice: item.unitPrice, per: item.per, nights: n, amount: item.unitPrice * qty * n });
+  }
+  const unknown = Object.keys(asked).find((k) => asked[k] !== 0 && !Object.hasOwn(addonQty, k));
+  if (unknown !== undefined) throw reject('EXTRAS_NOT_ALLOWED', 'That add-on is not available.');
+
+  // Extended hours and event length
   const extendedHours = extras.extendedHours ?? 0;
-  const normExtras = { singleMattresses: 0, doubleMattresses: 0, includeGas: false, extendedHours: 0 };
   let eventDuration;
   if (isEvent) {
     eventDuration = extras.eventDuration ?? 8;
@@ -79,14 +89,10 @@ export function priceBooking(input) {
       throw reject('EXTRAS_NOT_ALLOWED', 'Event duration must be 6, 8 or 12 hours.');
     }
   }
-  if (!intIn(single, 0, MAX_MATTRESSES) || !intIn(double, 0, MAX_MATTRESSES) ||
-      ((single > 0 || double > 0) && !pkg.allow_extra_mattress)) {
-    throw reject('EXTRAS_NOT_ALLOWED', 'Extra mattresses are not available for this booking.');
-  }
   if (!intIn(extendedHours, 0, pkg.max_extended_hours || 0)) {
     throw reject('EXTRAS_NOT_ALLOWED', 'Extended hours exceed the maximum for this package.');
   }
-  Object.assign(normExtras, { singleMattresses: single, doubleMattresses: double, includeGas, extendedHours });
+  const normExtras = { rooms: wanted, addons: addonQty, extendedHours };
 
   // Nightly rates (night i uses checkIn + i; the checkout day is never charged)
   const nightly = Array.from({ length: nights }, (_, i) => {
@@ -109,34 +115,29 @@ export function priceBooking(input) {
     checkOutDate = pkg.time_slot === 'night' ? addDays(checkInDate, 1) : checkInDate;
   }
 
-  const zero = { baseAmount: 0, upgradeTiers: 0, upgradeAmount: 0, excessGuests: 0, excessAmount: 0, mattressAmount: 0, gasAmount: 0, extendedAmount: 0 };
-  let amounts = zero;
-  if (!isEvent) {
-    const upgradeTiers = Math.max(0, tier.tierLevel - minTier);
-    const excessGuests = Math.max(0, guestCount - pkg.max_pax);
-    amounts = {
-      baseAmount: nightly.reduce((s, n) => s + n.rate, 0),
-      upgradeTiers,
-      upgradeAmount: upgradeTiers * upgradeRate * nights,
-      excessGuests,
-      excessAmount: excessGuests * pkg.excess_fee_per_head * nights,
-      mattressAmount: (single * feeOf('single', SINGLE_MATTRESS_FEE) + double * feeOf('double', DOUBLE_MATTRESS_FEE)) * nights,
-      gasAmount: includeGas ? pkg.gas_fee * nights : 0,
-      extendedAmount: extendedHours * (pkg.extended_hour_rate || DEFAULT_EXTENDED_RATE),
-    };
-  }
-  const extrasAmount = amounts.excessAmount + amounts.mattressAmount + amounts.gasAmount + amounts.extendedAmount;
+  const sum = (list) => list.reduce((t, x) => t + x.amount, 0);
+  const excessGuests = isEvent ? 0 : Math.max(0, guestCount - pkg.max_pax);
+  const amounts = {
+    baseAmount: nightly.reduce((t, n) => t + n.rate, 0),
+    upgradeAmount: sum(roomLines),
+    excessGuests,
+    excessAmount: excessGuests * (pkg.excess_fee_per_head || 0) * nights,
+    addonsAmount: sum(addonLines),
+    extendedAmount: extendedHours * (pkg.extended_hour_rate || DEFAULT_EXTENDED_RATE),
+  };
+  const extrasAmount = amounts.excessAmount + amounts.addonsAmount + amounts.extendedAmount;
   const originalPrice = amounts.baseAmount + amounts.upgradeAmount + extrasAmount;
+  const packagePrice = amounts.baseAmount; // the only part a promo discounts
 
   let discountAmount = 0;
   let promoOut = null;
   if (fixedPromo) { // edit re-price: the booking's stored terms apply as-is, whatever the code's state now
-    discountAmount = discountFor(fixedPromo.type, fixedPromo.value, originalPrice);
+    discountAmount = discountFor(fixedPromo.type, fixedPromo.value, packagePrice);
     promoOut = { code: fixedPromo.code, type: fixedPromo.type, value: fixedPromo.value };
   } else if (promo) {
-    const check = checkPromo(promo, { stayDate: checkInDate, category: pkg.category, subtotal: originalPrice, enabled: promoEnabled, isEvent });
+    const check = checkPromo(promo, { stayDate: checkInDate, category: pkg.category, subtotal: packagePrice, enabled: promoEnabled, isEvent });
     if (!check.ok) throw reject('PROMO_INVALID', check.message);
-    discountAmount = discountFor(promo.discount_type, promo.discount_value, originalPrice);
+    discountAmount = discountFor(promo.discount_type, promo.discount_value, packagePrice);
     promoOut = { code: promo.code, type: promo.discount_type, value: promo.discount_value };
   }
   const finalPrice = Math.max(0, originalPrice - discountAmount);
@@ -151,9 +152,11 @@ export function priceBooking(input) {
     checkInTime,
     checkOutTime,
     nights,
-    roomTierLevel: isEvent ? null : tier.tierLevel,
-    roomTierName: isEvent ? null : tier.name,
-    minRoomTierLevel: minTier,
+    roomTierLevel: tier ? tier.tierLevel : null,
+    roomTierName: includedRooms.length ? includedRooms.map((r) => r.name).join(' + ') : null,
+    includedRooms,
+    roomLines,
+    addonLines,
     nightly,
     ...amounts,
     extrasAmount,

@@ -34,7 +34,7 @@ test('guest count change re-prices with stored promo', async () => {
   const r = await row(db, b.id);
   assert.equal(r.guest_count, 32);
   assert.ok(r.original_price > before.original_price);
-  assert.equal(r.discount_amount, Math.round(r.original_price * 0.1));
+  assert.equal(r.discount_amount, Math.round(r.base_amount * 0.1), "the promo discounts the package only");
   assert.equal(r.final_price, r.original_price - r.discount_amount);
   assert.equal(r.promo_code, 'FORTSEARLY10');
   assert.equal(await db.prepare("SELECT current_uses FROM promo_codes WHERE code = 'FORTSEARLY10'").first('current_uses'), 1, 'the use held at create; the edit takes no more');
@@ -295,4 +295,28 @@ test('an event inquiry can be priced in the drawer, then confirmed', async () =>
   await db.prepare('UPDATE bookings SET amount_paid = required_deposit WHERE id = ?').bind(b.id).run();
   const ok = await call(confirm, { path: `/api/bookings/${b.reference}/confirm`, body: {}, env, cookies: admin, params: { ref: b.reference } });
   assert.equal(ok.status, 200);
+});
+
+test('a stay edit on a booking made before Part B keeps its mattresses and LPG as add-ons', async () => {
+  const { db, env, admin } = await setup();
+  const b = await seedBooking(db, env, { body: { packageId: 'overnight-barkada', guestCount: 12, nights: 1 } });
+  await db.prepare('UPDATE bookings SET extras_json = ? WHERE id = ?')
+    .bind(JSON.stringify({ singleMattresses: 2, doubleMattresses: 0, includeGas: true, extendedHours: 0, mattressAmount: 300, gasAmount: 400 }), b.id).run();
+  const res = await edit(env, admin, b.reference, { guestCount: 13 });
+  assert.equal(res.status, 200);
+  const x = JSON.parse((await row(db, b.id)).extras_json);
+  assert.deepEqual(x.addons, { 'mattress-single': 2, 'lpg-cooking': 1 });
+  assert.deepEqual(x.addonLines.map((l) => [l.key, l.amount]), [['lpg-cooking', 400], ['mattress-single', 300]]);
+});
+
+test('an edit can add extra rooms and add-ons, priced by the server', async () => {
+  const { db, env, admin } = await setup();
+  const b = await seedBooking(db, env, { body: { packageId: 'overnight-barkada', guestCount: 12, nights: 1 } });
+  const before = await row(db, b.id);
+  const res = await edit(env, admin, b.reference, { extras: { rooms: ['room-vista'], addons: { charcoal: 2 } } });
+  assert.equal(res.status, 200);
+  const r = await row(db, b.id);
+  assert.equal(r.upgrade_amount, 1500);
+  assert.equal(r.final_price, before.final_price + 1500 + 40);
+  assert.equal((await edit(env, admin, b.reference, { extras: { rooms: ['room-river-loft'] } })).status, 422, 'an included room cannot be added');
 });

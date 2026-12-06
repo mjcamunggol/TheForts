@@ -44,13 +44,14 @@ export function quoteColumns(quote) {
     check_in_time: quote.checkInTime,
     check_out_time: quote.checkOutTime,
     nights: quote.nights,
+    // The inputs (rooms, addons, extendedHours, eventDuration) plus the priced lines, as they were when booked.
     extras_json: JSON.stringify({
       ...quote.extras,
-      upgradeTiers: quote.upgradeTiers,
+      includedRooms: quote.includedRooms,
+      roomLines: quote.roomLines,
+      addonLines: quote.addonLines,
       excessGuests: quote.excessGuests,
       excessAmount: quote.excessAmount,
-      mattressAmount: quote.mattressAmount,
-      gasAmount: quote.gasAmount,
       extendedAmount: quote.extendedAmount,
     }),
     base_amount: quote.baseAmount,

@@ -22,10 +22,18 @@ function parseExtras(raw) {
   if (absent(raw)) return {};
   if (!isObject(raw)) throw new ApiError(422, 'VALIDATION', 'extras must be an object', { field: 'extras' });
   const out = {};
-  for (const k of ['singleMattresses', 'doubleMattresses', 'extendedHours', 'eventDuration']) {
+  for (const k of ['extendedHours', 'eventDuration']) {
     if (!absent(raw[k])) out[k] = v.int(raw[k], `extras.${k}`, { min: 0, max: 1000 });
   }
-  if (!absent(raw.includeGas)) out.includeGas = v.bool(raw.includeGas, 'extras.includeGas');
+  // Part B: extra room ids and add-on quantities. Old fields (mattresses, includeGas) are ignored.
+  if (!absent(raw.rooms)) {
+    if (!Array.isArray(raw.rooms) || raw.rooms.length > 10) throw new ApiError(422, 'VALIDATION', 'extras.rooms must be a list of rooms', { field: 'extras.rooms' });
+    out.rooms = raw.rooms.map((r) => v.string(r, 'extras.rooms', { max: 40 }));
+  }
+  if (!absent(raw.addons)) {
+    if (!isObject(raw.addons) || Object.keys(raw.addons).length > 40) throw new ApiError(422, 'VALIDATION', 'extras.addons must map add-ons to quantities', { field: 'extras.addons' });
+    out.addons = Object.fromEntries(Object.entries(raw.addons).map(([k, q]) => [v.string(k, 'extras.addons', { max: 40 }), v.int(q, `extras.addons.${k}`, { min: 0, max: 1000 })]));
+  }
   return out;
 }
 
@@ -36,7 +44,6 @@ export function parseBookingInput(body) {
     checkInDate: dateKey(body.checkInDate),
     nights: absent(body.nights) ? 1 : v.int(body.nights, 'nights', { min: 1, max: 30 }),
     guestCount: v.int(body.guestCount, 'guestCount', { min: 1, max: 200 }),
-    roomTierLevel: absent(body.roomTierLevel) ? undefined : v.int(body.roomTierLevel, 'roomTierLevel', { min: 1, max: 20 }),
     extras: parseExtras(body.extras),
     promoCode: null,
   };
@@ -60,7 +67,6 @@ export async function onRequestPost({ request, env }) {
     checkInDate: input.checkInDate,
     nights: input.nights,
     guestCount: input.guestCount,
-    roomTierLevel: input.roomTierLevel,
     extras: input.extras,
   });
   if (startsTooSoon(quote.checkInDate, quote.checkInTime, clock.now())) throw new ApiError(422, 'TOO_SOON', TOO_SOON_MESSAGE);

@@ -84,7 +84,6 @@ export async function onRequestPost(context) {
     checkInDate: input.checkInDate,
     nights: input.nights,
     guestCount: input.guestCount,
-    roomTierLevel: input.roomTierLevel,
     extras: input.extras,
   });
   if (startsTooSoon(quote.checkInDate, quote.checkInTime, nowDate)) throw new ApiError(422, 'TOO_SOON', TOO_SOON_MESSAGE);
