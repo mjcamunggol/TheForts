@@ -77,7 +77,7 @@ export async function onRequestPost(context) {
 
   const nowDate = clock.now();
   const now = nowDate.toISOString();
-  const ctx = await loadPricingContext(db, input);
+  const ctx = await loadPricingContext(db, { ...input, now });
   const quote = priceBooking({
     ...ctx,
     today: manilaToday(nowDate),

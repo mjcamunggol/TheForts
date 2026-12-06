@@ -143,7 +143,10 @@ export async function onRequestPatch(context) {
   const sets = [...changed.map((c) => `${c} = ?`), 'updated_at = ?'];
   // status check: this booking's own expiry (same batch, same updated_at) must not pass the guard
   const guard = "(SELECT updated_at FROM bookings WHERE id = ? AND status IN ('PENDING','CONFIRMED')) = ?";
-  const stmts = moved ? expireStmts(db, { now, ownerEmail: env.OWNER_EMAIL || null, slotKeys: newKeys }) : [];
+  // Clearing an override takes the promo use again: first free uses held by overdue holds of that promo, as create does.
+  const promoCode = clear && live ? row.promo_code : null;
+  const stmts = moved || promoCode
+    ? expireStmts(db, { now, ownerEmail: env.OWNER_EMAIL || null, slotKeys: moved ? newKeys : null, promoCode }) : [];
   const updateIdx = stmts.length;
   stmts.push(db.prepare(`UPDATE bookings SET ${sets.join(', ')} WHERE id = ? AND status IN (${statuses}) AND updated_at = ?`)
     .bind(...changed.map((c) => cols[c]), now, row.id, row.updated_at));

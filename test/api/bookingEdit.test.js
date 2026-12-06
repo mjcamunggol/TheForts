@@ -243,6 +243,18 @@ test('clearing an override on a confirmed booking whose promo is used up: 409 PR
   assert.equal(await updates(db, b.id), logs);
 });
 
+test('clearing an override frees a use held by an overdue unpaid booking of the same promo on other dates', async () => {
+  const { db, env, admin } = await setup();
+  const b = await promoBooking(db, env, admin, { maxUses: 1, status: 'PENDING' });
+  const other = await seedBooking(db, env, { promoCode: 'FULL', body: { checkInDate: '2026-12-20' } });
+  await db.prepare('UPDATE bookings SET expires_at = ? WHERE id = ?').bind('2026-12-01T00:00:00.000Z', other.id).run();
+  const res = await edit(env, admin, b.reference, { clearPriceOverride: true });
+  assert.equal(res.status, 200);
+  assert.equal((await row(db, other.id)).status, 'EXPIRED');
+  assert.equal(await uses(db), 1);
+  assert.equal(await redemptions(db, b.id), 1);
+});
+
 test('clearing an override on a pending promo booking holds the use again', async () => {
   const { db, env, admin } = await setup();
   const b = await promoBooking(db, env, admin, { maxUses: 5, status: 'PENDING' });

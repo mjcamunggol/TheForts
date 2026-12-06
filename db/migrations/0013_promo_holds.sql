@@ -5,6 +5,8 @@ WITH cand AS (
     ROW_NUMBER() OVER (PARTITION BY pc.id ORDER BY b.created_at, b.id) AS n
   FROM bookings b JOIN promo_codes pc ON pc.code = b.promo_code
   WHERE b.status = 'PENDING' AND b.price_overridden = 0
+    -- an overdue unpaid hold (functions/lib/expiry.js overdueSql) is about to expire: it takes no use
+    AND NOT (b.expires_at IS NOT NULL AND b.expires_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now') AND (b.amount_paid <= 0 OR b.amount_paid < b.required_deposit))
     AND NOT EXISTS (SELECT 1 FROM promo_redemptions r WHERE r.booking_id = b.id AND r.released_at IS NULL)
 )
 INSERT INTO promo_redemptions (booking_id, promo_code_id, redeemed_at)

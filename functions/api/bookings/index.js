@@ -180,7 +180,7 @@ export async function onRequestPost(context) {
   const overrideReason = blank(body.overrideReason) ? null : v.string(body.overrideReason, 'overrideReason', { min: 3, max: 500 });
   if (overrideReason && !confirmed) throw invalid('overrideReason', 'applies to confirmed bookings only');
 
-  const ctx = await loadPricingContext(db, input);
+  const ctx = await loadPricingContext(db, { ...input, now });
   const quote = priceBooking({
     ...ctx, today: manilaToday(nowDate), checkInDate: input.checkInDate, nights: input.nights,
     guestCount: input.guestCount, roomTierLevel: input.roomTierLevel, extras: input.extras,
