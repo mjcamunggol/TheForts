@@ -1,15 +1,15 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { CheckCircle2, Plus, QrCode, RefreshCw, ShoppingBag, Users } from 'lucide-react';
+import { CheckCircle2, Minus, Plus, QrCode, RefreshCw, ShoppingBag, Users, X } from 'lucide-react';
 import { api } from '../../api/client.js';
 import { errorText, newKey } from '../lib/portal.js';
 import { TURNOVER_CHECKLIST_ITEMS } from '../../data/siteContent.js';
 import { formatPHP } from '../../utils/dateUtils.js';
 import CompleteStay from '../CompleteStay.jsx';
-import { gateAmountError, outstandingOf, payBadge, stayBadge } from '../lib/bookings.js';
+import { cartSet, gateAmountError, outstandingOf, payBadge, stayBadge } from '../lib/bookings.js';
 
 const STAY_TONE = { done: 'bg-slate-200 text-slate-700', in: 'bg-sky-100 text-sky-800' };
 const PAY_TONE = { ok: 'bg-emerald-100 text-emerald-800', due: 'bg-amber-100 text-amber-800' };
-const FLOATER = ['none', 'held', 'refunded'];
+const FLOATER = [['none', 'Not collected'], ['held', 'Holding'], ['refunded', 'Returned']]; // stored value, button label
 const EMPTY_PAY = { amount: '', method: 'CASH', reference: '' };
 const field = 'px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-base font-normal w-full';
 const noticeCls = 'p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold';
@@ -29,7 +29,8 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
   const [pay, setPay] = useState(EMPTY_PAY);
   const [completing, setCompleting] = useState(null); // reference
   const payKeys = useRef({}); // one idempotency key per booking, so a lost response on one card cannot block another
-  const posKeys = useRef({}); // per booking+item until it succeeds: a re-tap after a lost response replays instead of charging twice
+  const posKeys = useRef({}); // per booking+item+qty until it succeeds: a retry after a lost response replays instead of charging twice
+  const [cart, setCart] = useState({}); // walk-in add-ons picked but not saved yet: { [ref]: { [itemKey]: qty } }
 
   const fail = useCallback((res) => {
     if (res.status === 401) onSignedOut(true);
@@ -77,6 +78,31 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
       setPay(EMPTY_PAY);
       delete payKeys.current[b.reference];
     }
+  };
+
+  const setLine = (ref, itemKey, qty) => setCart((c) => cartSet(c, ref, itemKey, qty));
+
+  // Records the picked add-ons one line at a time; a line that fails stays in the list with the error shown.
+  const saveCart = async (ref) => {
+    if (busy) return;
+    setBusy(true);
+    setCardError(null);
+    for (const [itemKey, qty] of Object.entries(cart[ref] || {})) {
+      const k = `${ref}:${itemKey}:${qty}`; // a different quantity is a new sale, not a retry
+      const res = await api(`/bookings/${encodeURIComponent(ref)}/addons`, {
+        method: 'POST', body: { itemKey, qty }, headers: { 'Idempotency-Key': (posKeys.current[k] ??= newKey()) },
+      });
+      if (!res.ok) {
+        if (res.status === 401) { setBusy(false); return onSignedOut(true); }
+        const label = posCatalog.find((i) => i.itemKey === itemKey)?.label ?? itemKey;
+        setCardError({ ref, where: 'card', text: `${label}: ${errorText(res)}` });
+        break;
+      }
+      delete posKeys.current[k];
+      setCart((c) => cartSet(c, ref, itemKey, 0));
+    }
+    setBusy(false);
+    setReload((n) => n + 1);
   };
 
   const q = search.trim().toLowerCase();
@@ -184,15 +210,16 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
                     <div className="flex items-center justify-between gap-2 pt-1">
                       <span className="font-semibold text-slate-600">₱100 Floater Deposit:</span>
                       <div className="flex gap-1">
-                        {FLOATER.map((st) => (
+                        {FLOATER.map(([st, name]) => (
                           <button key={st} type="button" aria-pressed={(b.floaterDepositStatus || 'none') === st} disabled={busy || !can('operations.update')}
                             onClick={() => act({ ref: b.reference, to: 'operations' }, 'PATCH', { floaterDepositStatus: st })}
-                            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold capitalize cursor-pointer disabled:opacity-40 ${(b.floaterDepositStatus || 'none') === st ? 'bg-[#0B3553] text-white' : 'bg-white border border-slate-200 text-slate-600'}`}>
-                            {st}
+                            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer disabled:opacity-40 ${(b.floaterDepositStatus || 'none') === st ? 'bg-[#0B3553] text-white' : 'bg-white border border-slate-200 text-slate-600'}`}>
+                            {name}
                           </button>
                         ))}
                       </div>
                     </div>
+                    <p className="text-[11px] text-slate-500">Refundable cash deposit for pool floaters. Tap Holding when the guest pays it, Returned when you give it back.</p>
                   </div>
 
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
@@ -211,21 +238,9 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
                 {cardError && cardError.ref === b.reference && (cardError.where === 'card' || payFor !== b.reference) && <div role="alert" className={noticeCls}>{cardError.text}</div>}
 
                 {can('pos.add') && b.status === 'CONFIRMED' && posCatalog.length > 0 && (
-                  <div className="pt-2 border-t border-slate-100">
-                    <p className="text-xs font-bold text-[#0B3553] flex items-center gap-1.5 mb-2">
-                      <ShoppingBag className="w-3.5 h-3.5 text-[#8A6D3B]" />
-                      Quick Log On-Site Walk-In Add-On (Auto-syncs to Analytics &amp; Deducts Stock):
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {posCatalog.map((item) => (
-                        <button key={item.itemKey} type="button" disabled={busy} onClick={async () => { const k = `${b.reference}:${item.itemKey}`; if (await act({ ref: b.reference, to: 'addons' }, 'POST', { itemKey: item.itemKey, qty: 1 }, { 'Idempotency-Key': (posKeys.current[k] ??= newKey()) })) delete posKeys.current[k]; }}
-                          className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-[#FAF8F5] hover:bg-[#F5EFE6] border border-[#E6DBC8] text-[11px] font-bold text-[#0B3553] cursor-pointer disabled:opacity-40">
-                          <Plus className="w-3 h-3 text-[#8A6D3B]" />
-                          {item.label} (+{formatPHP(item.unitPrice)})
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  <WalkInAddons catalog={posCatalog} lines={cart[b.reference] || {}} busy={busy}
+                    onSet={(key, qty) => setLine(b.reference, key, qty)} onSave={() => saveCart(b.reference)}
+                    onClear={() => setCart((c) => { const next = { ...c }; delete next[b.reference]; return next; })} />
                 )}
 
                 {live && b.status === 'CONFIRMED' && can('operations.complete') && (
@@ -249,6 +264,56 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
             onCancel={() => setCompleting(null)} onDone={() => { setCompleting(null); setReload((n) => n + 1); }} />
         );
       })()}
+    </div>
+  );
+}
+
+// Walk-in add-ons picked on one booking card: tap to add, adjust or remove, then Save records them.
+function WalkInAddons({ catalog, lines, busy, onSet, onClear, onSave }) {
+  const entries = Object.entries(lines);
+  const itemOf = (key) => catalog.find((i) => i.itemKey === key);
+  const labelOf = (key) => itemOf(key)?.label ?? key;
+  const total = entries.reduce((s, [key, qty]) => s + (itemOf(key)?.unitPrice ?? 0) * qty, 0);
+  return (
+    <div className="pt-2 border-t border-slate-100">
+      <p className="text-xs font-bold text-[#0B3553] flex items-center gap-1.5 mb-2">
+        <ShoppingBag className="w-3.5 h-3.5 text-[#8A6D3B]" />
+        Quick Log On-Site Walk-In Add-On (Auto-syncs to Analytics &amp; Deducts Stock):
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {catalog.map((item) => (
+          <button key={item.itemKey} type="button" disabled={busy} onClick={() => onSet(item.itemKey, (lines[item.itemKey] ?? 0) + 1)}
+            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-[#FAF8F5] hover:bg-[#F5EFE6] border border-[#E6DBC8] text-[11px] font-bold text-[#0B3553] cursor-pointer disabled:opacity-40">
+            <Plus className="w-3 h-3 text-[#8A6D3B]" />
+            {item.label} (+{formatPHP(item.unitPrice)})
+          </button>
+        ))}
+      </div>
+      {entries.length > 0 && (
+        <div aria-label="Add-ons to save" className="mt-2 bg-white border border-[#E6DBC8] rounded-xl p-2.5 space-y-1.5 text-[11px]">
+          <p className="font-extrabold text-[#0B3553]">To add (not saved yet)</p>
+          {entries.map(([key, qty]) => (
+            <div key={key} className="flex items-center gap-2">
+              <span className="flex-1 min-w-0 font-bold text-slate-700 truncate">{labelOf(key)}</span>
+              <button type="button" disabled={busy} aria-label={`One less ${labelOf(key)}`} onClick={() => onSet(key, qty - 1)}
+                className="w-7 h-7 rounded-lg border border-[#E6DBC8] bg-[#FAF8F5] flex items-center justify-center cursor-pointer disabled:opacity-40"><Minus className="w-3 h-3" /></button>
+              <span className="w-5 text-center font-extrabold text-[#0B3553]">{qty}</span>
+              <button type="button" disabled={busy || qty >= 50} aria-label={`One more ${labelOf(key)}`} onClick={() => onSet(key, qty + 1)}
+                className="w-7 h-7 rounded-lg border border-[#E6DBC8] bg-[#FAF8F5] flex items-center justify-center cursor-pointer disabled:opacity-40"><Plus className="w-3 h-3" /></button>
+              <span className="w-16 text-right font-bold text-slate-700">{formatPHP((itemOf(key)?.unitPrice ?? 0) * qty)}</span>
+              <button type="button" disabled={busy} aria-label={`Remove ${labelOf(key)}`} onClick={() => onSet(key, 0)}
+                className="w-7 h-7 rounded-lg text-rose-700 hover:bg-rose-50 flex items-center justify-center cursor-pointer disabled:opacity-40"><X className="w-3.5 h-3.5" /></button>
+            </div>
+          ))}
+          <div className="flex items-center gap-2 pt-1.5 border-t border-slate-100">
+            <span className="flex-1 font-extrabold text-[#0B3553]">Total {formatPHP(total)}</span>
+            <button type="button" disabled={busy} onClick={onClear}
+              className="px-3 py-2 rounded-xl border border-[#E6DBC8] font-bold cursor-pointer disabled:opacity-40">Clear</button>
+            <button type="button" disabled={busy} onClick={onSave}
+              className="px-3.5 py-2 rounded-xl bg-[#0B3553] text-white font-bold cursor-pointer disabled:opacity-40">{busy ? 'Saving…' : 'Save add-ons'}</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

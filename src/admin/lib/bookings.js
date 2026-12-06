@@ -88,3 +88,13 @@ export function listQuery({ status, q, from, to, page } = {}) {
   const s = p.toString();
   return s ? `?${s}` : '';
 }
+
+// Walk-in add-ons waiting to be saved, per booking: { [ref]: { [itemKey]: qty } }. qty 0 removes the line; at most 50 (the API cap).
+export function cartSet(cart, ref, itemKey, qty) {
+  const lines = { ...cart[ref] };
+  if (qty <= 0) delete lines[itemKey];
+  else lines[itemKey] = Math.min(50, qty);
+  const next = { ...cart, [ref]: lines };
+  if (Object.keys(lines).length === 0) delete next[ref];
+  return next;
+}

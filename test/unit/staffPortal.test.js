@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PERMISSIONS } from '../../functions/lib/permissions.js';
 import { visibleTabs, groupPermissions, toggleGroup, needsSignIn, errorText, manilaMonth } from '../../src/admin/lib/portal.js';
 import {
-  stayBadge, payBadge, paidLine, completeWarning, gateAmountError, rejectReason, listQuery, kindOf, todoOf,
+  stayBadge, payBadge, paidLine, completeWarning, gateAmountError, rejectReason, listQuery, kindOf, todoOf, cartSet,
 } from '../../src/admin/lib/bookings.js';
 import { monthGrid, shiftMonth, monthLabel, monthBars } from '../../src/admin/lib/calendar.js';
 import { promoSummary, usedLabel } from '../../src/admin/lib/promos.js';
@@ -151,4 +151,14 @@ test('newKey makes a valid idempotency key, also on phones without crypto.random
     Object.defineProperty(crypto, 'randomUUID', { value: real, configurable: true });
   }
   assert.match(newKey(), IDEMPOTENCY_RE);
+});
+
+test('cartSet adds, changes and removes walk-in add-on lines before saving', () => {
+  let c = cartSet({}, 'FORTS-1', 'charcoal', 1);
+  c = cartSet(c, 'FORTS-1', 'ice-pack', 2);
+  assert.deepEqual(c, { 'FORTS-1': { charcoal: 1, 'ice-pack': 2 } });
+  assert.deepEqual(cartSet(c, 'FORTS-1', 'charcoal', 99)['FORTS-1'].charcoal, 50);
+  c = cartSet(c, 'FORTS-1', 'charcoal', 0);
+  assert.deepEqual(c, { 'FORTS-1': { 'ice-pack': 2 } });
+  assert.deepEqual(cartSet(c, 'FORTS-1', 'ice-pack', 0), {});
 });
