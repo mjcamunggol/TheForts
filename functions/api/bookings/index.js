@@ -13,7 +13,6 @@ import { loadPricingContext } from '../../lib/catalog.js';
 import { slotKeysFor } from '../../lib/blocks.js';
 import { clock } from '../../lib/clock.js';
 import { normalizePhone } from '../../lib/phone.js';
-import { redeemPromoStmts } from '../../lib/lifecycle.js';
 import { paymentStatusFor } from '../../lib/money.js';
 import { deliverDue } from '../../lib/outbox.js';
 import { KINDS } from '../../lib/emailTemplates.js';
@@ -220,7 +219,6 @@ export async function onRequestPost(context) {
     created_at: now,
     updated_at: now,
   };
-  const redeem = confirmed && quote.promo && ctx.promo && !override;
   const extraStmts = (reference) => {
     const stmts = [];
     if (payment) {
@@ -231,12 +229,12 @@ export async function onRequestPost(context) {
           .bind(auth.user.id, auth.user.username, JSON.stringify({ kind: payment.kind, amount: payment.amount, method: payment.method, paidOn: payment.paidOn, gate: false }), clientIp(request), now, reference),
       );
     }
-    if (redeem) stmts.push(...redeemPromoStmts(db, { cond: { sql: "reference = ? AND status = 'CONFIRMED'", params: [reference] }, promoId: ctx.promo.id, now }));
     return stmts;
   };
   const made = await insertBooking(env, {
     base, slotKeys: slotKeysFor(quote.timeSlot, quote.checkInDate, quote.nights), now, ownerEmail: env.OWNER_EMAIL || null,
     actor: auth.user, ip: clientIp(request), guestKind: confirmed ? KINDS.GUEST_CONFIRMED : null, extraStmts,
+    promo: quote.promo && ctx.promo && !override ? ctx.promo : null, // an overridden price holds no promo use
     logDetails: {
       ...(override && { calculatedPrice: quote.finalPrice, priceReason: override.reason }),
       ...(confirmed && paid < requiredDeposit && { overrideReason }),

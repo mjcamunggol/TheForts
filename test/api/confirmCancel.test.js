@@ -82,20 +82,31 @@ test('deposit rule', async () => {
   assert.equal(JSON.parse((await logs(db, b.id))[0].details_json).overrideReason, 'Paid in cash, receipt to follow');
 });
 
-test('promo redeemed on confirm', async () => {
+test('a promo booking made before holds existed takes its use on confirm', async () => {
   const { db, env, admin } = await setup();
   await db.prepare("INSERT INTO promo_codes (code, discount_type, discount_value) VALUES ('TESTPROMO','FIXED',100)").run();
-  const b = await seedBooking(db, env, { promoCode: 'TESTPROMO' });
+  const b = await seedBooking(db, env, { promoCode: 'TESTPROMO', hold: false });
   assert.equal((await post(db, b.reference, admin, { overrideReason: 'Waived by owner' })).status, 200);
   assert.equal(await db.prepare("SELECT current_uses FROM promo_codes WHERE code = 'TESTPROMO'").first('current_uses'), 1);
   assert.equal(await db.prepare('SELECT COUNT(*) n FROM promo_redemptions WHERE booking_id = ?').bind(b.id).first('n'), 1);
 });
 
-test('two confirms race for a promo with one use left', async () => {
+test('a booking holding the last use confirms, and the use stays taken', async () => {
+  const { db, env, admin } = await setup();
+  await db.prepare("INSERT INTO promo_codes (code, discount_type, discount_value, max_uses) VALUES ('LAST','FIXED',100,1)").run();
+  const b = await seedBooking(db, env, { promoCode: 'LAST' });
+  await db.prepare('UPDATE bookings SET amount_paid = required_deposit WHERE id = ?').bind(b.id).run();
+  assert.equal(await uses(db, 'LAST'), 1);
+  assert.equal((await post(db, b.reference, admin)).status, 200);
+  assert.equal(await uses(db, 'LAST'), 1);
+  assert.equal(await db.prepare('SELECT COUNT(*) n FROM promo_redemptions WHERE booking_id = ? AND released_at IS NULL').bind(b.id).first('n'), 1);
+});
+
+test('two confirms of pre-hold bookings race for a promo with one use left', async () => {
   const { db, env, admin } = await setup();
   await db.prepare("INSERT INTO promo_codes (code, discount_type, discount_value, max_uses) VALUES ('ONEUSE','FIXED',100,1)").run();
-  const a = await seedBooking(db, env, { promoCode: 'ONEUSE', body: { checkInDate: '2026-12-10' } });
-  const c = await seedBooking(db, env, { promoCode: 'ONEUSE', body: { checkInDate: '2026-12-20' } });
+  const a = await seedBooking(db, env, { promoCode: 'ONEUSE', hold: false, body: { checkInDate: '2026-12-10' } });
+  const c = await seedBooking(db, env, { promoCode: 'ONEUSE', hold: false, body: { checkInDate: '2026-12-20' } });
   for (const x of [a, c]) await db.prepare('UPDATE bookings SET amount_paid = required_deposit WHERE id = ?').bind(x.id).run();
   const rs = await Promise.all([post(db, a.reference, admin), post(db, c.reference, admin)]);
   assert.deepEqual(rs.map((r) => r.status).sort(), [200, 409]);
@@ -106,10 +117,10 @@ test('two confirms race for a promo with one use left', async () => {
   assert.equal(await db.prepare('SELECT COUNT(*) n FROM promo_redemptions').first('n'), 1);
 });
 
-test('promo already at its limit blocks confirm', async () => {
+test('a pre-hold booking whose promo is used up cannot confirm', async () => {
   const { db, env, admin } = await setup();
   await db.prepare("INSERT INTO promo_codes (code, discount_type, discount_value, max_uses) VALUES ('FULLUP','FIXED',100,5)").run();
-  const b = await seedBooking(db, env, { promoCode: 'FULLUP' });
+  const b = await seedBooking(db, env, { promoCode: 'FULLUP', hold: false });
   await db.prepare("UPDATE promo_codes SET current_uses = max_uses WHERE code = 'FULLUP'").run();
   await db.prepare('UPDATE bookings SET amount_paid = required_deposit WHERE id = ?').bind(b.id).run();
   const res = await post(db, b.reference, admin);
@@ -132,7 +143,7 @@ const racing = (db, sql, ...params) => {
 test('stale read: booking cancelled between read and batch gives CONFLICT', async () => {
   const { db, env, admin } = await setup();
   await db.prepare("INSERT INTO promo_codes (code, discount_type, discount_value, max_uses) VALUES ('STALE','FIXED',100,5)").run();
-  const b = await seedBooking(db, env, { promoCode: 'STALE' });
+  const b = await seedBooking(db, env, { promoCode: 'STALE', hold: false });
   await db.prepare('UPDATE bookings SET amount_paid = required_deposit WHERE id = ?').bind(b.id).run();
   const res = await post(db, b.reference, admin, {}, racing(db, "UPDATE bookings SET status = 'CANCELLED' WHERE reference = ?", b.reference));
   assert.equal(res.status, 409);
@@ -144,7 +155,7 @@ test('stale read: booking cancelled between read and batch gives CONFLICT', asyn
 test('price overridden between read and batch: confirms without redeeming', async () => {
   const { db, env, admin } = await setup();
   await db.prepare("INSERT INTO promo_codes (code, discount_type, discount_value, max_uses) VALUES ('OVR','FIXED',100,5)").run();
-  const b = await seedBooking(db, env, { promoCode: 'OVR' });
+  const b = await seedBooking(db, env, { promoCode: 'OVR', hold: false });
   await db.prepare('UPDATE bookings SET amount_paid = required_deposit WHERE id = ?').bind(b.id).run();
   const res = await post(db, b.reference, admin, {}, racing(db, 'UPDATE bookings SET price_overridden = 1 WHERE reference = ?', b.reference));
   assert.equal(res.status, 200);
@@ -156,7 +167,7 @@ test('price overridden between read and batch: confirms without redeeming', asyn
 test('price-overridden booking skips redemption', async () => {
   const { db, env, admin } = await setup();
   await db.prepare("INSERT INTO promo_codes (code, discount_type, discount_value, max_uses) VALUES ('FULL','FIXED',100,5)").run();
-  const b = await seedBooking(db, env, { promoCode: 'FULL' });
+  const b = await seedBooking(db, env, { promoCode: 'FULL', hold: false });
   await db.prepare("UPDATE promo_codes SET max_uses = 1, current_uses = 1 WHERE code = 'FULL'").run();
   await db.prepare('UPDATE bookings SET price_overridden = 1, amount_paid = required_deposit WHERE id = ?').bind(b.id).run();
   assert.equal((await post(db, b.reference, admin)).status, 200);
@@ -229,10 +240,11 @@ test('cancel releases a redeemed promo', async () => {
   assert.ok(await db.prepare('SELECT released_at FROM promo_redemptions WHERE booking_id = ?').bind(b.id).first('released_at'));
 });
 
-test('cancel of a pending promo booking leaves current_uses alone', async () => {
+test('cancel of a pending promo booking gives its held use back', async () => {
   const { db, env, admin } = await setup();
   await db.prepare("INSERT INTO promo_codes (code, discount_type, discount_value, current_uses) VALUES ('PEND','FIXED',100,3)").run();
   const b = await seedBooking(db, env, { promoCode: 'PEND' });
+  assert.equal(await uses(db, 'PEND'), 4);
   assert.equal((await cancelPost(db, b.reference, admin)).status, 200);
   assert.equal(await uses(db, 'PEND'), 3);
 });

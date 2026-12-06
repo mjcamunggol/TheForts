@@ -18,7 +18,7 @@ export async function onRequestPost(context) {
   const db = env.DB;
   const body = await readJson(request);
   const ref = String(context.params.ref ?? '').trim().toUpperCase();
-  const b = await db.prepare(`SELECT b.*, pc.id AS promo_id, pc.max_uses, pc.current_uses
+  const b = await db.prepare(`SELECT b.*, pc.id AS promo_id
     FROM bookings b LEFT JOIN promo_codes pc ON pc.code = b.promo_code WHERE b.reference = ?`).bind(ref).first();
   if (!b) throw new ApiError(404, 'NOT_FOUND', 'Booking not found');
   if (b.status !== 'PENDING') throw new ApiError(409, 'INVALID_STATE', `This booking is ${b.status}.`, { status: b.status });
@@ -34,10 +34,10 @@ export async function onRequestPost(context) {
   }
   if (b.amount_paid < b.required_deposit && !hasReason) throw new ApiError(422, 'DEPOSIT_REQUIRED', 'The required deposit has not been paid.');
   const redeeming = !!b.promo_code && b.promo_id != null && !b.price_overridden;
-  if (redeeming && b.max_uses != null && b.current_uses >= b.max_uses) throw promoLimit();
 
   const now = clock.now().toISOString();
   const cond = { sql: "id = ? AND status = 'PENDING' AND (amount_paid >= required_deposit OR ?)", params: [b.id, hasReason ? 1 : 0] };
+  // A booking already holding its use (taken at create) redeems nothing more; one from before holds existed takes it now.
   // Redeem only if the promo is still what we read: a concurrent price override or promo change skips it.
   const redeemCond = { sql: `${cond.sql} AND price_overridden = 0 AND promo_code = ?`, params: [...cond.params, b.promo_code] };
   const stmts = redeeming ? redeemPromoStmts(db, { cond: redeemCond, promoId: b.promo_id, now }) : [];

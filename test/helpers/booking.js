@@ -40,8 +40,9 @@ export function fixedClock(iso) {
   return () => { clock.now = real; };
 }
 
-// Inserts a priced booking the way the public endpoint does; returns { id, reference, code }.
-export async function seedBooking(db, env, { status = 'PENDING', amountPaid = 0, body = {}, promoCode = null } = {}) {
+// Inserts a priced booking the way the public endpoint does (holding a promo use); returns { id, reference, code }.
+// hold: false seeds a promo booking made before holds existed (no use taken).
+export async function seedBooking(db, env, { status = 'PENDING', amountPaid = 0, body = {}, promoCode = null, hold = true } = {}) {
   const now = clock.now().toISOString();
   const full = bookingBody({ ...(promoCode ? { promoCode } : {}), ...body });
   const input = parseBookingInput(full);
@@ -58,6 +59,7 @@ export async function seedBooking(db, env, { status = 'PENDING', amountPaid = 0,
       gatepass_code: reference,
     },
     slotKeys: slotKeysFor(quote.timeSlot, quote.checkInDate, quote.nights), now, ownerEmail: null,
+    promo: hold && quote.promo ? ctx.promo : null,
   });
   const results = await db.batch(stmts);
   const id = results[stmts.bookingIndex].meta.last_row_id;

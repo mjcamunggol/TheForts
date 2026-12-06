@@ -1,6 +1,7 @@
 // Booking creation as one batch: lazy expiry of overdue holds on the same blocks, the booking row,
 // its slots (PK(slot_date, block) is the double-booking guard), the log row and the outbox rows.
 import { expireStmts } from './expiry.js';
+import { redeemPromoStmts } from './lifecycle.js';
 import { enqueueStmt } from './outbox.js';
 import { KINDS } from './emailTemplates.js';
 
@@ -65,13 +66,14 @@ export function quoteColumns(quote) {
   };
 }
 
-// `booking` is a full row keyed by column name (only BOOKING_COLUMNS are written). Returns the statements;
+// `booking` is a full row keyed by column name (only BOOKING_COLUMNS are written). `promo` ({ id, code }) takes one
+// use of that code for the booking (the promo_codes CHECK fails the batch when none is left). Returns the statements;
 // `.bookingIndex` is the position of the booking INSERT (its meta.last_row_id is the new id).
-export function createBookingStmts(db, { booking, slotKeys, now, ownerEmail, actor = null, ip = null, guestKind = null, extraStmts = [], logDetails = {} }) {
+export function createBookingStmts(db, { booking, slotKeys, now, ownerEmail, actor = null, ip = null, guestKind = null, extraStmts = [], logDetails = {}, promo = null }) {
   const cols = BOOKING_COLUMNS.filter((c) => booking[c] !== undefined);
   const ref = booking.reference;
   const byRef = { whereSql: 'b.reference = ?', params: [ref], now };
-  const stmts = [...expireStmts(db, { now, ownerEmail, slotKeys })];
+  const stmts = [...expireStmts(db, { now, ownerEmail, slotKeys, promoCode: promo?.code ?? null })];
   const bookingIndex = stmts.length;
   stmts.push(
     db.prepare(`INSERT INTO bookings (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`)
@@ -93,6 +95,7 @@ export function createBookingStmts(db, { booking, slotKeys, now, ownerEmail, act
   );
   const owner = enqueueStmt(db, { kind: KINDS.OWNER_NEW_BOOKING, recipient: 'owner', ownerEmail, ...byRef });
   if (owner) stmts.push(owner);
+  if (promo) stmts.push(...redeemPromoStmts(db, { cond: { sql: 'reference = ?', params: [ref] }, promoId: promo.id, now }));
   stmts.push(...extraStmts);
   stmts.bookingIndex = bookingIndex;
   return stmts;

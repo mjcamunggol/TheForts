@@ -37,7 +37,7 @@ test('guest count change re-prices with stored promo', async () => {
   assert.equal(r.discount_amount, Math.round(r.original_price * 0.1));
   assert.equal(r.final_price, r.original_price - r.discount_amount);
   assert.equal(r.promo_code, 'FORTSEARLY10');
-  assert.equal(await db.prepare("SELECT current_uses FROM promo_codes WHERE code = 'FORTSEARLY10'").first('current_uses'), 0);
+  assert.equal(await db.prepare("SELECT current_uses FROM promo_codes WHERE code = 'FORTSEARLY10'").first('current_uses'), 1, 'the use held at create; the edit takes no more');
   assert.equal((await res.json()).booking.money.finalPrice, r.final_price);
   const log = await db.prepare("SELECT details_json FROM activity_log WHERE booking_id = ? AND action = 'BOOKING_UPDATED'").bind(b.id).first();
   const d = JSON.parse(log.details_json);
@@ -202,7 +202,10 @@ const redemptions = (db, id) => db.prepare('SELECT COUNT(*) AS n FROM promo_rede
 async function promoBooking(db, env, admin, { maxUses, status }) {
   await db.prepare("INSERT INTO promo_codes (code, discount_type, discount_value, max_uses, current_uses) VALUES ('FULL', 'FIXED', 500, ?, 0)").bind(maxUses).run();
   const b = await seedBooking(db, env, { promoCode: 'FULL' });
+  assert.equal(await uses(db), 1);
   assert.equal((await edit(env, admin, b.reference, { priceOverride: { finalPrice: 9000, reason: 'Promo is full' } })).status, 200);
+  assert.equal(await uses(db), 0, 'an override gives the held use back');
+  assert.equal(await redemptions(db, b.id), 0);
   if (status === 'CONFIRMED') assert.equal((await confirmAs(env, admin, b.reference)).status, 200);
   return b;
 }
@@ -240,13 +243,13 @@ test('clearing an override on a confirmed booking whose promo is used up: 409 PR
   assert.equal(await updates(db, b.id), logs);
 });
 
-test('clearing an override on a pending promo booking redeems nothing (confirm will)', async () => {
+test('clearing an override on a pending promo booking holds the use again', async () => {
   const { db, env, admin } = await setup();
   const b = await promoBooking(db, env, admin, { maxUses: 5, status: 'PENDING' });
   assert.equal((await edit(env, admin, b.reference, { clearPriceOverride: true })).status, 200);
   assert.equal((await row(db, b.id)).price_overridden, 0);
-  assert.equal(await uses(db), 0);
-  assert.equal(await redemptions(db, b.id), 0);
+  assert.equal(await uses(db), 1);
+  assert.equal(await redemptions(db, b.id), 1);
 });
 
 test('notes and remarks can be edited on cancelled and expired bookings; nothing else', async () => {

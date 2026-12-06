@@ -162,6 +162,24 @@ test('confirmed with promo redeems', async () => {
   assert.equal(await one(raw, 'SELECT COUNT(*) n FROM promo_redemptions').then((r) => r.n), 1);
 });
 
+test('a pending staff booking with a promo holds a use; an overridden price holds none', async () => {
+  const raw = createTestDb();
+  const { db, counter } = countStatements(raw);
+  const env = bookingEnv(db);
+  const id = await seedUser(raw, { username: 'owner', password: 'correct-horse-battery' });
+  const admin = cookieOf(await sessionFor(raw, id));
+  await raw.prepare("INSERT INTO promo_codes (code, discount_type, discount_value) VALUES ('TESTPROMO','FIXED',100)").run();
+  counter.n = 0;
+  const res = await post(env, admin, manual({ promoCode: 'TESTPROMO', payment: { amount: 5000, method: 'CASH' } }));
+  assert.equal(res.status, 201);
+  assert.ok(counter.n <= 25, `statements: ${counter.n}`);
+  const uses = () => one(raw, "SELECT current_uses n FROM promo_codes WHERE code = 'TESTPROMO'").then((r) => r.n);
+  assert.equal(await uses(), 1);
+  const res2 = await post(env, admin, manual({ promoCode: 'TESTPROMO', checkInDate: '2026-12-20', priceOverride: { finalPrice: 8000, reason: 'Deal' } }));
+  assert.equal(res2.status, 201);
+  assert.equal(await uses(), 1);
+});
+
 test('slot clash leaves no payment row', async () => {
   const { raw, env, admin } = await setup();
   assert.equal((await post(env, admin, manual())).status, 201);

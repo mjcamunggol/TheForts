@@ -110,7 +110,9 @@ export async function onRequestPost(context) {
     updated_at: now,
   };
 
-  const made = await insertBooking(env, { base, slotKeys, now, ownerEmail: env.OWNER_EMAIL || null, ip });
+  // A promo use is held from now, like the dates (spec 2026-12-06 Part A).
+  const promo = quote.promo ? ctx.promo : null;
+  const made = await insertBooking(env, { base, slotKeys, now, ownerEmail: env.OWNER_EMAIL || null, ip, promo });
   if (made.replay) return replay(env, siteUrl, input);
   const { reference, code, bookingId } = made;
   context.waitUntil(deliverDue(env, { bookingId, limit: 5 }).catch(() => {}));

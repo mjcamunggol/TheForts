@@ -1,5 +1,5 @@
 // PATCH /api/bookings/:ref: staff edit with re-pricing, block re-claim and price override.
-// D1 statements: read 1 + pricing 3 + promo 1 + batch (expiry 5 + update + slots 2 + redeem 2 + payment status + log + select) 13 + middleware loadAuth 1-3 = max 21.
+// D1 statements: read 1 + pricing 3 + promo 1 + batch (expiry 7 + update + slots 2 + release or redeem 2 + payment status + log + select) 15 + middleware loadAuth 1-3 = max 23.
 // GET /api/bookings/:ref -> booking plus (with payments.view) payments, receipts and promo redemption.
 // D1 statements: booking 1 + batch 5 + middleware loadAuth 1-3 = max 9.
 import { ApiError, json, readJson } from '../../lib/http.js';
@@ -16,7 +16,7 @@ import { manilaToday } from '../../lib/dates.js';
 import { expireStmts } from '../../lib/expiry.js';
 import { logStmt } from '../../lib/activity.js';
 import { recomputePaidStmts } from '../../lib/money.js';
-import { redeemPromoStmts } from '../../lib/lifecycle.js';
+import { redeemPromoStmts, releasePromoStmts } from '../../lib/lifecycle.js';
 import { normalizePhone } from '../../lib/phone.js';
 import { priceBooking } from '../../lib/pricing.js';
 import { v, blank, invalid, parsePriceOverride } from '../../lib/validate.js';
@@ -154,14 +154,12 @@ export async function onRequestPatch(context) {
         SELECT substr(value, 1, 10), substr(value, 12), ? FROM json_each(?) WHERE ${guard}`).bind(row.id, JSON.stringify(newKeys), row.id, now),
     );
   }
-  // P13: back on the promo price, a confirmed booking that never redeemed (overridden at confirm) redeems now.
-  if (clear && row.status === 'CONFIRMED' && row.promo_code) {
+  // An overridden price holds no promo use; back on the promo price (P13), the booking takes it again.
+  const edited = { sql: "id = ? AND status IN ('PENDING','CONFIRMED') AND updated_at = ?", params: [row.id, now] };
+  if (override && live) stmts.push(...releasePromoStmts(db, { bookingId: row.id, cond: edited, now }));
+  if (clear && live && row.promo_code) {
     const promoId = await db.prepare('SELECT id FROM promo_codes WHERE code = ?').bind(row.promo_code).first('id');
-    const cond = {
-      sql: "id = ? AND status = 'CONFIRMED' AND updated_at = ? AND NOT EXISTS (SELECT 1 FROM promo_redemptions WHERE booking_id = ? AND released_at IS NULL)",
-      params: [row.id, now, row.id],
-    };
-    if (promoId != null) stmts.push(...redeemPromoStmts(db, { cond, promoId, now }));
+    if (promoId != null) stmts.push(...redeemPromoStmts(db, { cond: edited, promoId, now }));
   }
   stmts.push(
     recomputePaidStmts(db, { whereSql: 'id = ?', params: [row.id], now })[1],

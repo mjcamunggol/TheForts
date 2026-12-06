@@ -359,6 +359,20 @@ test('refs.next yields FORTS- plus 6 digits in 100000..999999', () => {
   }
 });
 
+test('two customers booking the last promo use at the same moment: one gets it, the other 409 PROMO_LIMIT', async () => {
+  setup();
+  const db = createTestDb();
+  await db.prepare("UPDATE promo_codes SET max_uses = 1 WHERE code = 'RIVERSIDE500'").run();
+  const rs = await Promise.all([
+    post(bookingEnv(db), bookingBody({ promoCode: 'RIVERSIDE500' }), { ip: '2.2.2.2' }),
+    post(bookingEnv(db), bookingBody({ promoCode: 'RIVERSIDE500', checkInDate: '2026-12-20' }), { ip: '3.3.3.3' }),
+  ]);
+  assert.deepEqual(rs.map((r) => r.res.status).sort(), [201, 409]);
+  assert.equal(rs.find((r) => r.res.status === 409).out.error.code, 'PROMO_LIMIT');
+  assert.equal((await one(db, 'SELECT COUNT(*) AS n FROM bookings')).n, 1);
+  assert.equal((await one(db, "SELECT current_uses AS n FROM promo_codes WHERE code = 'RIVERSIDE500'")).n, 1);
+});
+
 test('constraintOf matches node:sqlite and D1 messages', () => {
   const e = (m) => new Error(m);
   assert.equal(constraintOf(e('UNIQUE constraint failed: booking_slots.slot_date, booking_slots.block')), 'slot');
@@ -370,7 +384,7 @@ test('constraintOf matches node:sqlite and D1 messages', () => {
   assert.equal(constraintOf(null), null);
 });
 
-test('create with a promo code stores the quote promo snapshot; redemption waits for confirm', async () => {
+test('create with a promo code stores the quote promo snapshot and holds one use', async () => {
   setup();
   const db = createTestDb();
   const body = bookingBody({ promoCode: 'RIVERSIDE500' });
@@ -383,5 +397,25 @@ test('create with a promo code stores the quote promo snapshot; redemption waits
     [row.promo_code, row.promo_type, row.promo_value, row.discount_amount, row.final_price],
     [quote.promo.code, quote.promo.type, quote.promo.value, quote.discountAmount, quote.finalPrice],
   );
-  assert.equal((await one(db, 'SELECT COUNT(*) AS n FROM promo_redemptions')).n, 0);
+  assert.equal((await one(db, 'SELECT COUNT(*) AS n FROM promo_redemptions WHERE released_at IS NULL')).n, 1);
+  assert.equal((await one(db, "SELECT current_uses AS n FROM promo_codes WHERE code = 'RIVERSIDE500'")).n, 1);
+});
+
+test('a 1-use promo: the second booking is refused and gets no row; it is free again once the first expires', async () => {
+  setup();
+  const db = createTestDb();
+  await db.prepare("UPDATE promo_codes SET max_uses = 1 WHERE code = 'RIVERSIDE500'").run();
+  const first = await post(bookingEnv(db), bookingBody({ promoCode: 'RIVERSIDE500' }));
+  assert.equal(first.res.status, 201);
+  const other = { promoCode: 'RIVERSIDE500', checkInDate: '2026-12-20' };
+  const second = await post(bookingEnv(db), bookingBody(other));
+  assert.equal(second.res.status, 422);
+  assert.equal(second.out.error.message, 'Promo limit reached');
+  assert.equal((await one(db, 'SELECT COUNT(*) AS n FROM bookings')).n, 1);
+  // The first hold runs out unpaid: the next booking with the promo (other dates) takes the use.
+  await db.prepare('UPDATE bookings SET expires_at = ? WHERE reference = ?').bind('2026-12-04T01:00:00.000Z', first.out.reference).run();
+  const third = await post(bookingEnv(db), bookingBody(other));
+  assert.equal(third.res.status, 201);
+  assert.equal((await one(db, 'SELECT status FROM bookings WHERE reference = ?', first.out.reference)).status, 'EXPIRED');
+  assert.equal((await one(db, "SELECT current_uses AS n FROM promo_codes WHERE code = 'RIVERSIDE500'")).n, 1);
 });
