@@ -78,15 +78,19 @@ export const insertSql = (table, spec) => {
 export const insertParams = (spec, next) => Object.keys(spec).map((k) => dbValue(next[k]));
 export const updateSql = (table, spec, keys) => `UPDATE ${table} SET ${keys.map((k) => `${spec[k][0]} = ?`).join(', ')} WHERE id = ?`;
 
-// In use = redeemed, or held by a PENDING booking (redeems only on confirm, spec 8).
+// In use = has ever had a redemption row (held or kept), or is on a PENDING booking (made before holds existed).
 export const REDEEMED_SQL = `(EXISTS (SELECT 1 FROM promo_redemptions r WHERE r.promo_code_id = promo_codes.id)
   OR EXISTS (SELECT 1 FROM bookings b WHERE b.promo_code = promo_codes.code AND b.status = 'PENDING'))`;
+
+// Uses currently held by PENDING bookings (part of current_uses); the rest are kept by confirmed stays.
+export const HELD_SQL = `(SELECT COUNT(*) FROM promo_redemptions r JOIN bookings b ON b.id = r.booking_id
+  WHERE r.promo_code_id = promo_codes.id AND r.released_at IS NULL AND b.status = 'PENDING')`;
 
 export const promoOut = (r) => ({
   id: r.id, code: r.code, description: r.description ?? '', discountType: r.discount_type, discountValue: r.discount_value,
   minSpend: r.min_spend, applicableCategory: r.applicable_category, validFrom: r.valid_from, validUntil: r.valid_until,
   validDays: validDaysOut(r.valid_days),
-  maxUses: r.max_uses, currentUses: r.current_uses, isActive: !!r.is_active,
+  maxUses: r.max_uses, currentUses: r.current_uses, heldUses: r.held_uses ?? 0, isActive: !!r.is_active,
 });
 export const cardOut = (r) => ({
   id: r.id, title: r.title, badgeLabel: r.badge_label, description: r.description, promoCode: r.promo_code,

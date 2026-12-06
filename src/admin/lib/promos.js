@@ -23,4 +23,9 @@ export function promoSummary({ maxUses, validFrom, validUntil, validDays }) {
   return parts.length ? `This code works for: ${parts.join(' · ')}.` : 'No limits: this code works any day until you turn it off.';
 }
 
-export const usedLabel = ({ currentUses, maxUses }) => (maxUses ? `Used ${currentUses} of ${maxUses}` : `Used ${currentUses}×`);
+// currentUses includes heldUses (pending bookings holding a use); "Used" shows the kept ones.
+export const usedLabel = ({ currentUses, heldUses = 0, maxUses }) => {
+  const used = currentUses - heldUses;
+  const base = maxUses ? `Used ${used} of ${maxUses}` : `Used ${used}×`;
+  return heldUses ? `${base} · ${heldUses} on hold` : base;
+};

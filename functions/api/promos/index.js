@@ -3,13 +3,13 @@
 import { ApiError, json, readJson } from '../../lib/http.js';
 import { clientIp, requirePermission } from '../../lib/guard.js';
 import { logStmt } from '../../lib/activity.js';
-import { PROMO_SPEC, insertParams, insertSql, isUniqueViolation, parseFields, promoCross, promoOut, REDEEMED_SQL } from '../../lib/promoAdmin.js';
+import { PROMO_SPEC, insertParams, insertSql, isUniqueViolation, parseFields, promoCross, promoOut, REDEEMED_SQL, HELD_SQL } from '../../lib/promoAdmin.js';
 
 export async function onRequestGet(context) {
   requirePermission(context, 'promos.view');
   const db = context.env.DB;
   const [rows, cfg] = await Promise.all([
-    db.prepare(`SELECT promo_codes.*, ${REDEEMED_SQL} AS redeemed FROM promo_codes ORDER BY id`).all(),
+    db.prepare(`SELECT promo_codes.*, ${REDEEMED_SQL} AS redeemed, ${HELD_SQL} AS held_uses FROM promo_codes ORDER BY id`).all(),
     db.prepare("SELECT config_json FROM site_config WHERE config_key = 'promo_system_enabled'").first(),
   ]);
   return json({

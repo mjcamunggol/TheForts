@@ -5,12 +5,12 @@ import { clientIp, requirePermission } from '../../lib/guard.js';
 import { logStmt } from '../../lib/activity.js';
 import { parseId } from '../../lib/users.js';
 import {
-  PROMO_SPEC, dbValue, isUniqueViolation, parseFields, promoCross, promoOut, REDEEMED_SQL, updateSql,
+  PROMO_SPEC, dbValue, isUniqueViolation, parseFields, promoCross, promoOut, REDEEMED_SQL, HELD_SQL, updateSql,
 } from '../../lib/promoAdmin.js';
 
 const notFound = () => new ApiError(404, 'NOT_FOUND', 'Promo code not found');
 const REDEEMED_MSG = 'This code has been used. Deactivate it instead.';
-const load = (db, id) => db.prepare(`SELECT promo_codes.*, ${REDEEMED_SQL} AS redeemed FROM promo_codes WHERE id = ?`).bind(id).first();
+const load = (db, id) => db.prepare(`SELECT promo_codes.*, ${REDEEMED_SQL} AS redeemed, ${HELD_SQL} AS held_uses FROM promo_codes WHERE id = ?`).bind(id).first();
 
 export async function onRequestPatch(context) {
   const auth = requirePermission(context, 'promos.manage');
@@ -23,7 +23,7 @@ export async function onRequestPatch(context) {
   if (!changed.length) return json({ ok: true });
   if (changed.includes('code') && row.redeemed) throw new ApiError(422, 'PROMO_REDEEMED', 'The code of a used promo cannot be changed.', { field: 'code' });
   if (next.maxUses !== null && next.maxUses < row.current_uses) {
-    throw new ApiError(422, 'VALIDATION', `maxUses cannot be below the ${row.current_uses} uses so far`, { field: 'maxUses' });
+    throw new ApiError(422, 'VALIDATION', `maxUses cannot be below the ${row.current_uses} uses taken so far (bookings on hold included)`, { field: 'maxUses' });
   }
   // The redeemed guard re-checks inside the UPDATE so a redemption landing meanwhile still blocks a rename.
   const guard = changed.includes('code') ? ` AND NOT ${REDEEMED_SQL}` : '';

@@ -99,6 +99,7 @@ test('promo helpers', () => {
   assert.equal(promoSummary({ maxUses: null, validFrom: null, validUntil: null, validDays: null }), 'No limits: this code works any day until you turn it off.');
   assert.equal(promoSummary({ maxUses: null, validFrom: '2026-12-01', validUntil: null, validDays: [3, 0, 9, 1] }), 'This code works for: stays checking in from Dec 1, 2026 · check-in on Monday, Wednesday.');
   assert.equal(usedLabel({ currentUses: 12, maxUses: null }), 'Used 12×'); assert.equal(usedLabel({ currentUses: 40, maxUses: 40 }), 'Used 40 of 40');
+  assert.equal(usedLabel({ currentUses: 3, heldUses: 1, maxUses: 5 }), 'Used 2 of 5 · 1 on hold'); assert.equal(usedLabel({ currentUses: 2, heldUses: 2, maxUses: null }), 'Used 0× · 2 on hold');
 });
 
 test('errorText follows the 403 ruling', () => {

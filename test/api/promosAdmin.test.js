@@ -149,6 +149,9 @@ test('redeemed code: DELETE 409, code change 422, deactivate 200; unredeemed del
   assert.equal((await patch(db, token, { isActive: false }, id)).status, 200);
   const row = (await (await list(db, token)).json()).items.find((p) => p.id === id);
   assert.deepEqual([row.redeemed, row.isActive], [true, false]);
+  assert.equal(row.heldUses, 1, 'the pending booking holds its use');
+  await db.prepare("UPDATE bookings SET status = 'CONFIRMED'").run();
+  assert.equal((await (await list(db, token)).json()).items.find((p) => p.id === id).heldUses, 0);
 });
 
 test('a PENDING booking holding the code blocks rename and delete; CANCELLED/EXPIRED do not', async () => {
