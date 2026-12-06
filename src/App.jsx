@@ -70,7 +70,7 @@ import {
   toDateKey
 } from './utils/dateUtils.js';
 import { api } from './api/client.js';
-import { isSlotFree, bookingRequest, eventDurationHours, remarksFor } from './api/guest.js';
+import { isSlotFree, bookingRequest, eventDurationHours, remarksFor, dayAvailability } from './api/guest.js';
 import { getTurnstileToken } from './api/turnstile.js';
 import { startsTooSoon } from '../functions/lib/leadTime.js';
 import { photoUrl } from '../functions/lib/sitePhotos.js';
@@ -80,6 +80,9 @@ import FortsAIChatbot from './components/FortsAIChatbot.jsx';
 import { FortsBrandLogo, SmartResortImage } from './components/SiteImages.jsx';
 import RoomAddonSelector from './components/RoomAddonSelector.jsx';
 import PromosSection from './components/PromosSection.jsx';
+
+// Names used when a partly booked date only fits some schedules.
+const SCHEDULE_NAMES = { overnight: '22-Hr Overnight', day: 'Day Tour', night: 'Night Tour' };
 
 export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -164,7 +167,7 @@ export default function App() {
   // ==========================================================================
   // CONVERSATIONAL, FRIENDLY 3-STEP BOOKING WIZARD STATE
   // ==========================================================================
-  const [wizardStep, setWizardStep] = useState(1); // 1: Guests & Occasion -> 2: Schedule & Dates -> 3: Room, Extras & Promo
+  const [wizardStep, setWizardStep] = useState(1); // 1: Schedule & Dates -> 2: Occasion & Guests -> 3: Room, Extras & Promo
   const [selectedBookingType, setSelectedBookingType] = useState('resort'); // Only 'resort' | 'events'
   const [resortScheduleMode, setResortScheduleMode] = useState('overnight'); // 'overnight' | 'day' | 'night'
   const [selectedEventPkgId, setSelectedEventPkgId] = useState('event-birthday');
@@ -321,7 +324,7 @@ export default function App() {
       const isBlocked = !isSlotFree(takenBlocks, slot, dateKey.trim(), 1);
       // Dates inside the online lead time render and behave like past dates; the server enforces the same rule.
       const tooSoon = pkg.startTime ? { isPast: startsTooSoon(dateKey.trim(), pkg.startTime) } : {};
-      return { isBlocked, statusLabel: isBlocked ? 'Booked' : null, ...tooSoon };
+      return { isBlocked, statusLabel: isBlocked ? 'Booked' : null, avail: dayAvailability(takenBlocks, dateKey.trim()), ...tooSoon };
     },
     [takenBlocks, getPackageTimeSlot]
   );
@@ -362,9 +365,19 @@ export default function App() {
     [secondMonthYear, selectedPackage, customHolidays, today, getDateBookingStatus]
   );
 
-  const handleDayClick = (dayItem) => {
+  const handleDayClick = (dayItem, asCheckout = false) => {
     if (!dayItem || dayItem.isPast) return;
     setDateLimitNotice('');
+
+    if (dayItem.isBlocked && !asCheckout) {
+      const mode = dayItem.avail?.modes[0];
+      if (selectedBookingType !== 'resort' || !mode) return;
+      const names = dayItem.avail.modes.map((m) => SCHEDULE_NAMES[m]).join(' or ');
+      setResortScheduleMode(mode);
+      setSelectedDates(mode === 'overnight' ? [dayItem.dateKey, addDaysToKey(dayItem.dateKey, 1)] : [dayItem.dateKey]);
+      setDateLimitNotice(`${formatReadableDate(dayItem.dateKey)} is partly booked: only ${names} is free, so we switched your schedule to ${SCHEDULE_NAMES[mode]}.`);
+      return;
+    }
 
     if (!selectedPackage.isOvernightMultiDay) {
       setSelectedDates([dayItem.dateKey]);
@@ -617,7 +630,7 @@ export default function App() {
     // Add the room as an extra; if the package already includes it, it simply shows as included.
     setAddedRooms((prev) => (prev.includes(room.id) ? prev : [...prev, room.id]));
 
-    setWizardStep(2);
+    setWizardStep(1);
     document.getElementById('booking-calendar')?.scrollIntoView({ behavior: 'smooth' });
   };
 
@@ -783,6 +796,9 @@ export default function App() {
               return true;
             })();
 
+          const partly = dayItem.avail?.state === 'partial';
+          const switchable = dayItem.isBlocked && partly && selectedBookingType === 'resort';
+
           return (
             <div key={dayItem.dateKey} className="relative h-10 flex items-center justify-center">
               {isSelected && !isSingleSelection && (
@@ -795,10 +811,12 @@ export default function App() {
 
               <button
                 type="button"
-                disabled={dayItem.isPast || (dayItem.isBlocked && !canSelectAsCheckout)}
-                onClick={() => handleDayClick(dayItem)}
+                disabled={dayItem.isPast || (dayItem.isBlocked && !canSelectAsCheckout && !switchable)}
+                onClick={() => handleDayClick(dayItem, canSelectAsCheckout)}
                 title={
-                  dayItem.isBlocked && !canSelectAsCheckout
+                  partly && !dayItem.isPast
+                    ? `Partly booked: ${dayItem.avail.modes.map((m) => SCHEDULE_NAMES[m]).join(' or ')} still free`
+                    : dayItem.isBlocked && !canSelectAsCheckout
                     ? `${dayItem.statusLabel} (Unavailable)`
                     : dayItem.holidayName
                     ? `${dayItem.holidayName} (Holiday Rate)`
@@ -807,6 +825,8 @@ export default function App() {
                 className={`relative z-10 w-9 h-9 rounded-full flex items-center justify-center text-xs sm:text-sm transition-all select-none ${
                   dayItem.isPast
                     ? 'text-slate-300 line-through cursor-not-allowed'
+                    : switchable && !isStart && !isEnd && !canSelectAsCheckout
+                    ? 'bg-amber-50 text-amber-700 font-semibold cursor-pointer hover:border hover:border-amber-400'
                     : dayItem.isBlocked && !isStart && !isEnd && !canSelectAsCheckout
                     ? 'bg-rose-50 text-rose-300 line-through cursor-not-allowed'
                     : isStart || isEnd
@@ -817,6 +837,9 @@ export default function App() {
                 }`}
               >
                 {dayItem.day}
+                {partly && !dayItem.isPast && !isStart && !isEnd && (
+                  <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-amber-500" aria-hidden="true" />
+                )}
               </button>
             </div>
           );
@@ -1007,8 +1030,8 @@ export default function App() {
               Plan Your Riverside Stay
             </h2>
             <p className="mt-2 text-slate-600 text-sm sm:text-base">
-              Tell us how many guests are coming—we’ll automatically match the right package and
-              room tier for your group.
+              Check which dates are free first, then tell us how many guests are coming—we’ll
+              automatically match the right package and rooms for your group.
             </p>
           </div>
 
@@ -1017,14 +1040,7 @@ export default function App() {
             {[
               {
                 num: 1,
-                title: '1. Occasion & Guests',
-                summary: `${
-                  selectedBookingType === 'events' ? 'Events Venue' : 'Private Resort'
-                } • ${guestCount} Pax`
-              },
-              {
-                num: 2,
-                title: '2. Schedule & Dates',
+                title: '1. Schedule & Dates',
                 summary: checkInDateKey
                   ? `${formatReadableDate(checkInDateKey)}${
                       selectedPackage.isOvernightMultiDay
@@ -1032,6 +1048,13 @@ export default function App() {
                         : ''
                     }`
                   : 'Pick travel dates'
+              },
+              {
+                num: 2,
+                title: '2. Occasion & Guests',
+                summary: `${
+                  selectedBookingType === 'events' ? 'Events Venue' : 'Private Resort'
+                } • ${guestCount} Pax`
               },
               {
                 num: 3,
@@ -1075,8 +1098,8 @@ export default function App() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* LEFT 7 COLUMNS: CALM ONE-FOCUS-AT-A-TIME STEP CARD */}
             <div className="lg:col-span-7 bg-[#FAF8F5] rounded-3xl border border-[#E6DBC8] p-6 sm:p-8 shadow-2xs">
-              {/* --- STEP 1: OCCASION (2 TYPES ONLY) & GUEST COUNT --- */}
-              {wizardStep === 1 && (
+              {/* --- STEP 2: OCCASION (2 TYPES ONLY) & GUEST COUNT --- */}
+              {wizardStep === 2 && (
                 <div className="space-y-6 animate-step-enter">
                   <div>
                     <h3 className="text-xl sm:text-2xl font-brand-serif font-bold text-[#0B3553]">
@@ -1202,21 +1225,46 @@ export default function App() {
                     )}
                   </div>
 
-                  <div className="flex justify-end">
+                  {checkInDateKey && !priceBreakdown.available && (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-wrap items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span className="flex-1 min-w-[180px]">
+                        {formatReadableDate(checkInDateKey)} is not free for{' '}
+                        {selectedBookingType === 'events' ? 'an event' : 'this schedule'}. Please choose another date.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setWizardStep(1)}
+                        className="font-bold text-[#1D5B8C] underline cursor-pointer"
+                      >
+                        Choose another date
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-3">
                     <button
                       type="button"
-                      onClick={() => setWizardStep(2)}
-                      className="px-6 py-3.5 rounded-xl bg-[#0B3553] hover:bg-[#16486B] text-white text-sm font-bold flex items-center gap-2 cursor-pointer"
+                      onClick={() => setWizardStep(1)}
+                      className="px-4 py-3 rounded-xl bg-white border border-[#E6DBC8] text-xs sm:text-sm font-bold text-[#0B3553] flex items-center gap-1.5 cursor-pointer"
                     >
-                      Continue to Dates &amp; Schedule
+                      <ArrowLeft className="w-4 h-4" />
+                      Back
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep(3)}
+                      className="px-6 py-3.5 rounded-xl bg-[#0B3553] hover:bg-[#16486B] text-white text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer"
+                    >
+                      Continue to Room &amp; Extras
                       <ArrowRight className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* --- STEP 2: SCHEDULE PILLS & CLEAN 2-MONTH CALENDAR --- */}
-              {wizardStep === 2 && (
+              {/* --- STEP 1: SCHEDULE PILLS & CLEAN 2-MONTH CALENDAR --- */}
+              {wizardStep === 1 && (
                 <div className="space-y-6 animate-step-enter">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
@@ -1403,23 +1451,21 @@ export default function App() {
                         {renderCleanMonthGrid(secondMonthCells)}
                       </div>
                     </div>
+
+                    <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap gap-x-5 gap-y-1.5 text-[11px] text-slate-500">
+                      <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full border border-slate-300 bg-white" />Available</span>
+                      <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-400" />Partly booked (tap to see what’s free)</span>
+                      <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-rose-200" />Fully booked</span>
+                    </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex justify-end">
                     <button
                       type="button"
-                      onClick={() => setWizardStep(1)}
-                      className="px-4 py-3 rounded-xl bg-white border border-[#E6DBC8] text-xs sm:text-sm font-bold text-[#0B3553] flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <ArrowLeft className="w-4 h-4" />
-                      Back
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setWizardStep(3)}
+                      onClick={() => setWizardStep(2)}
                       className="px-6 py-3.5 rounded-xl bg-[#0B3553] hover:bg-[#16486B] text-white text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer"
                     >
-                      Continue to Room &amp; Extras
+                      Continue to Occasion &amp; Guests
                       <ArrowRight className="w-4 h-4" />
                     </button>
                   </div>
@@ -1954,7 +2000,7 @@ export default function App() {
                         setResortScheduleMode('overnight');
                         setGuestCount(pkg.maxPax);
                       }
-                      setWizardStep(2);
+                      setWizardStep(1);
                       document
                         .getElementById('booking-calendar')
                         ?.scrollIntoView({ behavior: 'smooth' });

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   statusLabel, toTrackerBooking, isSlotFree, bookingRequest, eventDurationHours,
-  remarksFor, trackerCodeFromSearch, compressToLimit
+  remarksFor, trackerCodeFromSearch, compressToLimit, dayAvailability
 } from '../../src/api/guest.js';
 
 test('statusLabel', () => {
@@ -63,6 +63,15 @@ test('bookingRequest', () => {
   assert.equal('roomTierLevel' in r, false);
   assert.equal('promoCode' in r, false);
   assert.deepEqual(r.extras, { rooms: ['room-vista'], addons: { charcoal: 2 }, extendedHours: 1 });
+});
+
+test('dayAvailability: free, partly booked (with what is left) or fully booked', () => {
+  assert.deepEqual(dayAvailability(new Set(), '2026-12-05'), { state: 'free', modes: ['overnight', 'day', 'night'] });
+  // A day tour that morning leaves the night free (overnight starts 2 PM so it stays free too).
+  assert.deepEqual(dayAvailability(new Set(['2026-12-05:AM']), '2026-12-05'), { state: 'partial', modes: ['overnight', 'night'] });
+  // Last night's overnight runs into this morning: only the night tour is left.
+  assert.deepEqual(dayAvailability(new Set(['2026-12-05:AM', '2026-12-05:PM']), '2026-12-05'), { state: 'partial', modes: ['night'] });
+  assert.deepEqual(dayAvailability(new Set(['2026-12-05:AM', '2026-12-05:PM', '2026-12-05:NT']), '2026-12-05'), { state: 'full', modes: [] });
 });
 
 test('eventDurationHours', () => {

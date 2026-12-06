@@ -35,6 +35,13 @@ export function toTrackerBooking(t) {
 export const isSlotFree = (taken, timeSlot, checkInDate, nights = 1) =>
   !slotKeysFor(timeSlot, checkInDate, nights).some((k) => taken.has(k));
 
+// Whole-day view for the calendar before the guest picks an occasion: which resort schedules are still free.
+const RESORT_MODES = ['overnight', 'day', 'night'];
+export function dayAvailability(taken, date) {
+  const modes = RESORT_MODES.filter((m) => isSlotFree(taken, m, date));
+  return { state: modes.length === RESORT_MODES.length ? 'free' : modes.length ? 'partial' : 'full', modes };
+}
+
 export function bookingRequest(sel) {
   // Event inquiries carry only their duration: no resort extras, no promo (server prices them).
   const extras = sel.isEvent
