@@ -13,11 +13,11 @@ const at = (x, isEnd) => {
   return `${c} * (${col} + 6px) + ${x - c} * ${col}`;
 };
 
-// days: [{date, refs}], bookings: {ref: item} straight from GET /api/calendar.
-export default function MonthCalendar({ month, onMonth, days, bookings, selected, onSelect, today }) {
+// days: [{date, refs}], bookings: {ref: item} straight from GET /api/calendar. ref: the root box (its height sizes the To-do list).
+export default function MonthCalendar({ month, onMonth, days, bookings, selected, onSelect, today, ref }) {
   const count = Object.fromEntries(days.map((d) => [d.date, d.refs.length]));
   return (
-    <div className="flex-[999_1_460px] min-w-0 flex flex-col gap-3">
+    <div ref={ref} className="flex-[999_1_460px] min-w-0 flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <button type="button" aria-label="Previous month" onClick={() => onMonth(shiftMonth(month, -1))} className="w-9 h-9 rounded-[10px] border border-[#E6DBC8] bg-[#FAF8F5] text-[#0B3553] flex items-center justify-center cursor-pointer">

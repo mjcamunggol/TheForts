@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { api } from '../../api/client.js';
 import { errorText, manilaDate, manilaMonth } from '../lib/portal.js';
 import { formatPHP } from '../../utils/dateUtils.js';
@@ -31,13 +31,16 @@ function Pill({ b }) {
   return <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${k.pill}`}>{k.label}</span>;
 }
 
-function TodoPanel({ items, onPick }) {
+// height: the calendar's height (null without a calendar); only the list of items scrolls inside it.
+function TodoPanel({ items, onPick, height, sameRow, ref }) {
   return (
-    <aside aria-label="Pending bookings to do" className={`${panel} flex-[1_1_220px] min-w-52 sm:max-w-64 p-3.5 gap-2`}>
+    <aside ref={ref} aria-label="Pending bookings to do" style={height ? { [sameRow ? 'height' : 'maxHeight']: height } : undefined}
+      className={`${panel} flex-[1_1_220px] min-w-52 sm:max-w-64 p-3.5 gap-2`}>
       <span className="flex justify-between items-center">
         <span className={eyebrow}>To do · Pending</span>
         <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#0B3553] text-white">{items.length} open</span>
       </span>
+      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2">
       {items.map((b) => (
         <button key={b.reference} type="button" onClick={() => onPick(b)}
           className={`block w-full text-left p-2.5 rounded-xl bg-white cursor-pointer ${b.urgent ? 'border-[1.5px] border-[#C8AD7F]' : 'border border-[#E6DBC8]'}`}>
@@ -54,6 +57,7 @@ function TodoPanel({ items, onPick }) {
         </button>
       ))}
       {items.length === 0 && <p className="text-xs text-slate-500">Nothing pending right now.</p>}
+      </div>
       <p className="text-[11px] text-slate-500">Reservations waiting for a deposit, event inquiries waiting for a price, and stays past check-out to mark completed. Click a stay to open it, or any other item to jump to its date.</p>
     </aside>
   );
@@ -69,7 +73,7 @@ function money(b) {
 
 function DayPanel({ day, refs, bookings, onOpen }) {
   return (
-    <aside aria-label="Bookings on the selected day" className={`${panel} flex-[1_1_280px] min-w-64 sm:max-w-80 p-4 gap-2.5`}>
+    <aside aria-label="Bookings on the selected day" className={`${panel} p-4 gap-2.5`}>
       <p className={eyebrow}>{day ? longDate(day) : 'Pick a day'}</p>
       {day && refs.length === 0 && <p className="text-[13px] text-slate-500">No bookings on this day.</p>}
       {refs.map((r) => {
@@ -156,6 +160,9 @@ export default function ReservationsTab({ session, onSignedOut, flash, onTotal }
   const [openRef, setOpenRef] = useState('');
   const [reload, setReload] = useState(0);
   const [creating, setCreating] = useState(false);
+  const calRef = useRef(null);
+  const todoRef = useRef(null);
+  const [todoFit, setTodoFit] = useState({ height: null, sameRow: false });
 
   const fail = (res) => {
     if (res.status === 401) onSignedOut(true);
@@ -196,6 +203,17 @@ export default function ReservationsTab({ session, onSignedOut, flash, onTotal }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [month, calendarOn, reload]);
 
+  // The To-do list is as tall as the calendar: fixed beside it, capped when the panels stack on a phone.
+  useEffect(() => {
+    const cal = calRef.current;
+    if (!cal) return undefined;
+    const fit = () => setTodoFit({ height: cal.offsetHeight, sameRow: todoRef.current?.offsetTop === cal.offsetTop });
+    const ro = new ResizeObserver(fit);
+    ro.observe(cal);
+    window.addEventListener('resize', fit);
+    return () => { ro.disconnect(); window.removeEventListener('resize', fit); };
+  }, [calendarOn]);
+
   const set = (patch) => setFilters((f) => ({ ...f, ...patch, page: 1 }));
   const items = list ? list.items : [];
   const dayRefs = (cal.days.find((d) => d.date === day) || { refs: [] }).refs;
@@ -209,12 +227,17 @@ export default function ReservationsTab({ session, onSignedOut, flash, onTotal }
   return (
     <div className="space-y-5">
     <section aria-label="Month calendar" className="bg-white rounded-3xl border border-[#E6DBC8] p-5 flex flex-wrap gap-5 items-start shadow-2xs">
-      <TodoPanel items={todoOf(pending)} onPick={pick} />
+      <TodoPanel ref={todoRef} items={todoOf(pending)} onPick={pick} height={calendarOn ? todoFit.height : null} sameRow={todoFit.sameRow} />
       {calendarOn && (
         <>
-          <MonthCalendar month={month} onMonth={(m) => { setMonth(m); setDay(''); }} days={cal.days} bookings={cal.bookings}
+          <MonthCalendar ref={calRef} month={month} onMonth={(m) => { setMonth(m); setDay(''); }} days={cal.days} bookings={cal.bookings}
             selected={day} onSelect={setDay} today={manilaDate()} />
-          <DayPanel day={day} refs={dayRefs} bookings={cal.bookings} onOpen={setOpenRef} />
+          <div className="flex-[1_1_280px] min-w-64 sm:max-w-80 flex flex-col gap-3">
+            {can('bookings.create') && (
+              <button type="button" onClick={() => setCreating(true)} className="w-full px-4 py-3 rounded-xl bg-[#0B3553] text-white text-sm font-bold cursor-pointer">+ New booking</button>
+            )}
+            <DayPanel day={day} refs={dayRefs} bookings={cal.bookings} onOpen={setOpenRef} />
+          </div>
         </>
       )}
     </section>
@@ -224,7 +247,7 @@ export default function ReservationsTab({ session, onSignedOut, flash, onTotal }
           <h2 className="text-xl font-brand-serif font-bold text-[#0B3553]">Live Reservations &amp; Event Inquiries</h2>
           <p className="text-xs text-slate-500">Open a booking to confirm, cancel or record payments.</p>
         </div>
-        {can('bookings.create') && (
+        {can('bookings.create') && !calendarOn && (
           <button type="button" onClick={() => setCreating(true)} className="px-4 py-2.5 rounded-xl bg-[#0B3553] text-white text-xs sm:text-sm font-bold cursor-pointer">+ New booking</button>
         )}
       </div>
