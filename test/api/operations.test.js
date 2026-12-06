@@ -149,3 +149,14 @@ test('arrivals posCatalog only with pos.add', async () => {
   const without = await (await get(db, env, await staffCookie(db, ['operations.view'], 'staff2'))).json();
   assert.ok(!('posCatalog' in without));
 });
+
+test('arrivals says which bookings already have LPG, so the gate list can hide it', async () => {
+  const db = createTestDb();
+  const env = bookingEnv(db);
+  const withLpg = await seedBooking(db, env, on('2026-12-10'));
+  const without = await seedBooking(db, env, on('2026-12-11'));
+  await db.prepare('UPDATE bookings SET extras_json = ? WHERE id = ?').bind('{"addons":{"lpg-cooking":1}}', withLpg.id).run();
+  const out = await (await get(db, env, await staffCookie(db, ['operations.view', 'pos.add']))).json();
+  const by = Object.fromEntries(out.items.map((i) => [i.reference, i.lpgBooked]));
+  assert.deepEqual(by, { [withLpg.reference]: true, [without.reference]: false });
+});

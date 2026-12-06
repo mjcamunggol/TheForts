@@ -4,6 +4,11 @@ import { v } from './validate.js';
 
 export const LPG_KEY = 'lpg-cooking';
 export const MATTRESS_KEYS = { single: 'mattress-single', double: 'mattress-double' };
+
+// The booking already pays for LPG (picked online, or the pre-Part B includeGas flag), so the gate must not sell it again.
+export function lpgBooked(extrasJson) {
+  try { const x = JSON.parse(extrasJson) ?? {}; return Boolean(x.includeGas) || x.addons?.[LPG_KEY] > 0; } catch { return false; }
+}
 const KEY_RE = /^[a-z0-9-]{1,40}$/;
 const bad = (message, field = 'value') => new ApiError(422, 'VALIDATION', message, { field });
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);

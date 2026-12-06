@@ -240,7 +240,7 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
                 {cardError && cardError.ref === b.reference && (cardError.where === 'card' || payFor !== b.reference) && <div role="alert" className={noticeCls}>{cardError.text}</div>}
 
                 {can('pos.add') && b.status === 'CONFIRMED' && posCatalog.length > 0 && (
-                  <WalkInAddons catalog={posCatalog} lines={cart[b.reference] || {}} busy={busy}
+                  <WalkInAddons catalog={b.lpgBooked ? posCatalog.filter((i) => i.itemKey !== 'lpg-cooking') : posCatalog} lines={cart[b.reference] || {}} busy={busy}
                     onSet={(key, qty) => setLine(b.reference, key, qty)} onSave={() => saveCart(b.reference)}
                     onClear={() => setCart((c) => { const next = { ...c }; delete next[b.reference]; return next; })} />
                 )}

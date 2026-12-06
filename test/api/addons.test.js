@@ -123,3 +123,15 @@ test('Idempotency-Key: a retry returns the first sale once; a new key adds again
   assert.equal((await clash.json()).error.code, 'IDEMPOTENCY_CONFLICT');
   assert.equal((await addKey(b.reference, 'bad key!')).status, 422);
 });
+
+test('LPG already in the booking cannot be sold again at the gate; other items still sell', async () => {
+  for (const extras of ['{"addons":{"lpg-cooking":1}}', '{"includeGas":true}']) {
+    const { db, env, b, cookies } = await setup();
+    await db.prepare('UPDATE bookings SET extras_json = ? WHERE id = ?').bind(extras, b.id).run();
+    const res = await add(env, cookies, b.reference, { itemKey: 'lpg-cooking', qty: 1 });
+    assert.equal(res.status, 409);
+    assert.equal((await res.json()).error.code, 'ALREADY_BOOKED');
+    assert.equal((await row(db, b.id)).onsite_addons_total, 0);
+    assert.equal((await add(env, cookies, b.reference, { itemKey: 'charcoal', qty: 1 })).status, 201);
+  }
+});

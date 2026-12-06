@@ -10,7 +10,7 @@ import { recomputePaidStmts } from '../../../lib/money.js';
 import { bookingOr404 } from '../../../lib/bookingView.js';
 import { addonOut } from '../../../lib/operations.js';
 import { IDEMPOTENCY_RE, totalsOut } from '../../../lib/payments.js';
-import { parseAddons, walkInItems } from '../../../lib/addons.js';
+import { LPG_KEY, lpgBooked, parseAddons, walkInItems } from '../../../lib/addons.js';
 
 const TOTALS_SQL = 'SELECT amount_paid, payment_status, final_price + onsite_addons_total - amount_paid AS outstanding FROM bookings WHERE id = ?';
 
@@ -35,6 +35,7 @@ export async function onRequestPost(context) {
   const raw = await db.prepare("SELECT config_json FROM site_config WHERE config_key = 'addons'").first('config_json');
   const item = walkInItems(parseAddons(raw)).find((c) => c.itemKey === itemKey);
   if (!item) throw new ApiError(422, 'UNKNOWN_ITEM', 'Unknown item', { field: 'itemKey' });
+  if (item.itemKey === LPG_KEY && lpgBooked(b.extras_json)) throw new ApiError(409, 'ALREADY_BOOKED', 'Kitchen LPG is already part of this booking.', { field: 'itemKey' });
 
   const now = clock.now().toISOString();
   const lineTotal = item.unitPrice * qty;

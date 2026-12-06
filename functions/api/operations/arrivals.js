@@ -9,7 +9,7 @@ import { overdueSql } from '../../lib/expiry.js';
 import { bookingOut } from '../../lib/bookingView.js';
 import { admissionOut } from '../../lib/gate.js';
 import { ADDONS_SQL, addonOut, checklistOut } from '../../lib/operations.js';
-import { parseAddons, walkInItems } from '../../lib/addons.js';
+import { lpgBooked, parseAddons, walkInItems } from '../../lib/addons.js';
 
 export async function onRequestGet(context) {
   const auth = requirePermission(context, 'operations.view');
@@ -48,6 +48,7 @@ export async function onRequestGet(context) {
       checklist: checklistOut(r.turnover_checklist_json),
       admission: r.admission_id ? admissionOut(r) : null,
       addons: byBooking.get(r.id) ?? [],
+      lpgBooked: lpgBooked(r.extras_json),
     })),
   });
 }
