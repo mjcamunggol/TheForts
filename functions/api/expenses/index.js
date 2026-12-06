@@ -22,11 +22,13 @@ export async function onRequestGet(context) {
   const from = q.get('from');
   const to = q.get('to');
   for (const [k, d] of [['from', from], ['to', to]]) if (d !== null && !isDateKey(d)) throw invalid(k, 'must be a date like 2026-12-05');
+  const category = q.get('category');
+  if (category !== null && (!category || category.length > 60)) throw invalid('category', 'must be a category name');
   const page = intParam(q, 'page', 1, 100_000);
   const pageSize = intParam(q, 'pageSize', 50, 200);
-  const where = [from && 'expense_date >= ?', to && 'expense_date <= ?'].filter(Boolean);
+  const where = [from && 'expense_date >= ?', to && 'expense_date <= ?', category && 'category = ?'].filter(Boolean);
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
-  const args = [from, to].filter(Boolean);
+  const args = [from, to, category].filter(Boolean);
   const [count, rows] = await Promise.all([
     db.prepare(`SELECT COUNT(*) AS n FROM expenses ${w}`).bind(...args).first(),
     db.prepare(`SELECT * FROM expenses ${w} ORDER BY expense_date DESC, id DESC LIMIT ? OFFSET ?`).bind(...args, pageSize, (page - 1) * pageSize).all(),

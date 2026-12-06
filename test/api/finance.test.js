@@ -5,6 +5,7 @@ import { createTestDb } from '../helpers/d1.js';
 import { countStatements } from '../helpers/countDb.js';
 import { call, staffCookie } from '../helpers/api.js';
 import { bookingEnv, fixedClock, seedBooking } from '../helpers/booking.js';
+import { addDays } from '../../functions/lib/dates.js';
 
 let restore = () => {};
 afterEach(() => restore());
@@ -17,9 +18,9 @@ async function setup(perms = ['analytics.finance'], now = '2026-12-06T02:00:00.0
 const GET = ({ env, cookies }, qs = '') => call(get, { path: `/api/analytics/finance${qs}`, method: 'GET', env, cookies });
 const row = (db, id) => db.prepare('SELECT final_price, upgrade_amount, onsite_addons_total FROM bookings WHERE id = ?').bind(id).first();
 // Past dates are not bookable, so book a free future day, then move the check-in date back.
-let day = 3;
+let day = 0;
 async function seed(s, checkInDate, status = 'CONFIRMED', extra = {}) {
-  const b = await seedBooking(s.db, s.env, { status, body: { checkInDate: `2026-12-${String((day += 4)).padStart(2, '0')}`, nights: 1, guestCount: 4, ...extra } });
+  const b = await seedBooking(s.db, s.env, { status, body: { checkInDate: addDays('2026-12-03', (day += 4)), nights: 1, guestCount: 4, ...extra } });
   await s.db.prepare('UPDATE bookings SET check_in_date = ? WHERE id = ?').bind(checkInDate, b.id).run();
   return b;
 }
@@ -45,6 +46,20 @@ test('system month sums confirmed bookings by check-in month', async () => {
   assert.deepEqual(m.packages.map((p) => p.packageId).sort(), ['day-tour', 'overnight-family']);
   assert.equal(m.packages.find((p) => p.packageId === 'day-tour').revenue, rb.final_price);
   assert.ok(m.packages.every((p) => p.name && p.bookings === 1));
+});
+
+test('each package carries its detail figures for the pop-up', async () => {
+  const s = await setup();
+  const a = await seed(s, '2026-11-10', 'CONFIRMED', { packageId: 'day-tour', guestCount: 4 });
+  const b = await seed(s, '2026-11-12', 'CONFIRMED', { packageId: 'day-tour', guestCount: 6 });
+  await s.db.prepare("UPDATE bookings SET promo_code = 'SAVE10', discount_amount = 500, upgrade_amount = 1500, onsite_addons_total = 75 WHERE id = ?").bind(a.id).run();
+  await s.db.prepare('UPDATE bookings SET onsite_addons_total = 25 WHERE id = ?').bind(b.id).run();
+  const [m] = (await (await GET(s, '?from=2026-11&to=2026-11')).json()).months;
+  const p = m.packages.find((x) => x.packageId === 'day-tour');
+  assert.deepEqual(
+    { promoBookings: p.promoBookings, discount: p.discount, promoCodes: p.promoCodes, guests: p.guests, nights: p.nights, extraRooms: p.extraRooms, pos: p.pos },
+    { promoBookings: 1, discount: 500, promoCodes: ['SAVE10'], guests: 10, nights: 2, extraRooms: 1500, pos: 100 },
+  );
 });
 
 test('expenses land in their expense_date month', async () => {

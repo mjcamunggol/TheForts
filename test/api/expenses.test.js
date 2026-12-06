@@ -113,3 +113,14 @@ test('GET filters by from/to and pages', async () => {
   assert.equal((await GET(s, '?pageSize=201')).status, 422);
   assert.equal((await GET(s, '?from=bad')).status, 422);
 });
+
+test('GET filters by category within a date range', async () => {
+  const s = await setup();
+  for (const b of [ok({ category: 'Water', amount: 100 }), ok({ category: 'Staff', amount: 900 }), ok({ category: 'Water', expenseDate: '2026-11-30' })]) {
+    assert.equal((await POST(s, b)).status, 201);
+  }
+  const body = await (await GET(s, '?from=2026-12-01&to=2026-12-31&category=Water')).json();
+  assert.deepEqual(body.items.map((e) => [e.category, e.amount]), [['Water', 100]]);
+  assert.equal(body.total, 1);
+  assert.equal((await GET(s, '?category=' + 'x'.repeat(61))).status, 422);
+});

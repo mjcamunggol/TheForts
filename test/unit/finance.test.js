@@ -42,7 +42,7 @@ test('packages merge across months', () => {
     hand('2025-02', { packages: [{ packageId: 'a', name: 'A', bookings: 2, revenue: null }] }),
     sys('2025-03', { packages: [{ packageId: 'b', name: 'B', bookings: 1, revenue: 50 }] }),
   ]);
-  assert.deepEqual(s.packages, [{ name: 'B', bookings: 6, revenue: 550 }, { name: 'A', bookings: 3, revenue: null }]);
+  assert.deepEqual(s.packages.map(({ name, bookings, revenue }) => ({ name, bookings, revenue })), [{ name: 'B', bookings: 6, revenue: 550 }, { name: 'A', bookings: 3, revenue: null }]);
 });
 
 test('expense categories merge across months; hand-entered months count as one total', () => {
@@ -53,6 +53,20 @@ test('expense categories merge across months; hand-entered months count as one t
   ]);
   assert.deepEqual(s.expenseCategories, [{ category: 'Water', count: 3, total: 700 }, { category: 'Staff', count: 1, total: 500 }]);
   assert.equal(s.handExpenses, 3000);
+});
+
+test('package details add up across months; hand-entered bookings are counted apart', () => {
+  const d = (o) => ({ promoBookings: 0, discount: 0, promoCodes: [], guests: 0, nights: 0, extraRooms: 0, pos: 0, ...o });
+  const s = summarize([
+    sys('2025-01', { packages: [{ packageId: 'a', name: 'A', bookings: 2, revenue: 200, ...d({ promoBookings: 1, discount: 50, promoCodes: ['X'], guests: 9, nights: 2, extraRooms: 1500, pos: 40 }) }] }),
+    hand('2025-02', { packages: [{ packageId: 'a', name: 'A', bookings: 3, revenue: null }] }),
+    sys('2025-03', { packages: [{ packageId: 'a', name: 'A', bookings: 1, revenue: 100, ...d({ promoBookings: 1, discount: 20, promoCodes: ['X', 'Y'], guests: 4, nights: 1 }) }] }),
+  ]);
+  const [a] = s.packages;
+  assert.deepEqual(
+    { bookings: a.bookings, handBookings: a.handBookings, sysRevenue: a.sysRevenue, promoBookings: a.promoBookings, discount: a.discount, promoCodes: a.promoCodes, guests: a.guests, nights: a.nights, extraRooms: a.extraRooms, pos: a.pos },
+    { bookings: 6, handBookings: 3, sysRevenue: 300, promoBookings: 2, discount: 70, promoCodes: ['X', 'Y'], guests: 13, nights: 3, extraRooms: 1500, pos: 40 },
+  );
 });
 
 test('bars', () => {

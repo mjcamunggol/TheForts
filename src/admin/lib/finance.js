@@ -24,9 +24,19 @@ export function summarize(months) {
   const merged = new Map();
   for (const m of months) {
     for (const p of m.packages) {
-      const cur = merged.get(p.packageId) || { name: p.name, bookings: 0, revenue: 0 };
+      const cur = merged.get(p.packageId) || {
+        packageId: p.packageId, name: p.name, bookings: 0, revenue: 0, handBookings: 0, sysRevenue: 0,
+        promoBookings: 0, discount: 0, promoCodes: [], guests: 0, nights: 0, extraRooms: 0, pos: 0,
+      };
       cur.bookings += p.bookings;
       cur.revenue = cur.revenue === null || p.revenue === null ? null : cur.revenue + p.revenue;
+      // Pop-up details: hand-entered months only have a booking count.
+      if (m.source === 'hand') cur.handBookings += p.bookings;
+      else {
+        cur.sysRevenue += p.revenue ?? 0;
+        for (const k of ['promoBookings', 'discount', 'guests', 'nights', 'extraRooms', 'pos']) cur[k] += p[k] ?? 0;
+        cur.promoCodes = [...new Set([...cur.promoCodes, ...(p.promoCodes ?? [])])].sort();
+      }
       merged.set(p.packageId, cur);
     }
   }

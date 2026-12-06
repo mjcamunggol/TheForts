@@ -24,7 +24,9 @@ export async function financeReport(db, { from, to }) {
   const [bp, ex, pm, pp, yr] = await db.batch([
     db.prepare(
       `SELECT substr(b.check_in_date, 1, 7) AS month, b.package_id, p.name, COUNT(*) AS n, SUM(b.final_price) AS revenue,
-              SUM(b.upgrade_amount) AS upgrades, SUM(b.onsite_addons_total) AS pos
+              SUM(b.upgrade_amount) AS upgrades, SUM(b.onsite_addons_total) AS pos,
+              SUM(CASE WHEN b.promo_code IS NOT NULL AND b.promo_code <> '' THEN 1 ELSE 0 END) AS promos, SUM(b.discount_amount) AS discount,
+              group_concat(DISTINCT b.promo_code) AS codes, SUM(b.guest_count) AS guests, SUM(b.nights) AS nights
          FROM bookings b JOIN packages p ON p.id = b.package_id
         WHERE b.status = 'CONFIRMED' AND b.check_in_date BETWEEN ? AND ? GROUP BY month, b.package_id ORDER BY p.sort_order, p.id`
     ).bind(lo, hi),
@@ -80,7 +82,11 @@ export async function financeReport(db, { from, to }) {
         month, source: 'system', revenue: b?.revenue ?? 0, upgrades: b?.upgrades ?? 0, pos: b?.pos ?? 0, expenses: e?.total ?? 0, expenseCount: e?.n ?? 0,
         expenseCategories: e?.categories ?? [],
         bookings: b?.n ?? 0, ignoredBookings: 0,
-        packages: bp.results.filter((x) => x.month === month).map((x) => ({ packageId: x.package_id, name: x.name, bookings: x.n, revenue: x.revenue })),
+        packages: bp.results.filter((x) => x.month === month).map((x) => ({
+          packageId: x.package_id, name: x.name, bookings: x.n, revenue: x.revenue,
+          promoBookings: x.promos, discount: x.discount, promoCodes: x.codes ? x.codes.split(',').sort() : [],
+          guests: x.guests, nights: x.nights, extraRooms: x.upgrades, pos: x.pos,
+        })),
       });
     }
   }

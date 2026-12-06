@@ -5,6 +5,7 @@ import { api } from '../../api/client.js';
 import { errorText, manilaMonth } from '../lib/portal.js';
 import { formatPHP } from '../../utils/dateUtils.js';
 import { allTimeRange, yearRange, roundToMonths, monthsIn, summarize, bars, reportHeading } from '../lib/finance.js';
+import AnalyticsDetail from '../AnalyticsDetail.jsx';
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -16,6 +17,8 @@ const spanName = (ms) => {
   if (a === z) return monthName(a);
   return a.slice(0, 4) === z.slice(0, 4) ? `${SHORT[Number(a.slice(5, 7)) - 1]}–${monthName(z)}` : `${monthName(a)}–${monthName(z)}`;
 };
+// Last day of a 'YYYY-MM' month as 'YYYY-MM-DD'.
+const monthEnd = (ym) => `${ym}-${String(new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate()).padStart(2, '0')}`;
 const manilaToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
 const pill = (on) =>
   `px-3.5 py-2 rounded-full text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 border ${
@@ -62,6 +65,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
   const [lastYear, setLastYear] = useState(thisYear);
   const [dates, setDates] = useState({ from: '', to: '' });
   const [selMonth, setSelMonth] = useState(null);
+  const [detail, setDetail] = useState(null); // pop-up: { kind: 'package' | 'expense', row }
   const [busy, setBusy] = useState('');
   const [categories, setCategories] = useState([]);
   const [expError, setExpError] = useState('');
@@ -118,6 +122,9 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
   const rangeName = !barList.length ? '' : barList.length === 1 ? monthName(barList[0].month) : `${monthName(barList[0].month)} – ${monthName(barList[barList.length - 1].month)}`;
   const heading = reportHeading(view, selected?.month, barList.map((b) => b.month));
   const period = selected ? fullMonth(selected.month) : rangeName; // the breakdowns follow the clicked month
+  const periodFrom = shown.length ? `${shown[0].month}-01` : '';
+  const periodTo = shown.length ? monthEnd(shown[shown.length - 1].month) : '';
+  const closeDetail = useCallback(() => setDetail(null), []);
 
   const pick = (v) => { setView(v); setSelMonth(null); };
   const years = (report?.years || []).filter((y) => y <= thisYear);
@@ -415,10 +422,10 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
             </div>
 
             {/* Revenue and Expense Breakdowns + Expense Logger */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <div className="lg:col-span-6 bg-white rounded-3xl border border-[#E6DBC8] p-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="bg-white rounded-3xl border border-[#E6DBC8] p-6">
                 <h3 className="text-base font-bold text-[#0B3553] mb-3">
-                  Revenue Breakdown by Resort Package{period && ` (${period})`}
+                  Revenue by Package{period && ` (${period})`}
                 </h3>
                 {sum.packages.length === 0 ? (
                   <p className="text-xs text-slate-500">No confirmed bookings in this period.</p>
@@ -427,15 +434,15 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                     <thead>
                       <tr className="border-b border-slate-200 text-slate-500">
                         <th className="py-2">Package</th>
-                        <th className="py-2">Bookings</th>
                         <th className="py-2 text-right">Revenue</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {sum.packages.map((row) => (
-                        <tr key={row.name}>
-                          <td className="py-2.5 font-bold text-[#0B3553]">{row.name}</td>
-                          <td className="py-2.5">{row.bookings}</td>
+                        <tr key={row.name} onClick={() => setDetail({ kind: 'package', row })} className="cursor-pointer hover:bg-[#FAF8F5]">
+                          <td className="py-2.5">
+                            <button type="button" className="font-bold text-[#0B3553] text-left hover:underline cursor-pointer">{row.name}</button>
+                          </td>
                           <td className="py-2.5 text-right font-extrabold">
                             {row.revenue === null ? '—' : formatPHP(row.revenue)}
                           </td>
@@ -444,6 +451,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                     </tbody>
                   </table>
                 )}
+                {sum.packages.length > 0 && <p className="mt-2.5 text-[11px] text-slate-500 print:hidden">Tap a package for its details.</p>}
                 {handList.length > 0 && (
                   <p className="mt-2.5 text-[11px] text-[#8A6D3B]">
                     {mixed
@@ -453,9 +461,9 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                 )}
               </div>
 
-              <div className="lg:col-span-6 bg-white rounded-3xl border border-[#E6DBC8] p-6">
+              <div className="bg-white rounded-3xl border border-[#E6DBC8] p-6">
                 <h3 className="text-base font-bold text-[#0B3553] mb-3">
-                  Expenses Breakdown by Category{period && ` (${period})`}
+                  Expenses by Category{period && ` (${period})`}
                 </h3>
                 {sum.expenseCategories.length === 0 && !sum.handExpenses ? (
                   <p className="text-xs text-slate-500">No expenses logged in this period.</p>
@@ -464,36 +472,36 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                     <thead>
                       <tr className="border-b border-slate-200 text-slate-500">
                         <th className="py-2">Category</th>
-                        <th className="py-2">Entries</th>
                         <th className="py-2 text-right">Amount</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {sum.expenseCategories.map((row) => (
-                        <tr key={row.category}>
-                          <td className="py-2.5 font-bold text-[#0B3553]">{row.category}</td>
-                          <td className="py-2.5">{row.count}</td>
+                        <tr key={row.category} onClick={() => setDetail({ kind: 'expense', row })} className="cursor-pointer hover:bg-[#FAF8F5]">
+                          <td className="py-2.5">
+                            <button type="button" className="font-bold text-[#0B3553] text-left hover:underline cursor-pointer">{row.category}</button>
+                          </td>
                           <td className="py-2.5 text-right font-extrabold text-rose-700">{formatPHP(row.total)}</td>
                         </tr>
                       ))}
                       {sum.handExpenses > 0 && (
                         <tr>
                           <td className="py-2.5 font-bold text-[#0B3553]">Monthly totals entered by hand</td>
-                          <td className="py-2.5">—</td>
                           <td className="py-2.5 text-right font-extrabold text-rose-700">{formatPHP(sum.handExpenses)}</td>
                         </tr>
                       )}
                       <tr className="border-t border-slate-200">
-                        <td className="py-2.5 font-bold text-slate-500" colSpan={2}>Total expenses</td>
+                        <td className="py-2.5 font-bold text-slate-500">Total expenses</td>
                         <td className="py-2.5 text-right font-extrabold text-rose-700">{formatPHP(sum.expenses)}</td>
                       </tr>
                     </tbody>
                   </table>
                 )}
+                {sum.expenseCategories.length > 0 && <p className="mt-2.5 text-[11px] text-slate-500 print:hidden">Tap a category for its entries.</p>}
               </div>
 
               {canExpense && (
-              <div className="lg:col-span-6 bg-white rounded-3xl border border-[#E6DBC8] p-6 space-y-3 print:hidden">
+              <div className="bg-white rounded-3xl border border-[#E6DBC8] p-6 space-y-3 print:hidden">
                 <h3 className="text-base font-bold text-[#0B3553]">
                   Log Resort Expense (For Net Profit)
                 </h3>
@@ -553,6 +561,17 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
               </div>
               )}
             </div>
+            {detail && (
+              <AnalyticsDetail
+                detail={detail}
+                period={period}
+                from={periodFrom}
+                to={periodTo}
+                canListExpenses={can('expenses.view')}
+                onSignedOut={onSignedOut}
+                onClose={closeDetail}
+              />
+            )}
             </>)}
           </div>
         )}
