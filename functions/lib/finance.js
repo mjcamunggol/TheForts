@@ -29,7 +29,7 @@ export async function financeReport(db, { from, to }) {
         WHERE b.status = 'CONFIRMED' AND b.check_in_date BETWEEN ? AND ? GROUP BY month, b.package_id ORDER BY p.sort_order, p.id`
     ).bind(lo, hi),
     db.prepare(
-      'SELECT substr(expense_date, 1, 7) AS month, COUNT(*) AS n, SUM(amount) AS total FROM expenses WHERE expense_date BETWEEN ? AND ? GROUP BY month'
+      'SELECT substr(expense_date, 1, 7) AS month, category, COUNT(*) AS n, SUM(amount) AS total FROM expenses WHERE expense_date BETWEEN ? AND ? GROUP BY month, category ORDER BY total DESC, category'
     ).bind(lo, hi),
     db.prepare('SELECT month, revenue, expenses FROM past_months WHERE month BETWEEN ? AND ?').bind(lo.slice(0, 7), hi.slice(0, 7)),
     db.prepare(
@@ -48,7 +48,14 @@ export async function financeReport(db, { from, to }) {
     for (const k of ['n', 'revenue', 'upgrades', 'pos']) t[k] += x[k];
     bkM.set(x.month, t);
   }
-  const exM = byMonth(ex);
+  const exM = new Map();
+  for (const x of ex.results) {
+    const t = exM.get(x.month) ?? { n: 0, total: 0, categories: [] };
+    t.n += x.n;
+    t.total += x.total;
+    t.categories.push({ category: x.category, count: x.n, total: x.total });
+    exM.set(x.month, t);
+  }
   const pmM = byMonth(pm);
   const dataMonths = [...bkM.keys(), ...exM.keys(), ...pmM.keys()].sort();
   if (!yr.results.length && !from) return { years: [], months: [] };
@@ -64,13 +71,14 @@ export async function financeReport(db, { from, to }) {
     if (hand) {
       const packages = pp.results.filter((x) => x.month === month).map((x) => ({ packageId: x.package_id, name: x.name, bookings: x.bookings, revenue: null }));
       months.push({
-        month, source: 'hand', revenue: hand.revenue, upgrades: null, pos: null, expenses: hand.expenses, expenseCount: null,
+        month, source: 'hand', revenue: hand.revenue, upgrades: null, pos: null, expenses: hand.expenses, expenseCount: null, expenseCategories: [],
         bookings: packages.reduce((n, p) => n + p.bookings, 0), ignoredBookings: b?.n ?? 0, packages,
       });
     } else {
       const e = exM.get(month);
       months.push({
         month, source: 'system', revenue: b?.revenue ?? 0, upgrades: b?.upgrades ?? 0, pos: b?.pos ?? 0, expenses: e?.total ?? 0, expenseCount: e?.n ?? 0,
+        expenseCategories: e?.categories ?? [],
         bookings: b?.n ?? 0, ignoredBookings: 0,
         packages: bp.results.filter((x) => x.month === month).map((x) => ({ packageId: x.package_id, name: x.name, bookings: x.n, revenue: x.revenue })),
       });

@@ -67,3 +67,8 @@ test('a staff-set price shows as its own line so the lines add up to the total',
   assert.deepEqual(event, [{ kind: 'override', label: 'Price set by the resort', amount: 25000 }]);
   assert.equal(priceLines({ ...NEW, price_overridden: 0, original_price: 21358, final_price: 19658 }).some((l) => l.kind === 'override'), false);
 });
+
+test('an old promo booking is not labelled package only (its discount was on the whole stay)', () => {
+  const lines = priceLines({ ...OLD, discount_amount: 1100, promo_code: 'SAVE10' });
+  assert.deepEqual(lines[1], { kind: 'discount', label: 'Promo SAVE10', amount: -1100 });
+});

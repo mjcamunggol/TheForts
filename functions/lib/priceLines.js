@@ -10,7 +10,9 @@ export function priceLines(row) {
   const x = parse(row.extras_json);
   const nights = row.nights || 1;
   const lines = row.price_overridden && !row.base_amount ? [] : [{ kind: 'package', label: nights > 1 ? `Package (${nights} nights)` : 'Package', amount: row.base_amount ?? 0 }];
-  if (row.discount_amount > 0) lines.push({ kind: 'discount', label: `Promo ${row.promo_code} (package only)`, amount: -row.discount_amount });
+  // Only Part B bookings (they store includedRooms) had the promo on the package alone.
+  const scope = Array.isArray(x.includedRooms) ? ' (package only)' : '';
+  if (row.discount_amount > 0) lines.push({ kind: 'discount', label: `Promo ${row.promo_code}${scope}`, amount: -row.discount_amount });
   const roomLines = list(x.roomLines);
   for (const r of roomLines) {
     lines.push({ kind: 'room', label: `Extra room: ${r.name} (${peso(r.price)}${r.nights > 1 ? ` × ${r.nights} nights` : ''})`, amount: r.amount });

@@ -30,8 +30,19 @@ export function summarize(months) {
       merged.set(p.packageId, cur);
     }
   }
+  const cats = new Map();
+  for (const m of months) {
+    for (const c of m.expenseCategories ?? []) {
+      const cur = cats.get(c.category) || { category: c.category, count: 0, total: 0 };
+      cur.count += c.count;
+      cur.total += c.total;
+      cats.set(c.category, cur);
+    }
+  }
   return {
     revenue,
+    expenseCategories: [...cats.values()].sort((x, y) => y.total - x.total),
+    handExpenses: months.filter((m) => m.source === 'hand').reduce((t, m) => t + (m.expenses ?? 0), 0),
     upgradesAndPos: allHand ? null : sum('upgrades') + sum('pos'),
     expenses,
     net: revenue + sum('pos') - expenses, // upgrades are already inside revenue

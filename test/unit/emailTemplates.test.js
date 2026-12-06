@@ -99,7 +99,7 @@ test('new kinds: exact subjects and money lines', () => {
   assert.ok(conf.includes('show this at the gate'));
   // Part B: the same price lines as the portal and tracker, then final, paid, balance
   const lined = { ...r, base_amount: 19998, promo_code: 'FORTSEARLY10', nights: 2,
-    extras_json: JSON.stringify({ addonLines: [{ label: 'Charcoal', qty: 3, per: 'stay', nights: 1, amount: 60 }] }) };
+    extras_json: JSON.stringify({ includedRooms: [], addonLines: [{ label: 'Charcoal', qty: 3, per: 'stay', nights: 1, amount: 60 }] }) };
   const c2 = renderEmail(KINDS.GUEST_CONFIRMED, lined, opts).html;
   for (const s of ['Package (2 nights):</strong> ₱19,998', 'Promo FORTSEARLY10 (package only):</strong> −₱2,000', 'Charcoal × 3:</strong> ₱60',
     'Final price:</strong> ₱17,998', 'Paid:</strong> ₱1,500']) assert.ok(c2.includes(s), s);

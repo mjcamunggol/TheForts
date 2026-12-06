@@ -117,6 +117,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
   const long = barList.length > 12;
   const rangeName = !barList.length ? '' : barList.length === 1 ? monthName(barList[0].month) : `${monthName(barList[0].month)} – ${monthName(barList[barList.length - 1].month)}`;
   const heading = reportHeading(view, selected?.month, barList.map((b) => b.month));
+  const period = selected ? fullMonth(selected.month) : rangeName; // the breakdowns follow the clicked month
 
   const pick = (v) => { setView(v); setSelMonth(null); };
   const years = (report?.years || []).filter((y) => y <= thisYear);
@@ -413,11 +414,11 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
               )}
             </div>
 
-            {/* Package Revenue Table + Expense Logger */}
+            {/* Revenue and Expense Breakdowns + Expense Logger */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <div className="lg:col-span-7 bg-white rounded-3xl border border-[#E6DBC8] p-6">
+              <div className="lg:col-span-6 bg-white rounded-3xl border border-[#E6DBC8] p-6">
                 <h3 className="text-base font-bold text-[#0B3553] mb-3">
-                  Revenue Breakdown by Resort Package
+                  Revenue Breakdown by Resort Package{period && ` (${period})`}
                 </h3>
                 {sum.packages.length === 0 ? (
                   <p className="text-xs text-slate-500">No confirmed bookings in this period.</p>
@@ -452,8 +453,47 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                 )}
               </div>
 
+              <div className="lg:col-span-6 bg-white rounded-3xl border border-[#E6DBC8] p-6">
+                <h3 className="text-base font-bold text-[#0B3553] mb-3">
+                  Expenses Breakdown by Category{period && ` (${period})`}
+                </h3>
+                {sum.expenseCategories.length === 0 && !sum.handExpenses ? (
+                  <p className="text-xs text-slate-500">No expenses logged in this period.</p>
+                ) : (
+                  <table className="w-full text-xs text-left">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-slate-500">
+                        <th className="py-2">Category</th>
+                        <th className="py-2">Entries</th>
+                        <th className="py-2 text-right">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {sum.expenseCategories.map((row) => (
+                        <tr key={row.category}>
+                          <td className="py-2.5 font-bold text-[#0B3553]">{row.category}</td>
+                          <td className="py-2.5">{row.count}</td>
+                          <td className="py-2.5 text-right font-extrabold text-rose-700">{formatPHP(row.total)}</td>
+                        </tr>
+                      ))}
+                      {sum.handExpenses > 0 && (
+                        <tr>
+                          <td className="py-2.5 font-bold text-[#0B3553]">Monthly totals entered by hand</td>
+                          <td className="py-2.5">—</td>
+                          <td className="py-2.5 text-right font-extrabold text-rose-700">{formatPHP(sum.handExpenses)}</td>
+                        </tr>
+                      )}
+                      <tr className="border-t border-slate-200">
+                        <td className="py-2.5 font-bold text-slate-500" colSpan={2}>Total expenses</td>
+                        <td className="py-2.5 text-right font-extrabold text-rose-700">{formatPHP(sum.expenses)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                )}
+              </div>
+
               {canExpense && (
-              <div className="lg:col-span-5 bg-white rounded-3xl border border-[#E6DBC8] p-6 space-y-3 print:hidden">
+              <div className="lg:col-span-6 bg-white rounded-3xl border border-[#E6DBC8] p-6 space-y-3 print:hidden">
                 <h3 className="text-base font-bold text-[#0B3553]">
                   Log Resort Expense (For Net Profit)
                 </h3>

@@ -23,8 +23,8 @@ async function seed(s, checkInDate, status = 'CONFIRMED', extra = {}) {
   await s.db.prepare('UPDATE bookings SET check_in_date = ? WHERE id = ?').bind(checkInDate, b.id).run();
   return b;
 }
-const expense = (db, date, amount) =>
-  db.prepare("INSERT INTO expenses (expense_date, category, amount) VALUES (?, 'Other', ?)").bind(date, amount).run();
+const expense = (db, date, amount, category = 'Other') =>
+  db.prepare('INSERT INTO expenses (expense_date, category, amount) VALUES (?, ?, ?)').bind(date, category, amount).run();
 
 test('system month sums confirmed bookings by check-in month', async () => {
   const s = await setup();
@@ -56,6 +56,17 @@ test('expenses land in their expense_date month', async () => {
   assert.deepEqual(months.map((m) => [m.month, m.expenses, m.expenseCount]), [['2026-10', 1000, 1], ['2026-11', 3000, 2]]);
 });
 
+test('each month lists its expenses by category, biggest first', async () => {
+  const s = await setup();
+  await expense(s.db, '2026-11-02', 500, 'Water');
+  await expense(s.db, '2026-11-03', 4000, 'Electricity');
+  await expense(s.db, '2026-11-20', 700, 'Water');
+  const [m] = (await (await GET(s, '?from=2026-11&to=2026-11')).json()).months;
+  assert.deepEqual(m.expenseCategories, [{ category: 'Electricity', count: 1, total: 4000 }, { category: 'Water', count: 2, total: 1200 }]);
+  assert.equal(m.expenses, 5200);
+  assert.equal(m.expenseCount, 3);
+});
+
 test('hand month wins and reports ignoredBookings', async () => {
   const s = await setup(['analytics.finance', 'analytics.past_months']);
   const { onRequestPut: put } = await import('../../functions/api/past-months/[month].js');
@@ -74,6 +85,7 @@ test('hand month wins and reports ignoredBookings', async () => {
   assert.equal(m.upgrades, null);
   assert.equal(m.pos, null);
   assert.equal(m.expenseCount, null);
+  assert.deepEqual(m.expenseCategories, []);
   assert.equal(m.bookings, 6);
   assert.equal(m.ignoredBookings, 1);
   assert.equal(m.packages[0].revenue, null);
@@ -89,7 +101,7 @@ test('fills empty months and lists years', async () => {
   assert.equal(r.months[0].month, '2025-07');
   assert.equal(r.months[17].month, '2026-12');
   assert.deepEqual(r.years, [2026, 2025]);
-  assert.deepEqual(r.months[1], { month: '2025-08', source: 'system', revenue: 0, upgrades: 0, pos: 0, expenses: 0, expenseCount: 0, bookings: 0, ignoredBookings: 0, packages: [] });
+  assert.deepEqual(r.months[1], { month: '2025-08', source: 'system', revenue: 0, upgrades: 0, pos: 0, expenses: 0, expenseCount: 0, expenseCategories: [], bookings: 0, ignoredBookings: 0, packages: [] });
 });
 
 test('years ignores the requested range', async () => {

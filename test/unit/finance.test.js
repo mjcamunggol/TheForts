@@ -45,6 +45,16 @@ test('packages merge across months', () => {
   assert.deepEqual(s.packages, [{ name: 'B', bookings: 6, revenue: 550 }, { name: 'A', bookings: 3, revenue: null }]);
 });
 
+test('expense categories merge across months; hand-entered months count as one total', () => {
+  const s = summarize([
+    sys('2025-01', { expenses: 900, expenseCategories: [{ category: 'Water', count: 1, total: 400 }, { category: 'Staff', count: 1, total: 500 }] }),
+    hand('2025-02', { expenses: 3000 }),
+    sys('2025-03', { expenses: 300, expenseCategories: [{ category: 'Water', count: 2, total: 300 }] }),
+  ]);
+  assert.deepEqual(s.expenseCategories, [{ category: 'Water', count: 3, total: 700 }, { category: 'Staff', count: 1, total: 500 }]);
+  assert.equal(s.handExpenses, 3000);
+});
+
 test('bars', () => {
   assert.deepEqual(bars([hand('2025-07', { revenue: 9 })]), [{ month: '2025-07', label: 'Jul', yearLabel: '2025', revenue: 9, hand: true }]);
 });
