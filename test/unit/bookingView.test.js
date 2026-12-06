@@ -19,14 +19,14 @@ test('bookingOut gating matrix', () => {
   let o = out(['bookings.view']);
   for (const k of ['money', 'collectible', 'guestPhone', 'guestEmail', 'internalNotes']) assert.equal(k in o, false);
   assert.equal(o.overdue, true);
-  assert.deepEqual(o.extras, { singleMattresses: 2, doubleMattresses: undefined, includeGas: undefined, extendedHours: undefined, eventDuration: undefined });
+  assert.deepEqual(o.extras, { rooms: [], addons: { 'mattress-single': 2 }, extendedHours: undefined, eventDuration: undefined }, 'old fields read as add-ons');
   o = out(['operations.collectible']);
   assert.equal(o.collectible, 3500);
   assert.equal('money' in o, false);
   o = out(['payments.view', 'operations.collectible']);
   assert.equal(o.money.outstanding, 3500);
   assert.equal(o.money.priceOverridden, true);
-  assert.equal(o.money.breakdown.gasAmount, 300);
+  assert.deepEqual(o.money.lines.find((l) => l.label === 'Kitchen LPG'), { kind: 'addon', label: 'Kitchen LPG', amount: 300 });
   assert.equal('collectible' in o, false);
   o = out(['bookings.view_contact', 'bookings.view_internal_notes']);
   assert.equal(o.guestPhone, '0917'); assert.equal(o.internalNotes, 'secret');
@@ -68,4 +68,17 @@ test('findBooking normalises case and padding and returns package_name', async (
     assert.equal(r.reference, reference);
     assert.ok(r.package_name);
   } finally { restore(); }
+});
+
+test('Part B: prep for every viewer, price lines only with payments.view', async () => {
+  const { bookingOut } = await import('../../functions/lib/bookingView.js');
+  const r = { status: 'CONFIRMED', nights: 1, base_amount: 4500, extras_json: JSON.stringify({ rooms: ['room-vista'], addons: { charcoal: 2 },
+    includedRooms: [{ id: 'room-cozy-den', name: 'THE COZY DEN' }], roomLines: [{ id: 'room-vista', name: 'THE VISTA', price: 1500, nights: 1, amount: 1500 }],
+    addonLines: [{ key: 'charcoal', label: 'Charcoal', prep: 'By the grill', qty: 2, per: 'stay', nights: 1, amount: 40 }] }) };
+  const gate = bookingOut(r, { permissions: ['gatepass.validate'] }, { full: false });
+  assert.deepEqual(gate.prep, { rooms: ['THE COZY DEN'], extraRooms: ['THE VISTA'], addons: [{ label: 'Charcoal', qty: 2, prep: 'By the grill' }] });
+  assert.equal(gate.money, undefined);
+  const staff = bookingOut(r, { permissions: ['payments.view'] });
+  assert.deepEqual(staff.money.lines.map((l) => l.amount), [4500, 1500, 40]);
+  assert.deepEqual(staff.extras, { rooms: ['room-vista'], addons: { charcoal: 2 }, extendedHours: undefined, eventDuration: undefined });
 });

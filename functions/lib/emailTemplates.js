@@ -1,6 +1,7 @@
 // Email rendering for the outbox. Pure functions: rows in, { subject, html } out.
 // Guest-entered text is always escaped; internal_notes is never read.
 import { formatDateLabel, formatTimeLabel, formatManilaDateTime } from './dates.js';
+import { priceLines } from './priceLines.js';
 
 export const KINDS = Object.freeze({
   GUEST_RECEIVED: 'GUEST_RECEIVED',
@@ -31,6 +32,8 @@ export function escapeHtml(s) {
 const e = escapeHtml;
 const money = (n) => `₱${Number(n || 0).toLocaleString('en-US')}`;
 const line = (label, value) => `<p style="margin:3px 0;"><strong>${e(label)}:</strong> ${value}</p>`;
+// The shared breakdown (priceLines), so emails read the same as the portal and the tracker.
+const priceBlock = (row) => priceLines(row).map((l) => line(l.label, e(l.amount < 0 ? `−${money(-l.amount)}` : money(l.amount)))).join('');
 
 function parseAccounts(json) {
   try { return JSON.parse(json || '{}') || {}; } catch { return {}; }
@@ -91,9 +94,7 @@ function guestConfirmed(row, { siteUrl, gatepassCode }) {
       <p>Hi ${e(row.guest_name)}, your booking is <strong>confirmed</strong>. Confirmed: show this at the gate.</p>
       ${gatepassBlock(gatepassCode, siteUrl, 'Open your gatepass')}
       ${summary(row)}
-      ${line('Original price', e(money(row.original_price)))}
-      ${row.promo_code ? line('Promo code', e(row.promo_code)) : ''}
-      ${line('Discount', e(money(row.discount_amount)))}
+      ${priceBlock(row)}
       ${line('Final price', e(money(row.final_price)))}
       ${line('Paid', e(money(row.amount_paid)))}
       ${line('Balance', e(money(balanceOf(row))))}
@@ -165,6 +166,8 @@ function guestReceived(row, { siteUrl, gatepassCode }) {
     html: wrap('Booking received', `
       <p>Hi ${e(row.guest_name)}, thank you for booking. Your booking is <strong>not yet confirmed</strong>. The dates are held for you until payment is verified.</p>
       ${summary(row)}
+      ${priceBlock(row)}
+      ${line('Total', e(money(row.final_price)))}
       ${line('Required deposit', e(money(row.required_deposit)))}
       ${row.expires_at ? line('Hold expires', e(formatManilaDateTime(row.expires_at))) : ''}
       <p>Send the deposit to:</p>${pay.join('')}

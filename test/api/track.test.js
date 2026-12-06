@@ -34,7 +34,7 @@ const get = (env, code) => call(track, { path: `/api/public/track?code=${encodeU
 const outbox = async (db, kind) => (await db.prepare('SELECT * FROM email_outbox WHERE kind = ?').bind(kind).all()).results;
 
 const KEYS = ['reference', 'status', 'packageName', 'category', 'timeSlot', 'checkInDate', 'checkOutDate', 'checkInTime',
-  'checkOutTime', 'nights', 'guestName', 'guestCount', 'roomTierName', 'breakdown', 'promoCode', 'amountPaid', 'balance',
+  'checkOutTime', 'nights', 'guestName', 'guestCount', 'roomTierName', 'breakdown', 'prep', 'promoCode', 'amountPaid', 'balance',
   'paymentStatus', 'expiresAt', 'gatepassCode', 'waiverSignedAt', 'waiverSignerName', 'receiptsUploaded'];
 
 test('GET returns the booking for canonical, compact lowercase, spaced and digits-only variants', async () => {
@@ -43,7 +43,9 @@ test('GET returns the booking for canonical, compact lowercase, spaced and digit
   const base = await (await get({ ...env, DB: db }, out.gatepassCode)).json();
   assert.ok(counter.n <= 3, `statements: ${counter.n}`); // rate hit + guess check + lookup
   assert.deepEqual(Object.keys(base), KEYS);
-  assert.deepEqual(Object.keys(base.breakdown), ['baseAmount', 'upgradeAmount', 'extrasAmount', 'originalPrice', 'discountAmount', 'finalPrice', 'requiredDeposit']);
+  assert.deepEqual(Object.keys(base.breakdown), ['baseAmount', 'upgradeAmount', 'extrasAmount', 'originalPrice', 'discountAmount', 'finalPrice', 'requiredDeposit', 'lines']);
+  assert.equal(base.breakdown.lines[0].kind, 'package');
+  assert.deepEqual(Object.keys(base.prep), ['rooms', 'extraRooms', 'addons']);
   assert.equal(base.reference, out.reference);
   assert.equal(base.gatepassCode, out.gatepassCode);
   assert.equal(base.status, 'PENDING');

@@ -3,6 +3,7 @@ import { can } from './permissions.js';
 import { clock } from './clock.js';
 import { totals } from './money.js';
 import { isOverdue } from './expiry.js';
+import { extrasInput, prepOf, priceLines } from './priceLines.js';
 
 export const BOOKING_SELECT = 'SELECT b.*, p.name AS package_name FROM bookings b JOIN packages p ON p.id = b.package_id';
 
@@ -19,7 +20,6 @@ export async function bookingOr404(db, ref) {
 }
 
 const parse = (s) => { try { const v = JSON.parse(s); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
-const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
 
 export function bookingOut(row, auth, { now = clock.now().toISOString(), full = true } = {}) {
   const x = parse(row.extras_json);
@@ -48,6 +48,7 @@ export function bookingOut(row, auth, { now = clock.now().toISOString(), full = 
     completedAt: row.completed_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    prep: prepOf(row), // rooms and add-ons to set out; no money
   };
   if (full) {
     Object.assign(out, {
@@ -55,7 +56,7 @@ export function bookingOut(row, auth, { now = clock.now().toISOString(), full = 
       waiverSignedAt: row.waiver_signed_at,
       waiverSignerName: row.waiver_signer_name,
       floaterDepositStatus: row.floater_deposit_status,
-      extras: pick(x, ['singleMattresses', 'doubleMattresses', 'includeGas', 'extendedHours', 'eventDuration']),
+      extras: extrasInput(x),
     });
   }
   if (can(auth, 'bookings.view_contact')) Object.assign(out, { guestPhone: row.guest_phone, guestEmail: row.guest_email });
@@ -81,7 +82,7 @@ export function bookingOut(row, auth, { now = clock.now().toISOString(), full = 
         promoValue: row.promo_value,
         discountAmount: row.discount_amount,
         requiredDeposit: row.required_deposit,
-        breakdown: pick(x, ['upgradeTiers', 'excessGuests', 'excessAmount', 'mattressAmount', 'gasAmount', 'extendedAmount']),
+        lines: priceLines(row),
       });
     }
   } else if (can(auth, 'operations.collectible')) {
@@ -93,7 +94,8 @@ export function bookingOut(row, auth, { now = clock.now().toISOString(), full = 
 export const REDACT_KEYS = {
   money: ['baseAmount', 'upgradeAmount', 'extrasAmount', 'originalPrice', 'promoCode', 'promoType', 'promoValue', 'discountAmount',
     'finalPrice', 'calculatedPrice', 'requiredDeposit', 'amountPaid', 'outstanding', 'paymentStatus', 'amount', 'method', 'priceReason',
-    'onsiteAddonsTotal', 'priceOverridden', 'collectible', 'upgradeTiers', 'excessAmount', 'mattressAmount', 'gasAmount', 'extendedAmount', 'due', 'unitPrice', 'lineTotal'],
+    'onsiteAddonsTotal', 'priceOverridden', 'collectible', 'upgradeTiers', 'excessAmount', 'mattressAmount', 'gasAmount', 'extendedAmount', 'due', 'unitPrice', 'lineTotal',
+    'roomLines', 'addonLines', 'lines'],
   contact: ['guestPhone', 'guestEmail'],
   notes: ['internalNotes'],
 };

@@ -5,6 +5,7 @@ import { normalizeGatepassCode } from '../../../lib/gatepass.js';
 import { ApiError, json } from '../../../lib/http.js';
 import { guessCheck, guessMiss, hit } from '../../../lib/rateLimit.js';
 import { isOverdue } from '../../../lib/expiry.js';
+import { prepOf, priceLines } from '../../../lib/priceLines.js';
 
 export async function onRequestGet({ request, env }) {
   const ip = clientIp(request);
@@ -42,7 +43,9 @@ export async function onRequestGet({ request, env }) {
       discountAmount: row.discount_amount,
       finalPrice: row.final_price,
       requiredDeposit: row.required_deposit,
+      lines: priceLines(row),
     },
+    prep: prepOf(row),
     promoCode: row.promo_code,
     amountPaid: row.amount_paid,
     balance: row.final_price + row.onsite_addons_total - row.amount_paid,
