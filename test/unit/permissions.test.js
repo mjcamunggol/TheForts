@@ -7,7 +7,7 @@ test('catalog has every spec key exactly once', () => {
   assert.deepEqual(PERMISSIONS.map((p) => p.key).sort(), expected.sort());
 });
 test('every entry has a valid tab, label and description', () => {
-  const tabs = ['Reservations','Calendar','Payments','Promos','Website Builder','Analytics','Expenses','Arrivals & Checklists','Inventory & POS','Gatepass','Users & Roles','Settings'];
+  const tabs = ['Reservations','Calendar','Payments','Promos','Website Builder','Analytics','Expenses','Arrivals & Checklists','Add-ons & POS','Gatepass','Users & Roles','Settings'];
   for (const p of PERMISSIONS) {
     assert.ok(tabs.includes(p.tab), p.key);
     assert.ok(p.label && p.description, p.key);

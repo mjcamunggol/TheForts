@@ -100,3 +100,9 @@ test('site and chatbot components show no hard-coded upgrade, gas or extra-hour 
     assert.ok(!/₱400|₱500\/hr|₱1,000/.test(code), f);
   }
 });
+
+test('roomFrom is the cheapest extra-room price', () => {
+  assert.equal(pricesFrom({ rooms: [{ addonPrice: 1500 }, { addonPrice: 1000 }, {}] }).roomFrom, 1000);
+  assert.equal(fillPrices('{roomFrom}', {}), '₱1,000');
+  assert.equal(fillPrices('{roomFrom}', pricesFrom({ rooms: [{ addonPrice: 1200 }] })), '₱1,200');
+});

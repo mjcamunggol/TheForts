@@ -25,7 +25,7 @@ test('0009 makes settings saved before it ran public without changing their valu
 });
 
 test('0011 puts price tokens in the kitchen amenity and the included-rooms lines, leaving edited text alone', async () => {
-  const db = createTestDb();
+  const db = createTestDb({ upTo: '0013_promo_holds.sql' });
   const amen = JSON.parse(await db.prepare("SELECT config_json FROM site_config WHERE config_key = 'amenities'").first('config_json'));
   const kitchen = JSON.stringify(amen);
   assert.ok(kitchen.includes('Optional LPG Add-On (+{gasFee}/night)') && kitchen.includes('optional +{gasFee}/night LPG cooking use'), 'amenities tokenised');
@@ -41,7 +41,7 @@ test('0011 puts price tokens in the kitchen amenity and the included-rooms lines
 });
 
 test('0012 puts the upgrade rate token in the banner, leaving edited text alone', async () => {
-  const db = createTestDb();
+  const db = createTestDb({ upTo: '0013_promo_holds.sql' });
   const banner = JSON.parse(await db.prepare("SELECT config_json FROM site_config WHERE config_key = 'banner'").first('config_json'));
   assert.equal(banner.subtext2, 'Flexible Room Tier Upgrades (+{upgradeRate}/night per tier)');
 

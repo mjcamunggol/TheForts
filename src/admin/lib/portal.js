@@ -4,7 +4,7 @@ export const TABS = [
   { id: 'reservations', label: 'Reservations', any: ['bookings.view'] },
   { id: 'gatepass', label: 'Gate pass', any: ['gatepass.validate'] },
   { id: 'arrivals', label: 'Arrivals', any: ['operations.view'] },
-  { id: 'inventory', label: 'Inventory', any: ['inventory.view'] },
+  { id: 'inventory', label: 'Add-ons', any: ['inventory.view'] },
   { id: 'promos', label: 'Promos', any: ['promos.view'] },
   { id: 'builder', label: 'Site builder', any: ['site.manage'] },
   { id: 'analytics', label: 'Analytics', any: ['analytics.finance', 'analytics.bookings'] },

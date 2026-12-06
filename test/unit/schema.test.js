@@ -250,9 +250,9 @@ test('inventory_items seed equals v2 DEFAULT_INVENTORY', async () => {
   ]);
 });
 
-test('pos_catalog seed equals v2 ON_SITE_ADDONS_CATALOG and is not public', async () => {
+test('pos_catalog seed equals v2 ON_SITE_ADDONS_CATALOG and is not public (dropped by 0014)', async () => {
   const { ON_SITE_ADDONS_CATALOG } = await import('../../src/data/bookingData.js');
-  const db = createTestDb();
+  const db = createTestDb({ upTo: '0013_promo_holds.sql' });
   const row = await db.prepare("SELECT config_json, is_public FROM site_config WHERE config_key = 'pos_catalog'").first();
   assert.deepEqual(JSON.parse(row.config_json), ON_SITE_ADDONS_CATALOG);
   assert.equal(row.is_public, 0);

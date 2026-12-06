@@ -143,7 +143,7 @@ test('arrivals posCatalog only with pos.add', async () => {
   const db = createTestDb();
   const env = bookingEnv(db);
   await seedBooking(db, env, on('2026-12-10'));
-  const seeded = JSON.parse(await db.prepare("SELECT config_json FROM site_config WHERE config_key = 'pos_catalog'").first('config_json'));
+  const seeded = JSON.parse(await db.prepare("SELECT config_json FROM site_config WHERE config_key = 'addons'").first('config_json')).filter((i) => i.enabled && i.walkIn);
   const withPos = await (await get(db, env, await staffCookie(db, ['operations.view', 'pos.add']))).json();
   assert.deepEqual(withPos.posCatalog, seeded.map(({ itemKey, label, unitPrice }) => ({ itemKey, label, unitPrice })));
   const without = await (await get(db, env, await staffCookie(db, ['operations.view'], 'staff2'))).json();

@@ -30,7 +30,7 @@ test('committed 0002 equals buildCatalogSeedSql()', () => {
 });
 
 test('every v2 package round-trips through the DB', async () => {
-  const db = createTestDb();
+  const db = createTestDb({ upTo: '0013_promo_holds.sql' }) // seed as shipped, before Part B rewrote copy;
   const rows = await all(db, "SELECT * FROM packages WHERE json_extract(display_json, '$.retired') IS NULL ORDER BY sort_order");
   assert.equal(rows.length, 9);
   assert.ok(rows.every((r) => r.is_active === 1));
@@ -48,7 +48,7 @@ test('every v2 package round-trips through the DB', async () => {
 });
 
 test('site_config seeds match v2', async () => {
-  const db = createTestDb();
+  const db = createTestDb({ upTo: '0013_promo_holds.sql' });
   const cfg = Object.fromEntries(
     (await all(db, "SELECT config_key, config_json, is_public FROM site_config WHERE config_key <> 'pos_catalog'")).map((r) => {
       assert.equal(r.is_public, 1, r.config_key);

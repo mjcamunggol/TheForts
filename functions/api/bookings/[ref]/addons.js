@@ -1,6 +1,6 @@
-// POST /api/bookings/:ref/addons { itemKey, qty } [Idempotency-Key]: POS sale priced from the server-side pos_catalog (pos.add).
+// POST /api/bookings/:ref/addons { itemKey, qty } [Idempotency-Key]: POS sale priced from the add-on list's enabled walk-in items (pos.add).
 // A repeated key returns the first sale (200) instead of charging again.
-// D1 statements: read 1 + key check 0-1 + catalog 1 + batch (insert, log, total, recompute 2, stock 0-1, totals) 6-7 + middleware loadAuth 1-3 = max 13.
+// D1 statements: read 1 + key check 0-1 + catalog 1 + batch (insert, log, total, recompute 2, totals) 6 + middleware loadAuth 1-3 = max 12.
 import { ApiError, json, readJson } from '../../../lib/http.js';
 import { clientIp, requirePermission } from '../../../lib/guard.js';
 import { clock } from '../../../lib/clock.js';
@@ -10,6 +10,7 @@ import { recomputePaidStmts } from '../../../lib/money.js';
 import { bookingOr404 } from '../../../lib/bookingView.js';
 import { addonOut } from '../../../lib/operations.js';
 import { IDEMPOTENCY_RE, totalsOut } from '../../../lib/payments.js';
+import { parseAddons, walkInItems } from '../../../lib/addons.js';
 
 const TOTALS_SQL = 'SELECT amount_paid, payment_status, final_price + onsite_addons_total - amount_paid AS outstanding FROM bookings WHERE id = ?';
 
@@ -31,10 +32,8 @@ export async function onRequestPost(context) {
   // Checked before state, so a retry gets the original result even if the booking has since changed.
   if (key !== null && await db.prepare('SELECT 1 AS x FROM booking_addons WHERE idempotency_key = ?').bind(key).first()) return replay();
   if (b.status !== 'CONFIRMED') throw new ApiError(409, 'INVALID_STATE', `This booking is ${b.status}.`, { status: b.status });
-  const raw = await db.prepare("SELECT config_json FROM site_config WHERE config_key = 'pos_catalog'").first('config_json');
-  let catalog = [];
-  try { catalog = JSON.parse(raw) ?? []; } catch { /* a corrupt catalog reads as empty */ }
-  const item = Array.isArray(catalog) ? catalog.find((c) => c.itemKey === itemKey) : null;
+  const raw = await db.prepare("SELECT config_json FROM site_config WHERE config_key = 'addons'").first('config_json');
+  const item = walkInItems(parseAddons(raw)).find((c) => c.itemKey === itemKey);
   if (!item) throw new ApiError(422, 'UNKNOWN_ITEM', 'Unknown item', { field: 'itemKey' });
 
   const now = clock.now().toISOString();
@@ -52,10 +51,6 @@ export async function onRequestPost(context) {
     db.prepare(`UPDATE bookings SET onsite_addons_total = onsite_addons_total + ?, updated_at = ? WHERE ${live}`).bind(lineTotal, now, b.id),
     ...recomputePaidStmts(db, { whereSql: live, params: [b.id], now }),
   ];
-  if (item.inventoryKey) {
-    stmts.push(db.prepare(`UPDATE inventory_items SET stock_count = MAX(0, stock_count - ?), updated_at = ?
-      WHERE item_key = ? AND EXISTS (SELECT 1 FROM bookings WHERE ${live})`).bind(qty, now, item.inventoryKey, b.id));
-  }
   stmts.push(db.prepare(TOTALS_SQL).bind(b.id));
   let results;
   try {

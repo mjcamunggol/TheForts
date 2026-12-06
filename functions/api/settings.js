@@ -44,21 +44,6 @@ function roomTiers(x) {
   });
 }
 
-const KEY_RE = /^[a-z0-9-]{1,40}$/;
-function posCatalog(x) {
-  if (!Array.isArray(x) || x.length < 1 || x.length > 50) throw bad('value must be 1 to 50 items');
-  const seen = new Set();
-  return x.map((t) => {
-    if (!isObject(t)) throw bad('each item must be an object');
-    const itemKey = v.string(t.itemKey, 'itemKey', { max: 40 });
-    if (!KEY_RE.test(itemKey)) throw bad('itemKey must be lowercase letters, digits and dashes', 'itemKey');
-    if (seen.has(itemKey)) throw bad(`duplicate itemKey ${itemKey}`, 'itemKey');
-    seen.add(itemKey);
-    if (t.inventoryKey !== null && !(typeof t.inventoryKey === 'string' && KEY_RE.test(t.inventoryKey))) throw bad('inventoryKey must be a key or null', 'inventoryKey');
-    return { itemKey, label: v.string(t.label, 'label', { max: 80 }), unitPrice: v.int(t.unitPrice, 'unitPrice', { min: 0, max: 100000 }), inventoryKey: t.inventoryKey };
-  });
-}
-
 // x must hold exactly the given ids (any order); returns them keyed by id.
 function byExactIds(x, ids, what) {
   if (!Array.isArray(x) || x.length !== ids.length) throw bad(`value must list exactly the ${ids.length} ${what}`);
@@ -70,7 +55,7 @@ function byExactIds(x, ids, what) {
   return map;
 }
 
-// Only the four text fields are editable; everything else stays as stored.
+// The four text fields and the extra-room price are editable; everything else stays as stored.
 function rooms(x, prev) {
   if (!Array.isArray(prev)) throw bad('Rooms are not set up');
   const sent = byExactIds(x, ROOM_IDS, 'rooms');
@@ -80,7 +65,8 @@ function rooms(x, prev) {
       name: v.string(n.name, 'name', { max: 200 }),
       subtitle: v.string(n.subtitle, 'subtitle', { min: 0, max: 200 }),
       tagline: v.string(n.tagline, 'tagline', { min: 0, max: 200 }),
-      capacity: v.string(n.capacity, 'capacity', { min: 0, max: 200 }) };
+      capacity: v.string(n.capacity, 'capacity', { min: 0, max: 200 }),
+      addonPrice: n.addonPrice === undefined ? r.addonPrice : v.int(n.addonPrice, 'addonPrice', { min: 0, max: 100000 }) };
   });
 }
 
@@ -99,7 +85,6 @@ function mattressFees(x) {
 }
 
 const VALIDATORS = {
-  pos_catalog: posCatalog,
   room_upgrade_rate: (x) => v.int(x, 'value', { min: 0, max: 100000 }),
   holidays,
   room_tiers: roomTiers,

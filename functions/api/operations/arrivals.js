@@ -1,5 +1,5 @@
 // GET /api/operations/arrivals?from=YYYY-MM-DD (operations.view): the week's live bookings (P4-D14).
-// D1 statements: bookings 1 + add-ons 1 + pos_catalog 1 (pos.add only) + middleware loadAuth 1-3 = max 6.
+// D1 statements: bookings 1 + add-ons 1 + add-on list 1 (pos.add only) + middleware loadAuth 1-3 = max 6.
 import { ApiError, json } from '../../lib/http.js';
 import { requirePermission } from '../../lib/guard.js';
 import { can } from '../../lib/permissions.js';
@@ -9,6 +9,7 @@ import { overdueSql } from '../../lib/expiry.js';
 import { bookingOut } from '../../lib/bookingView.js';
 import { admissionOut } from '../../lib/gate.js';
 import { ADDONS_SQL, addonOut, checklistOut } from '../../lib/operations.js';
+import { parseAddons, walkInItems } from '../../lib/addons.js';
 
 export async function onRequestGet(context) {
   const auth = requirePermission(context, 'operations.view');
@@ -36,8 +37,8 @@ export async function onRequestGet(context) {
   }
   let posCatalog;
   if (can(auth, 'pos.add')) {
-    const raw = await db.prepare("SELECT config_json FROM site_config WHERE config_key = 'pos_catalog'").first('config_json');
-    posCatalog = (raw ? JSON.parse(raw) : []).map(({ itemKey, label, unitPrice }) => ({ itemKey, label, unitPrice }));
+    const raw = await db.prepare("SELECT config_json FROM site_config WHERE config_key = 'addons'").first('config_json');
+    posCatalog = walkInItems(parseAddons(raw)).map(({ itemKey, label, unitPrice }) => ({ itemKey, label, unitPrice }));
   }
   return json({
     from,

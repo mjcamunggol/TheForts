@@ -23,7 +23,7 @@ import UsersRolesTab from './tabs/UsersRolesTab.jsx';
 const TAB_LABELS = {
   gatepass: 'Gatepass',
   arrivals: 'Arrivals & Checklists',
-  inventory: 'Inventory & POS',
+  inventory: 'Add-ons & POS',
   promos: 'Promo Codes & Promos Tab',
   builder: 'Website Builder (Live CMS)',
   analytics: 'Financial Analytics & Reports',
