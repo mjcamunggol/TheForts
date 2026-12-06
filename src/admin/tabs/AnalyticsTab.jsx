@@ -4,7 +4,7 @@ import { Download, Printer, RefreshCw } from 'lucide-react';
 import { api } from '../../api/client.js';
 import { errorText, manilaMonth } from '../lib/portal.js';
 import { formatPHP } from '../../utils/dateUtils.js';
-import { allTimeRange, yearRange, roundToMonths, monthsIn, summarize, bars, reportHeading } from '../lib/finance.js';
+import { allTimeRange, yearRange, roundToMonths, monthsIn, summarize, bars, reportHeading, periodName } from '../lib/finance.js';
 import AnalyticsDetail from '../AnalyticsDetail.jsx';
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -119,9 +119,9 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
   const sysName = mixed ? spanName(shown.filter((m) => m.source !== 'hand').map((m) => m.month)) : '';
   const maxBar = Math.max(1, ...barList.map((b) => b.revenue));
   const long = barList.length > 12;
-  const rangeName = !barList.length ? '' : barList.length === 1 ? monthName(barList[0].month) : `${monthName(barList[0].month)} – ${monthName(barList[barList.length - 1].month)}`;
   const heading = reportHeading(view, selected?.month, barList.map((b) => b.month));
-  const period = selected ? fullMonth(selected.month) : rangeName; // the breakdowns follow the clicked month
+  const period = periodName(view, selected?.month); // the breakdowns follow the clicked month, else the picked year or range
+  const viewName = periodName(view, null);
   const periodFrom = shown.length ? `${shown[0].month}-01` : '';
   const periodTo = shown.length ? monthEnd(shown[shown.length - 1].month) : '';
   const closeDetail = useCallback(() => setDetail(null), []);
@@ -368,7 +368,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
             {/* Monthly Visual Revenue Bar Chart */}
             <div className="bg-white rounded-3xl border border-[#E6DBC8] p-6">
               <h3 className="text-base font-bold text-[#0B3553] mb-4">
-                Monthly Revenue Performance{rangeName && ` (${rangeName})`}
+                Monthly Revenue Performance{viewName && ` (${viewName})`}
               </h3>
               <div
                 style={{ gridTemplateColumns: `repeat(${Math.max(1, barList.length)}, minmax(0, 1fr))` }}

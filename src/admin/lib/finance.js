@@ -75,6 +75,15 @@ const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'A
 const short = (ym) => `${SHORT[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 
 // Board 9 wording. Safe before the report has loaded (view null -> ''). A custom range reads from the requested view, not the clipped bars.
+// What the breakdown cards and chart are showing: the clicked month, else the picked year or range (never the data's first month).
+export function periodName(view, selectedMonth) {
+  if (selectedMonth) return `${FULL[Number(selectedMonth.slice(5, 7)) - 1]} ${selectedMonth.slice(0, 4)}`;
+  if (!view) return '';
+  if (view.kind === 'year') return String(view.year);
+  if (view.kind === 'all') return 'All time';
+  return view.from === view.to ? short(view.from) : `${short(view.from)} – ${short(view.to)}`;
+}
+
 export function reportHeading(view, selectedMonth, barMonths) {
   if (selectedMonth) return `${FULL[Number(selectedMonth.slice(5, 7)) - 1]} ${selectedMonth.slice(0, 4)} Financial Report`;
   if (!view) return '';

@@ -83,3 +83,13 @@ test('reportHeading is safe before load and covers every view', async () => {
   assert.equal(reportHeading({ kind: 'custom', from: '2025-12', to: '2026-01' }, null, []), 'Dec 2025 – Jan 2026 Financial Report');
   assert.equal(reportHeading({ kind: 'custom', from: '2025-12', to: '2025-12' }, null, []), 'Dec 2025 Financial Report');
 });
+
+test('periodName: the picked year or range when no month is clicked, the month when one is', async () => {
+  const { periodName } = await import('../../src/admin/lib/finance.js');
+  assert.equal(periodName(null, null, []), '');
+  assert.equal(periodName({ kind: 'year', year: 2026 }, null, ['2026-12']), '2026');
+  assert.equal(periodName({ kind: 'year', year: 2026 }, '2026-12', ['2026-12']), 'December 2026');
+  assert.equal(periodName({ kind: 'all' }, null, ['2025-07', '2026-03']), 'All time');
+  assert.equal(periodName({ kind: 'custom', from: '2025-12', to: '2026-01' }, null, []), 'Dec 2025 – Jan 2026');
+  assert.equal(periodName({ kind: 'custom', from: '2025-12', to: '2025-12' }, null, []), 'Dec 2025');
+});

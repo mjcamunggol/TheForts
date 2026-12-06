@@ -166,7 +166,19 @@ test('activity endpoint lists role changes newest first and needs audit.view', a
   assert.equal((await get(permissions, env, t, '/api/permissions')).status, 403);
   assert.equal((await get(listRoles, env, t, '/api/roles')).status, 403);
   const perms = await (await get(permissions, env, token, '/api/permissions')).json();
-  assert.deepEqual(perms.items, PERMISSIONS);
+  assert.deepEqual(perms.items, PERMISSIONS.filter((p) => !NO_SCREEN.includes(p.key)));
+});
+
+const NO_SCREEN = ['analytics.bookings', 'analytics.past_months', 'gatepass.reverse', 'audit.view', 'settings.manage'];
+
+test('the role editor lists only permissions with a screen in the dashboard; hidden ones still exist for Admin', async () => {
+  const { env, token } = await setup();
+  const keys = (await (await get(permissions, env, token, '/api/permissions')).json()).items.map((p) => p.key);
+  for (const k of NO_SCREEN) {
+    assert.ok(!keys.includes(k), k);
+    assert.ok(PERMISSIONS.some((p) => p.key === k), k);
+  }
+  assert.ok(keys.includes('expenses.manage') && keys.includes('pos.add'));
 });
 
 test('full-catalog role is stored with one insert statement and a small batch', async () => {

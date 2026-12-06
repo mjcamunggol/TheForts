@@ -21,6 +21,7 @@ export const PERMISSIONS = [
   p('site.manage', 'Website Builder', 'Manage the website', 'Edit website content, packages, prices and holidays'),
   p('analytics.bookings', 'Analytics', 'See booking reports', 'See booking numbers and trends (no money figures)'),
   p('analytics.finance', 'Analytics', 'See finance reports', 'See income and money reports'),
+  p('exports.download', 'Analytics', 'Download exports', 'Use Export CSV and Download backup on the Analytics tab'),
   p('analytics.past_months', 'Analytics', 'Enter past months', 'Enter revenue, bookings and expenses for months before the new system'),
   p('expenses.view', 'Expenses', 'See expenses', 'See the list of recorded expenses'),
   p('expenses.manage', 'Expenses', 'Manage expenses', 'Add, edit and delete expenses'),
@@ -39,8 +40,10 @@ export const PERMISSIONS = [
   p('roles.manage', 'Users & Roles', 'Manage roles', 'Create roles and choose what each role is allowed to do'),
   p('audit.view', 'Users & Roles', 'See the activity log', 'See the log of who changed what and when'),
   p('settings.manage', 'Settings', 'Manage settings', 'Change resort settings such as deposit rules, notifications and switches'),
-  p('exports.download', 'Settings', 'Download exports', 'Download data exports such as spreadsheets of bookings'),
 ];
+
+// No screen in the dashboard uses these (API only, for Admin), so the role editor does not offer them.
+export const NO_SCREEN = new Set(['analytics.bookings', 'analytics.past_months', 'gatepass.reverse', 'audit.view', 'settings.manage']);
 
 const KEYS = new Set(PERMISSIONS.map((x) => x.key));
 
