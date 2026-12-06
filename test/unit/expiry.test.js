@@ -65,6 +65,6 @@ test('slot filter', async () => {
 
 test('statement count', async () => {
   const db = await createTestDb();
-  assert.equal(expireStmts(db, { now: NOW, ownerEmail: 'o@example.com' }).length, 5);
-  assert.equal(expireStmts(db, { now: NOW }).length, 4);
+  assert.equal(expireStmts(db, { now: NOW, ownerEmail: 'o@example.com' }).length, 7); // +2: promo holds given back
+  assert.equal(expireStmts(db, { now: NOW }).length, 6);
 });

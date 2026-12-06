@@ -1,6 +1,7 @@
 import { ApiError } from './http.js';
 import { overdueSql } from './expiry.js';
 import { BUILTIN_PH_HOLIDAYS } from './holidays.js';
+import { clock } from './clock.js';
 
 // Catalog row -> v2 camelCase shape. display_json (v2 labels) is spread last so it wins
 // over the 24-hour DB columns for checkInTime / checkOutTime.
@@ -99,16 +100,20 @@ export async function loadCatalog(db, { from, to, now }) {
 // Inputs priceBooking needs, in one 3-statement batch. `pkg` is the requested row (possibly inactive,
 // fetched via OR id = ?; priceBooking rejects it). A well-formed promoCode with no row is rejected here
 // because priceBooking treats promo: null as "no promo".
-export async function loadPricingContext(db, { packageId, promoCode }) {
+// promo.current_uses leaves out overdue holds: the create batch expires them, so they must not block this booking.
+export async function loadPricingContext(db, { packageId, promoCode, now = clock.now().toISOString() }) {
   const [pkgs, cfg, promos] = await db.batch([
     db.prepare('SELECT * FROM packages WHERE is_active = 1 OR id = ? ORDER BY sort_order, id').bind(packageId),
     db.prepare(
       "SELECT config_key, config_json FROM site_config WHERE config_key IN ('room_tiers','room_upgrade_rate','holidays','promo_system_enabled','mattress_fees')"
     ),
-    db.prepare('SELECT * FROM promo_codes WHERE code = ?').bind(promoCode ?? null),
+    db.prepare(`SELECT pc.*, (SELECT COUNT(*) FROM promo_redemptions r JOIN bookings b ON b.id = r.booking_id
+      WHERE r.promo_code_id = pc.id AND r.released_at IS NULL AND ${overdueSql('b')}) AS overdue_holds FROM promo_codes pc WHERE pc.code = ?`)
+      .bind(now, promoCode ?? null),
   ]);
   const config = decodeConfig(cfg.results);
-  const promo = promos.results[0] || null;
+  const found = promos.results[0];
+  const promo = found ? (({ overdue_holds: overdue, ...p }) => ({ ...p, current_uses: p.current_uses - overdue }))(found) : null;
   const promoEnabled = config.promo_system_enabled !== false;
   if (promoCode && !promo) throw new ApiError(422, 'PROMO_INVALID', 'Invalid or inactive promo code.');
   const custom = config.holidays && typeof config.holidays === 'object' ? config.holidays : {};
