@@ -262,7 +262,7 @@ export default function App() {
       selectedPackage.isEvent
         ? []
         : (Array.isArray(cmsConfig?.addons) ? cmsConfig.addons : []).filter(
-            (i) => i.enabled && i.online && (!i.mattress || selectedPackage.allowExtraMattress)
+            (i) => i.enabled !== false && i.online !== false && (!i.mattress || selectedPackage.allowExtraMattress)
           ),
     [selectedPackage, cmsConfig]
   );

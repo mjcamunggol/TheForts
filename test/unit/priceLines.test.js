@@ -58,3 +58,12 @@ test('extrasInput turns stored extras back into inputs, old fields included', ()
   assert.deepEqual(extrasInput(JSON.parse(NEW.extras_json)), { rooms: ['room-vista'], addons: { 'lpg-cooking': 1, charcoal: 3 }, extendedHours: 1, eventDuration: undefined });
   assert.deepEqual(extrasInput(JSON.parse(OLD.extras_json)), { rooms: [], addons: { 'mattress-single': 2, 'mattress-double': 1, 'lpg-cooking': 1 }, extendedHours: 0, eventDuration: undefined });
 });
+
+test('a staff-set price shows as its own line so the lines add up to the total', () => {
+  const lines = priceLines({ ...NEW, price_overridden: 1, original_price: 21358, final_price: 18000 });
+  assert.deepEqual(lines.at(-1), { kind: 'override', label: 'Price set by the resort', amount: 18000 - (21358 - 1700) });
+  assert.equal(lines.reduce((s, l) => s + l.amount, 0), 18000);
+  const event = priceLines({ nights: 1, base_amount: 0, discount_amount: 0, extras_json: '{}', price_overridden: 1, original_price: 0, final_price: 25000 });
+  assert.deepEqual(event, [{ kind: 'override', label: 'Price set by the resort', amount: 25000 }]);
+  assert.equal(priceLines({ ...NEW, price_overridden: 0, original_price: 21358, final_price: 19658 }).some((l) => l.kind === 'override'), false);
+});

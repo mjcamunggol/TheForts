@@ -45,7 +45,7 @@ export async function onRequestGet({ request, env }) {
       requiredDeposit: row.required_deposit,
       lines: priceLines(row),
     },
-    prep: prepOf(row),
+    prep: { ...prepOf(row), addons: prepOf(row).addons.map(({ label, qty }) => ({ label, qty })) }, // no staff notes
     promoCode: row.promo_code,
     amountPaid: row.amount_paid,
     balance: row.final_price + row.onsite_addons_total - row.amount_paid,

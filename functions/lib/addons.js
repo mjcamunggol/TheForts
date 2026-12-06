@@ -36,5 +36,9 @@ export function validateAddons(x) {
   });
 }
 
+// What guests may see: bookable items only, no staff notes.
+export const publicAddons = (items) => items.filter((i) => i.enabled && i.online)
+  .map(({ itemKey, label, unitPrice, per, maxQty, mattress }) => ({ itemKey, label, unitPrice, per, maxQty, mattress: !!mattress }));
+
 // What the gate POS may sell.
 export const walkInItems = (items) => items.filter((i) => i.enabled && i.walkIn);

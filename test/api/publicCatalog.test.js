@@ -111,3 +111,13 @@ for (const [name, qs] of [
     assert.equal((await res.json()).error.code, 'VALIDATION');
   });
 }
+
+test('bootstrap publishes only bookable add-ons, without staff notes', async () => {
+  setNow(NOW_ISO);
+  const db = createTestDb();
+  const body = await (await get(bootstrap, db, '/api/public/bootstrap')).json();
+  const keys = body.siteConfig.addons.map((i) => i.itemKey);
+  assert.ok(keys.includes('charcoal'));
+  assert.equal(keys.includes('pool-floater'), false); // walk-in only
+  for (const i of body.siteConfig.addons) assert.deepEqual(Object.keys(i), ['itemKey', 'label', 'unitPrice', 'per', 'maxQty', 'mattress']);
+});

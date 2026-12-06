@@ -9,7 +9,7 @@ const list = (x) => (Array.isArray(x) ? x : []);
 export function priceLines(row) {
   const x = parse(row.extras_json);
   const nights = row.nights || 1;
-  const lines = [{ kind: 'package', label: nights > 1 ? `Package (${nights} nights)` : 'Package', amount: row.base_amount ?? 0 }];
+  const lines = row.price_overridden && !row.base_amount ? [] : [{ kind: 'package', label: nights > 1 ? `Package (${nights} nights)` : 'Package', amount: row.base_amount ?? 0 }];
   if (row.discount_amount > 0) lines.push({ kind: 'discount', label: `Promo ${row.promo_code} (package only)`, amount: -row.discount_amount });
   const roomLines = list(x.roomLines);
   for (const r of roomLines) {
@@ -23,6 +23,8 @@ export function priceLines(row) {
   if (x.mattressAmount > 0) lines.push({ kind: 'addon', label: 'Extra mattresses', amount: x.mattressAmount });
   if (x.gasAmount > 0) lines.push({ kind: 'addon', label: 'Kitchen LPG', amount: x.gasAmount });
   if (x.extendedAmount > 0) lines.push({ kind: 'extended', label: `Extended stay (${x.extendedHours} hr)`, amount: x.extendedAmount });
+  const adjust = (row.final_price ?? 0) - ((row.original_price ?? 0) - (row.discount_amount ?? 0));
+  if (row.price_overridden && adjust !== 0) lines.push({ kind: 'override', label: 'Price set by the resort', amount: adjust });
   return lines;
 }
 

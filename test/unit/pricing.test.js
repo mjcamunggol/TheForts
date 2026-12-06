@@ -234,3 +234,8 @@ test('rejections', () => {
   rejects(base('event-birthday', { guestCount: 50, promo: promos.RIVERSIDE500 }), 'PROMO_INVALID');
   rejects(base('day-tour', { promo: promos.FORTSEARLY10 }), 'PROMO_INVALID');
 });
+
+test('an extra room with no price set is refused, never free', () => {
+  const noPrice = rooms.map((r) => (r.id === 'room-vista' ? { ...r, addonPrice: undefined } : r));
+  rejects(base('day-tour', { rooms: noPrice, extras: { rooms: ['room-vista'] } }), 'ROOM_NOT_ALLOWED');
+});

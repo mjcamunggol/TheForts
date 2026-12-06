@@ -54,11 +54,11 @@ export function priceBooking(input) {
   const includedRooms = (tier?.roomIds ?? []).map((id) => ({ id, name: roomById.get(id)?.name ?? id }));
   const wanted = extras.rooms ?? [];
   if (!Array.isArray(wanted) || (isEvent && wanted.length) || new Set(wanted).size !== wanted.length ||
-      wanted.some((id) => !roomById.has(id) || includedRooms.some((r) => r.id === id))) {
+      wanted.some((id) => !Number.isInteger(roomById.get(id)?.addonPrice) || includedRooms.some((r) => r.id === id))) {
     throw reject('ROOM_NOT_ALLOWED', 'That room cannot be added to this booking.');
   }
   const roomLines = wanted.map((id) => {
-    const price = Number.isInteger(roomById.get(id).addonPrice) ? roomById.get(id).addonPrice : 0;
+    const price = roomById.get(id).addonPrice;
     return { id, name: roomById.get(id).name, price, nights, amount: price * nights };
   });
 

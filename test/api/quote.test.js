@@ -205,3 +205,12 @@ test('quote refuses a stay that starts less than 24 hours from now', async () =>
   }
   assert.equal((await post(db, bookingBody({ packageId: 'day-tour', checkInDate: '2026-12-12', nights: 1, guestCount: 10 }))).status, 200);
 });
+
+test('quote add-on lines leave out the staff note', async () => {
+  restore = fixedClock(NOW);
+  const db = createTestDb();
+  const res = await post(db, bookingBody({ extras: { addons: { charcoal: 2 } } }));
+  const line = (await res.json()).quote.addonLines[0];
+  assert.equal(line.key, 'charcoal');
+  assert.equal('prep' in line, false);
+});

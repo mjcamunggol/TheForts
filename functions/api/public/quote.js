@@ -75,5 +75,7 @@ export async function onRequestPost({ request, env }) {
   const taken = new Set(await loadTakenBlocks(env.DB, {
     from: dates[0], to: dates[dates.length - 1], now: clock.now().toISOString(),
   }));
-  return json({ quote, available: !keys.some((k) => taken.has(k)) });
+  // The add-on prep note is for staff only.
+  const addonLines = quote.addonLines.map(({ prep, ...line }) => line); // eslint-disable-line no-unused-vars
+  return json({ quote: { ...quote, addonLines }, available: !keys.some((k) => taken.has(k)) });
 }

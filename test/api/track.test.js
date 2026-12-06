@@ -152,3 +152,10 @@ test('track rate limit: the 121st call from one IP in an hour is 429', async () 
   assert.equal(res.status, 429);
   assert.equal((await res.json()).error.code, 'RATE_LIMITED');
 });
+
+test('tracker prep lists add-ons without the staff note', async () => {
+  const { raw, env, out } = await seed();
+  await raw.prepare('UPDATE bookings SET extras_json = ?').bind(JSON.stringify({ addonLines: [{ key: 'charcoal', label: 'Charcoal', prep: 'Key under the mat', qty: 2, amount: 40 }] })).run();
+  const body = await (await get(env, out.gatepassCode)).json();
+  assert.deepEqual(body.prep.addons, [{ label: 'Charcoal', qty: 2 }]);
+});
