@@ -307,9 +307,11 @@ export default function GuestTrackerPage() {
                     </span>
                   </div>
                   {booking.room_tier_name && (
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Room Tier:</span>
-                      <span className="font-semibold text-slate-800">{booking.room_tier_name}</span>
+                    <div className="flex justify-between gap-3">
+                      <span className="text-slate-500 shrink-0">Rooms:</span>
+                      <span className="font-semibold text-slate-800 text-right">
+                        {[booking.room_tier_name, ...(booking.prep?.extraRooms || [])].join(' + ')}
+                      </span>
                     </div>
                   )}
                   <div className="flex justify-between">
@@ -326,6 +328,12 @@ export default function GuestTrackerPage() {
                   </div>
                   {booking.category !== 'events' && (
                     <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                      {booking.price_lines.map((l, i) => (
+                        <div key={i} className={`flex justify-between gap-3 ${l.amount < 0 ? 'text-emerald-700 font-bold' : 'text-slate-600'}`}>
+                          <span>{l.label}</span>
+                          <span>{l.amount < 0 ? '-' : ''}{formatPHP(Math.abs(l.amount))}</span>
+                        </div>
+                      ))}
                       <div className="flex justify-between">
                         <span className="text-slate-500">Total Package Rate:</span>
                         <span className="font-bold text-[#0B3553]">

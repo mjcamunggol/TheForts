@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { api } from '../api/client.js';
 import { errorText, newKey } from './lib/portal.js';
 import { bookingRequest } from '../api/guest.js';
-import { ROOM_TIERS } from '../data/bookingData.js';
+import { ROOM_TIERS, ROOMS_DATA } from '../data/bookingData.js';
 import { formatPHP } from '../utils/dateUtils.js';
 
 const SOURCES = [['FACEBOOK', 'Facebook'], ['PHONE', 'Phone'], ['WALK_IN', 'Walk-in'], ['OTHER', 'Other']];
@@ -18,8 +18,7 @@ export default function CreateBookingModal({ session, onClose, onCreated, onSign
   const can = (p) => session.permissions.includes(p);
   const [catalog, setCatalog] = useState(null);
   const [f, setF] = useState({
-    packageId: '', checkInDate: '', nights: 1, guestCount: 2, roomTierLevel: '', singleMattresses: '', doubleMattresses: '',
-    includeGas: false, extendedHours: '', eventDuration: 8, promoCode: '',
+    packageId: '', checkInDate: '', nights: 1, guestCount: 2, rooms: [], addons: {}, extendedHours: '', eventDuration: 8, promoCode: '',
     guestName: '', guestPhone: '', guestEmail: '', source: 'FACEBOOK', remarks: '', internalNotes: '',
     override: false, overridePrice: '', overrideReason: '', pay: false, payAmount: '', payMethod: 'GCASH', payReference: ''
   });
@@ -29,28 +28,34 @@ export default function CreateBookingModal({ session, onClose, onCreated, onSign
   const key = useRef(newKey()); // a double tap replays one booking instead of creating two
   const set = (patch) => setF((x) => ({ ...x, ...patch }));
   const bind = (name) => ({ value: f[name], onChange: (e) => set({ [name]: e.target.value }) });
-  // A new package starts on its own room tier; the previous package's tier may not be allowed.
-  const tierFor = (p, tiers) => p?.defaultRoomTier ?? tiers[0]?.tierLevel ?? '';
-  const pickPackage = (id) => set({ packageId: id, roomTierLevel: tierFor(catalog.packages.find((p) => p.id === id), catalog.tiers) });
+  const pickPackage = (id) => set({ packageId: id });
 
   useEffect(() => {
     api('/public/bootstrap').then((res) => {
       if (!res.ok) return setError(res.error.message);
       const packages = res.data.siteConfig.packages || [];
-      const tiers = res.data.siteConfig.room_tiers?.length ? res.data.siteConfig.room_tiers : ROOM_TIERS;
-      setCatalog({ packages, tiers });
-      setF((x) => ({ ...x, packageId: packages[0]?.id || '', roomTierLevel: tierFor(packages[0], tiers) }));
+      const cfg = res.data.siteConfig;
+      const tiers = cfg.room_tiers?.length ? cfg.room_tiers : ROOM_TIERS;
+      const rooms = cfg.rooms?.length ? cfg.rooms : ROOMS_DATA;
+      const addons = (Array.isArray(cfg.addons) ? cfg.addons : []).filter((i) => i.enabled && i.online);
+      setCatalog({ packages, tiers, rooms, addons });
+      setF((x) => ({ ...x, packageId: packages[0]?.id || '' }));
     });
   }, []);
 
   const pkg = catalog?.packages.find((p) => p.id === f.packageId);
+  // Part B: the package's tier lists its included rooms; other rooms and the online add-ons are extras.
+  const included = (pkg && !pkg.isEvent && catalog.tiers.find((t) => t.tierLevel === pkg.defaultRoomTier)?.roomIds) || [];
+  const extraRooms = pkg && !pkg.isEvent ? catalog.rooms.filter((r) => !included.includes(r.id)) : [];
+  const addons = pkg && !pkg.isEvent ? catalog.addons.filter((i) => !i.mattress || pkg.allowExtraMattress) : [];
   const selection = pkg && {
     packageId: pkg.id, isEvent: Boolean(pkg.isEvent), checkInDate: f.checkInDate,
     nights: pkg.isOvernightMultiDay ? Number(f.nights) : 1, guestCount: Number(f.guestCount),
-    roomTierLevel: f.roomTierLevel === '' ? undefined : Number(f.roomTierLevel),
-    singleMattresses: num(f.singleMattresses), doubleMattresses: num(f.doubleMattresses),
-    extendedHours: num(f.extendedHours), includeGas: f.includeGas, eventDuration: Number(f.eventDuration), promoCode: f.promoCode
+    rooms: f.rooms.filter((id) => extraRooms.some((r) => r.id === id)),
+    addons: Object.fromEntries(addons.filter((i) => num(f.addons[i.itemKey] ?? '') > 0).map((i) => [i.itemKey, num(f.addons[i.itemKey])])),
+    extendedHours: num(f.extendedHours), eventDuration: Number(f.eventDuration), promoCode: f.promoCode
   };
+  const toggleRoom = (id) => set({ rooms: f.rooms.includes(id) ? f.rooms.filter((x) => x !== id) : [...f.rooms, id] });
   const quoteBody = selection && f.checkInDate && f.guestCount ? bookingRequest(selection) : null;
   const quoteKey = JSON.stringify(quoteBody);
 
@@ -88,7 +93,7 @@ export default function CreateBookingModal({ session, onClose, onCreated, onSign
     else setError(errorText(res));
   }
 
-  const tier = catalog?.tiers.find((t) => t.tierLevel === Number(f.roomTierLevel));
+  const roomName = (id) => catalog?.rooms.find((r) => r.id === id)?.name || id;
   return (
     <div role="dialog" aria-modal="true" aria-label="Create booking" className="fixed inset-0 z-50 bg-[#0B3553]/55 overflow-y-auto p-4 sm:py-10 flex justify-center items-start">
       <form onSubmit={submit} aria-label="Create booking" className="w-full max-w-3xl bg-white rounded-3xl overflow-hidden shadow-2xl">
@@ -122,22 +127,35 @@ export default function CreateBookingModal({ session, onClose, onCreated, onSign
                 )}
                 <label className={label}>Guests<input type="number" min="1" {...bind('guestCount')} className={field} /></label>
                 {pkg && !pkg.isEvent && (
-                  <label className={label}>Room tier
-                    <select {...bind('roomTierLevel')} className={field}>{catalog.tiers.map((t) => <option key={t.tierLevel} value={t.tierLevel}>{t.name}</option>)}</select>
-                  </label>
-                )}
-                {pkg && !pkg.isEvent && (
                   <>
-                    {pkg.allowExtraMattress && <label className={label}>Single mattresses<input type="number" min="0" {...bind('singleMattresses')} className={field} /></label>}
-                    {pkg.allowExtraMattress && <label className={label}>Double mattresses<input type="number" min="0" {...bind('doubleMattresses')} className={field} /></label>}
                     {pkg.maxExtendedHours > 0 && <label className={label}>Extended hours<input type="number" min="0" max={pkg.maxExtendedHours} {...bind('extendedHours')} className={field} /></label>}
-                    {pkg.gasFeeOption > 0 && (
-                      <label className={`${label} flex items-center gap-2`}><input type="checkbox" checked={f.includeGas} onChange={(e) => set({ includeGas: e.target.checked })} />Include gas</label>
-                    )}
                     <label className={label}>Promo code<input {...bind('promoCode')} className={`${field} uppercase`} /></label>
+                    <div className="col-span-2 space-y-1.5">
+                      <p className={label}>Rooms</p>
+                      <p className="text-[11px] text-slate-500">Included: <b className="text-[#0B3553]">{included.map(roomName).join(' + ') || 'none'}</b></p>
+                      {extraRooms.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {extraRooms.map((r) => (
+                            <label key={r.id} className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DBC8] text-xs font-bold text-[#0B3553] cursor-pointer">
+                              <input type="checkbox" checked={f.rooms.includes(r.id)} onChange={() => toggleRoom(r.id)} />
+                              {r.name} <span className="font-normal text-slate-500">+{formatPHP(r.addonPrice || 0)}/night</span>
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    {addons.length > 0 && (
+                      <div className="col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {addons.map((i) => (
+                          <label key={i.itemKey} className={label}>{i.label} <span className="normal-case font-normal text-slate-500">({formatPHP(i.unitPrice)}{i.per === 'night' ? '/night' : ''})</span>
+                            <input type="number" min="0" max={i.maxQty} value={f.addons[i.itemKey] ?? ''}
+                              onChange={(e) => set({ addons: { ...f.addons, [i.itemKey]: e.target.value } })} className={field} />
+                          </label>
+                        ))}
+                      </div>
+                    )}
                   </>
                 )}
-                {tier && <p className="col-span-2 text-[11px] text-slate-500">{tier.paxLabel}</p>}
               </fieldset>
 
               <fieldset className={box}>
@@ -161,7 +179,13 @@ export default function CreateBookingModal({ session, onClose, onCreated, onSign
                         <div key={k} className="bg-[#FAF8F5] rounded-xl p-2.5"><p className="text-slate-500">{k}</p><p className="text-base font-extrabold text-[#0B3553]">{formatPHP(n)}</p></div>
                       ))}
                     </div>
-                    {q.discountAmount > 0 && <p className="text-[11px] text-emerald-700 font-bold">Promo {q.promo?.code} saves {formatPHP(q.discountAmount)}.</p>}
+                    {(q.roomLines?.length > 0 || q.addonLines?.length > 0) && (
+                      <ul className="text-[11px] text-slate-600 space-y-0.5">
+                        {q.roomLines.map((r) => <li key={r.id} className="flex justify-between"><span>Extra room: {r.name}</span><span>{formatPHP(r.amount)}</span></li>)}
+                        {q.addonLines.map((a) => <li key={a.key} className="flex justify-between"><span>{a.label} × {a.qty}</span><span>{formatPHP(a.amount)}</span></li>)}
+                      </ul>
+                    )}
+                    {q.discountAmount > 0 && <p className="text-[11px] text-emerald-700 font-bold">Promo {q.promo?.code} saves {formatPHP(q.discountAmount)} on the package.</p>}
                     <p className={`p-2.5 rounded-xl text-xs font-bold ${quote.available ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
                       {q.checkInDate} {q.checkInTime} → {q.checkOutDate} {q.checkOutTime} {quote.available ? 'is free.' : 'is already taken.'}
                     </p>

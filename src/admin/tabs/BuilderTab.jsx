@@ -6,13 +6,13 @@ import { shrinkPhoto } from '../lib/photoUpload.js';
 import { AMENITIES_GALLERY } from '../../data/siteContent.js';
 import BuilderPhotos from './BuilderPhotos.jsx';
 
-const SETTING_KEYS = ['banner', 'room_upgrade_rate', 'payment_accounts', 'rooms', 'amenities', 'mattress_fees'];
+// Mattress and LPG prices now live in the Add-ons tab; rooms carry their extra-room price (Part B).
+const SETTING_KEYS = ['banner', 'payment_accounts', 'rooms', 'amenities'];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const inputCls = 'w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm';
 const payInput = 'w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs';
-const DEFAULT_FEES = { single: 150, double: 200 };
 const DEFAULT_AMENITIES = AMENITIES_GALLERY.map(({ id, title, tag, description }) => ({ id, title, tag, description }));
-const PKG_FIELDS = ['timeLabel', 'paxLabel', 'minPax', 'excessFeePerHead', 'extendedHourRate', 'gasFeeOption'];
+const PKG_FIELDS = ['timeLabel', 'paxLabel', 'minPax', 'excessFeePerHead', 'extendedHourRate'];
 const pkgNum = 'w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold';
 
 export default function BuilderTab({ onSignedOut, flash }) {
@@ -39,7 +39,6 @@ export default function BuilderTab({ onSignedOut, flash }) {
       const bad = [s, p].find((x) => !x.ok);
       if (bad) return fail(bad);
       const cfg = Object.fromEntries(SETTING_KEYS.map((k) => [k, s.data.items[k]]));
-      cfg.mattress_fees = { ...DEFAULT_FEES, ...cfg.mattress_fees };
       cfg.amenities = Array.isArray(cfg.amenities) && cfg.amenities.length ? cfg.amenities : DEFAULT_AMENITIES;
       cfg.rooms = Array.isArray(cfg.rooms) ? cfg.rooms : [];
       setPhotos(s.data.items.site_photos || {});
@@ -142,24 +141,17 @@ export default function BuilderTab({ onSignedOut, flash }) {
               className={inputCls}
             />
           </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-600 mb-1">Room Upgrade Fee Per Tier Per Night (PHP)</label>
-            <input
-              type="number"
-              aria-label="Room Upgrade Fee Per Tier Per Night (PHP)"
-              value={settings.room_upgrade_rate ?? 1000}
-              onChange={(e) => setSettings({ ...settings, room_upgrade_rate: Number(e.target.value || 0) })}
-              className={`${inputCls} font-bold`}
-            />
-          </div>
-          {[['single', 'Extra Single Mattress (PHP/night)'], ['double', 'Extra Double Mattress (PHP/night)']].map(([k, label]) => (
-            <div key={k}>
-              <label className="block text-xs font-bold text-slate-600 mb-1">{label}</label>
+          <p className="text-xs font-bold text-slate-600">Extra Room Prices (PHP per room per night)</p>
+          <p className="text-[11px] text-slate-500 -mt-2">Rooms a package includes are free; guests can add any other room at this price.</p>
+          {settings.rooms.map((room, idx) => (
+            <div key={room.id}>
+              <label className="block text-xs font-bold text-slate-600 mb-1">{room.name}</label>
               <input
                 type="number"
-                aria-label={label}
-                value={settings.mattress_fees[k]}
-                onChange={(e) => setSettings({ ...settings, mattress_fees: { ...settings.mattress_fees, [k]: Number(e.target.value || 0) } })}
+                min="0"
+                aria-label={`${room.name}: extra room price per night`}
+                value={room.addonPrice ?? ''}
+                onChange={(e) => setSettings({ ...settings, rooms: settings.rooms.map((r, i) => (i === idx ? { ...r, addonPrice: Number(e.target.value || 0) } : r)) })}
                 className={`${inputCls} font-bold`}
               />
             </div>
@@ -232,8 +224,8 @@ export default function BuilderTab({ onSignedOut, flash }) {
                     <input aria-label={`${pkg.name}: Max Pax`} type="number" value={pkg.maxPax} onChange={(e) => setPkg(idx, { maxPax: Number(e.target.value) })} className={pkgNum} />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {[['minPax', 'Min Pax'], ['excessFeePerHead', 'Excess ₱/head'], ['extendedHourRate', 'Extra hour ₱'], ['gasFeeOption', 'Gas fee ₱']].map(([k, label]) => (
+                <div className="grid grid-cols-3 gap-2">
+                  {[['minPax', 'Min Pax'], ['excessFeePerHead', 'Excess ₱/head'], ['extendedHourRate', 'Extra hour ₱']].map(([k, label]) => (
                     <div key={k}>
                       <label className="block text-[10px] font-bold text-slate-500">{label}</label>
                       <input aria-label={`${pkg.name}: ${label}`} type="number" value={pkg[k] ?? ''} onChange={(e) => setPkg(idx, { [k]: Number(e.target.value) })} className={pkgNum} />

@@ -14,7 +14,7 @@ import SignIn from './SignIn.jsx';
 import AnalyticsTab from './tabs/AnalyticsTab.jsx';
 import GatepassTab from './tabs/GatepassTab.jsx';
 import ArrivalsTab from './tabs/ArrivalsTab.jsx';
-import InventoryTab from './tabs/InventoryTab.jsx';
+import AddonsTab from './tabs/AddonsTab.jsx';
 import BuilderTab from './tabs/BuilderTab.jsx';
 import PromosTab from './tabs/PromosTab.jsx';
 import ReservationsTab from './tabs/ReservationsTab.jsx';
@@ -121,7 +121,7 @@ export default function AdminPortal() {
       body = <ArrivalsTab {...tabProps} onCheckIn={(reference) => { setGatepassCode(reference); setActiveTab('gatepass'); }} />;
       break;
     case 'inventory':
-      body = <InventoryTab {...tabProps} />;
+      body = <AddonsTab {...tabProps} />;
       break;
     case 'builder':
       body = <BuilderTab {...tabProps} />;

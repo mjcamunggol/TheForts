@@ -5,6 +5,7 @@ import { errorText, newKey } from '../lib/portal.js';
 import { TURNOVER_CHECKLIST_ITEMS } from '../../data/siteContent.js';
 import { formatPHP } from '../../utils/dateUtils.js';
 import CompleteStay from '../CompleteStay.jsx';
+import PrepNotes from '../PrepNotes.jsx';
 import { cartSet, gateAmountError, outstandingOf, payBadge, stayBadge } from '../lib/bookings.js';
 
 const STAY_TONE = { done: 'bg-slate-200 text-slate-700', in: 'bg-sky-100 text-sky-800' };
@@ -143,6 +144,7 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
                       {b.waiverSignedAt && <span className="text-[11px] font-bold bg-sky-50 text-sky-700 px-2.5 py-0.5 rounded-full">Waiver Signed ✓</span>}
                     </div>
                     <h3 className="text-lg font-bold text-[#0B3553] mt-1.5">{b.packageName} {b.roomTierName ? `• ${b.roomTierName}` : ''}</h3>
+                    <PrepNotes prep={b.prep} />
                     <p className="text-xs text-slate-600 mt-0.5">
                       <strong>In:</strong> {dayTime(b.checkInDate, b.checkInTime)} → <strong>Out:</strong> {dayTime(b.checkOutDate, b.checkOutTime)}
                     </p>

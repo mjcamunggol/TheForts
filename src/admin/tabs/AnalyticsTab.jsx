@@ -322,7 +322,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
 
               <div className="bg-white rounded-2xl border border-[#E6DBC8] p-5">
                 <span className="text-xs font-semibold text-slate-500">
-                  Upgrades &amp; POS Add-Ons
+                  Extra Rooms &amp; POS Add-Ons
                 </span>
                 <p className="text-2xl font-brand-serif font-extrabold text-[#1D5B8C] mt-1">
                   {sum.upgradesAndPos === null ? '—' : formatPHP(sum.upgradesAndPos)}
@@ -330,7 +330,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                 <span className="text-[11px] text-slate-500">
                   {sum.allHand
                     ? 'Not recorded for hand-entered months'
-                    : `Upgrades: ${formatPHP(upgrades)} • POS: ${formatPHP(pos)}${mixed ? ` · none recorded in ${handName}` : ''}`}
+                    : `Extra rooms: ${formatPHP(upgrades)} • POS: ${formatPHP(pos)}${mixed ? ` · none recorded in ${handName}` : ''}`}
                 </span>
               </div>
 

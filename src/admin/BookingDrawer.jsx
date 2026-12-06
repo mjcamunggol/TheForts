@@ -152,7 +152,9 @@ export default function BookingDrawer({ reference, session, onClose, onChanged, 
             <Section title="Details">
               <Row k="Guest" v={`${b.guestName} · ${b.guestCount} guests`} />
               <Row k="Contact" v={[b.guestPhone, b.guestEmail].filter(Boolean).join(' · ')} />
-              <Row k="Package & room" v={[b.packageName, b.roomTierName].filter(Boolean).join(' + ')} />
+              <Row k="Package" v={b.packageName} />
+              <Row k="Rooms" v={b.prep && [b.prep.rooms.join(' + '), b.prep.extraRooms.length ? `extra: ${b.prep.extraRooms.join(', ')}` : ''].filter(Boolean).join(' · ')} />
+              <Row k="Add-ons" v={b.prep && b.prep.addons.map((a) => `${a.label} × ${a.qty}`).join(', ')} />
               <Row k="Stay" v={`${b.checkInDate} ${b.checkInTime} → ${b.checkOutDate} ${b.checkOutTime}`} />
               <Row k="Source" v={[b.source, money && money.promoCode && `promo ${money.promoCode}`].filter(Boolean).join(' · ')} />
               <Row k="Waiver" v={b.waiverSignedAt && `Signed by ${b.waiverSignerName}, ${when(b.waiverSignedAt)}`} />
@@ -168,6 +170,16 @@ export default function BookingDrawer({ reference, session, onClose, onChanged, 
                   <p>Outstanding <b className="block text-base text-orange-600">{formatPHP(money.outstanding)}</b></p>
                   <p>Deposit due <b className="block text-base">{formatPHP(money.requiredDeposit)}</b></p>
                 </div>
+                {money.lines && (
+                  <ul className="text-xs text-slate-600 space-y-0.5">
+                    {money.lines.map((l, i) => (
+                      <li key={i} className={`flex justify-between gap-3 ${l.amount < 0 ? 'text-emerald-700 font-bold' : ''}`}>
+                        <span>{l.label}</span><span>{l.amount < 0 ? '−' : ''}{formatPHP(Math.abs(l.amount))}</span>
+                      </li>
+                    ))}
+                    {money.priceOverridden && <li className="font-bold text-orange-700">Price set by staff: {formatPHP(money.finalPrice)}</li>}
+                  </ul>
+                )}
                 {unquoted && <p className="text-xs font-bold text-orange-700">The event price isn't set yet. Set it before confirming the booking.</p>}
                 {canPrice && (panel === 'price' ? (
                   <PriceBox current={money.finalPrice} busy={busy} onClose={() => setPanel(null)}

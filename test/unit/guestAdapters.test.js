@@ -18,7 +18,8 @@ const track = {
   timeSlot: 'overnight', checkInDate: '2026-12-05', checkOutDate: '2026-12-06',
   checkInTime: '2:00 PM', checkOutTime: '12:00 PM', nights: 1, guestName: 'Ana', guestCount: 4,
   roomTierName: 'Deluxe',
-  breakdown: { baseAmount: 1, upgradeAmount: 0, extrasAmount: 0, originalPrice: 5000, discountAmount: 0, finalPrice: 5000, requiredDeposit: 2500 },
+  breakdown: { baseAmount: 1, upgradeAmount: 0, extrasAmount: 0, originalPrice: 5000, discountAmount: 0, finalPrice: 5000, requiredDeposit: 2500, lines: [{ kind: 'package', label: 'Package', amount: 5000 }] },
+  prep: { rooms: ['THE VISTA'], extraRooms: [], addons: [] },
   promoCode: null, amountPaid: 2500, balance: 2500, paymentStatus: 'PARTIAL', expiresAt: null,
   gatepassCode: 'GP1', waiverSignedAt: '2026-12-05T01:00:00Z', waiverSignerName: 'Ana', receiptsUploaded: 0
 };
@@ -28,7 +29,7 @@ test('toTrackerBooking', () => {
     booking_id: 'FORTS-482910', status: 'Booked', raw_status: 'CONFIRMED', category: 'resort',
     package_name: 'Overnight', check_in_date: '2026-12-05', check_in_time: '2:00 PM',
     check_out_date: '2026-12-06', check_out_time: '12:00 PM', guest_name: 'Ana', guest_count: 4,
-    room_tier_name: 'Deluxe', total_rate: 5000, down_payment_50: 2500, balance: 2500, amount_paid: 2500,
+    room_tier_name: 'Deluxe', price_lines: [{ kind: 'package', label: 'Package', amount: 5000 }], prep: { rooms: ['THE VISTA'], extraRooms: [], addons: [] }, total_rate: 5000, down_payment_50: 2500, balance: 2500, amount_paid: 2500,
     arrival_balance: 2500, has_receipt: false, waiver_signed_at: '2026-12-05T01:00:00Z', waiver_signer_name: 'Ana', gatepass_code: 'GP1'
   });
   assert.equal(toTrackerBooking({ ...track, receiptsUploaded: 2 }).has_receipt, true);

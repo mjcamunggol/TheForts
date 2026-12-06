@@ -3,6 +3,7 @@ import { api } from '../../api/client.js';
 import { errorText } from '../lib/portal.js';
 import { formatPHP } from '../../utils/dateUtils.js';
 import { REJECT_REASONS, outstandingOf, rejectReason } from '../lib/bookings.js';
+import PrepNotes from '../PrepNotes.jsx';
 
 const noticeCls = 'p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold';
 const GREEN = { box: 'bg-emerald-100 border-emerald-300 text-emerald-800', title: 'Valid: OK to admit', sub: "Booked · inside today's entry window" };
@@ -154,6 +155,7 @@ export default function GatepassTab({ session, onSignedOut, flash, initialCode =
             <div><p className="text-slate-500">Check-in</p><p className="font-bold">{slot(b.checkInDate, b.checkInTime)}</p></div>
             <div><p className="text-slate-500">Check-out</p><p className="font-bold">{slot(b.checkOutDate, b.checkOutTime)}</p></div>
             {due > 0 && <div className="col-span-2 bg-amber-100 rounded-xl px-3 py-2 text-amber-800 font-extrabold">Balance to collect: {formatPHP(due)}</div>}
+            <PrepNotes prep={b.prep} className="col-span-2 mt-0" />
           </section>
         )}
         {result.verdict === 'OK' && (

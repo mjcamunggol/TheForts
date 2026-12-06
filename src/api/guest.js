@@ -18,6 +18,8 @@ export function toTrackerBooking(t) {
     guest_name: t.guestName,
     guest_count: t.guestCount,
     room_tier_name: t.roomTierName,
+    price_lines: t.breakdown.lines || [],
+    prep: t.prep || null,
     total_rate: t.breakdown.finalPrice,
     down_payment_50: t.breakdown.requiredDeposit,
     balance: t.balance,
