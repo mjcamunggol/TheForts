@@ -29,7 +29,7 @@ test('pricesFrom reads fees and the two tour packages', () => {
 test("filled copy equals today's text", () => {
   const has = (s, t) => assert.ok(fillPrices(s, {}).includes(t), t);
   has(JSON.stringify(ROOMS_DATA), '+₱150 single / +₱200 double');
-  has(JSON.stringify(DEFAULT_ANNOUNCEMENT_BANNER), 'Flexible Room Tier Upgrades (+₱1,000/night per tier)');
+  has(JSON.stringify(DEFAULT_ANNOUNCEMENT_BANNER), 'Add Extra Rooms from ₱1,000/night');
   assert.ok(!JSON.stringify(DEFAULT_ANNOUNCEMENT_BANNER).includes('₱'), 'banner default uses the token');
   has(JSON.stringify(FAQS_DATA), 'Extra Single Mattress (+₱150/night), Extra Double Mattress (+₱200/night)');
   has(JSON.stringify(STAYCATION_POLICIES_PDF), '₱150/head (Day Tour) or ₱200/head per night');
@@ -55,18 +55,18 @@ test('pricesFrom reads the upgrade rate and the 22-hour family package add-ons',
 
 test("filled upgrade, gas and extra-hour copy equals today's text", () => {
   const has = (s, t) => assert.ok(fillPrices(s, {}).includes(t), t);
-  has(JSON.stringify(ROOMS_DATA), 'Included on Night Tour or available as +₱1,000/night tier upgrade');
-  has(JSON.stringify(ROOMS_DATA), 'Upgradeable to higher barkada tiers at +₱1,000/night per tier');
-  has(JSON.stringify(FAQS_DATA), 'How do Room Selection and Room Tier Upgrades (+₱1,000/night) work?');
-  has(JSON.stringify(FAQS_DATA), 'You can upgrade to a higher room tier for +₱1,000 per tier up per night!');
+  // Part B: site copy describes extra rooms (the chatbot prompt below is left as it was, by the owner's choice)
+  has(JSON.stringify(ROOMS_DATA), 'Included on Night Tour or add it to any stay');
+  has(JSON.stringify(FAQS_DATA), 'Which rooms are included, and can I add more?');
+  has(JSON.stringify(FAQS_DATA), 'priced per room per night (from ₱1,000/night)');
   has(JSON.stringify(FAQS_DATA), 'Optional add-ons include Kitchen LPG cooking (+₱400/night)');
   has(JSON.stringify(STAYCATION_POLICIES_PDF), 'Extended stay is subject to availability at ₱500/hour (max 2 hours).');
-  has(JSON.stringify(STAYCATION_POLICIES_PDF), 'Guests may upgrade their included room tier for +₱1,000 per tier up per night.');
+  has(JSON.stringify(STAYCATION_POLICIES_PDF), 'Any other room can be added as an extra, priced per room per night (from ₱1,000/night).');
   has(JSON.stringify(STAYCATION_POLICIES_PDF), 'LPG cooking use is available for +₱400/night.');
   has(JSON.stringify(AMENITIES_GALLERY), 'Optional LPG (+₱400/night)');
   has(JSON.stringify(AMENITIES_GALLERY), 'Optional LPG Add-On (+₱400/night)');
   has(JSON.stringify(AMENITIES_GALLERY), 'optional +₱400/night LPG cooking use');
-  has(JSON.stringify(PACKAGES_DATA), 'Includes 1 Family Room w/ Private CR (Upgradeable at +₱1,000/tier)');
+  has(JSON.stringify(PACKAGES_DATA), 'Includes 1 Family Room w/ Private CR (Add more rooms from ₱1,000/night)');
   has(RESORT_SYSTEM_PROMPT, 'ROOM SELECTION & TIER UPGRADE POLICY (+₱1,000 PER TIER UP PER NIGHT)');
   has(RESORT_SYSTEM_PROMPT, 'Guests can upgrade their included room tier for +₱1,000 per tier up PER NIGHT.');
   has(RESORT_SYSTEM_PROMPT, 'LPG / Cooking Fee: ₱400 per night');

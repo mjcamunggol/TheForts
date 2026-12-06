@@ -16,7 +16,7 @@ import { FALLBACK_IMAGES, SITE_IMAGES } from './bookingData.js';
 export const DEFAULT_ANNOUNCEMENT_BANNER = {
   highlight: 'Now Open for Exclusive Resort & Event Bookings!',
   subtext1: '100% Private Pool, Pavilion & Riverside Access',
-  subtext2: 'Flexible Room Tier Upgrades (+{upgradeRate}/night per tier)'
+  subtext2: 'Add Extra Rooms from {roomFrom}/night'
 };
 
 export const DEFAULT_PAYMENT_ACCOUNTS = {
@@ -121,11 +121,11 @@ export const STAYCATION_POLICIES_PDF = [
   },
   {
     num: '03',
-    title: 'Room Selection & Tier Upgrades',
+    title: 'Rooms & Extra Rooms',
     icon: BedDouble,
     items: [
-      'Guests may upgrade their included room tier for +{upgradeRate} per tier up per night.',
-      'Room downgrades below your registered guest count are not permitted (e.g., a 10-pax group may book rooms accommodating 10 pax and up, starting at The River Loft).'
+      'Every package comes with its rooms included, matched to your group size.',
+      'Any other room can be added as an extra, priced per room per night (from {roomFrom}/night).'
     ]
   },
   {
@@ -255,9 +255,9 @@ export const FAQS_DATA = [
       'We offer (1) Exclusive Resort Bookings for 1–30 guests (choose Day Tour 8AM–5PM, Night Tour 8PM–5AM, or 22-Hour Overnight 2PM–12NN with private access to pools, pavilion, riverside balcony & rooms) and (2) Events & Celebrations Venue Rental for 31–100 guests (6, 8, or 12 hours).'
   },
   {
-    question: 'How do Room Selection and Room Tier Upgrades (+{upgradeRate}/night) work?',
+    question: 'Which rooms are included, and can I add more?',
     answer:
-      'Every Exclusive Resort package comes with an included room tier matched to your group size. You can upgrade to a higher room tier for +{upgradeRate} per tier up per night! To ensure guest comfort, room downgrades below your registered headcount are disabled (e.g., a 10-guest booking can select rooms accommodating 10 guests and up, starting at The River Loft).'
+      "Every Exclusive Resort package comes with fixed rooms matched to your group size. You can add any other room as an extra, priced per room per night (from {roomFrom}/night). Each room's price is shown when you pick it."
   },
   {
     question: 'How do Promo Codes work?',

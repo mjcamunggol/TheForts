@@ -168,7 +168,7 @@ export const PACKAGES_DATA = [
     maxExtendedHours: 2,
     extendedHourRate: 500,
     badge: '1 Room Included • Upgradeable',
-    includedRooms: 'Includes 1 Air-Conditioned Room (Upgradeable at +{upgradeRate}/tier)',
+    includedRooms: 'Includes 1 Air-Conditioned Room (Add more rooms from {roomFrom}/night)',
     description:
       'Exclusive daytime access (8:00 AM – 5:00 PM) to the swimming pool, riverside balcony, pavilion, and included resting room.'
   },
@@ -200,7 +200,7 @@ export const PACKAGES_DATA = [
     maxExtendedHours: 2,
     extendedHourRate: 500,
     badge: 'Family Room Included • Upgradeable',
-    includedRooms: 'Includes 1 Family Room w/ Private CR (Upgradeable at +{upgradeRate}/tier)',
+    includedRooms: 'Includes 1 Family Room w/ Private CR (Add more rooms from {roomFrom}/night)',
     description:
       'Exclusive evening resort access from 8:00 PM to 5:00 AM for up to 30 guests, including 1 Family Room with private CR.'
   },
@@ -429,6 +429,7 @@ export const PACKAGES_DATA = [
 export const ROOMS_DATA = [
   {
     id: 'room-cozy-den',
+    addonPrice: 1000,
     tierId: 'tier-1-cozy',
     tierLevel: 1,
     defaultResortPackageId: 'day-tour',
@@ -453,6 +454,7 @@ export const ROOMS_DATA = [
   },
   {
     id: 'room-vista',
+    addonPrice: 1500,
     tierId: 'tier-2-vista',
     tierLevel: 2,
     defaultResortPackageId: 'night-tour',
@@ -470,13 +472,14 @@ export const ROOMS_DATA = [
       'Air-conditioned room',
       '2 double beds & comfortable sofa',
       'Private bathroom',
-      'Included on Night Tour or available as +{upgradeRate}/night tier upgrade'
+      'Included on Night Tour or add it to any stay'
     ],
     localSrc: SITE_IMAGES.vistaRoom,
     image: FALLBACK_IMAGES.vistaRoom
   },
   {
     id: 'room-hideout',
+    addonPrice: 1200,
     tierId: 'tier-3-hideout-family',
     tierLevel: 3,
     defaultResortPackageId: 'overnight-family',
@@ -494,13 +497,14 @@ export const ROOMS_DATA = [
       'Air-conditioned room',
       '2 single bunk beds & 1 double bed',
       'Shared bathroom access',
-      'Upgradeable to higher barkada tiers at +{upgradeRate}/night per tier'
+      'Can be added to any stay as an extra room'
     ],
     localSrc: SITE_IMAGES.hideoutRoom,
     image: FALLBACK_IMAGES.hideoutRoom
   },
   {
     id: 'room-river-loft',
+    addonPrice: 1800,
     tierId: 'tier-4-river-loft',
     tierLevel: 4,
     defaultResortPackageId: 'overnight-barkada',

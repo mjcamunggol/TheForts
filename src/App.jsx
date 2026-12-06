@@ -47,7 +47,6 @@ import {
   PACKAGES_DATA,
   ROOMS_DATA,
   ROOM_TIERS,
-  ROOM_UPGRADE_RATE_PER_TIER,
   SITE_IMAGES
 } from './data/bookingData.js';
 import {
@@ -79,7 +78,7 @@ import { fillPrices, pricesFrom, PRICE_DEFAULTS } from '../functions/lib/priceTe
 import { FacebookIcon, InstagramIcon } from './components/SocialIcons.jsx';
 import FortsAIChatbot from './components/FortsAIChatbot.jsx';
 import { FortsBrandLogo, SmartResortImage } from './components/SiteImages.jsx';
-import RoomUpgradeSelector from './components/RoomUpgradeSelector.jsx';
+import RoomAddonSelector from './components/RoomAddonSelector.jsx';
 import PromosSection from './components/PromosSection.jsx';
 
 export default function App() {
@@ -88,7 +87,6 @@ export default function App() {
   const [openFaqIndex, setOpenFaqIndex] = useState(0);
 
   const MAX_ADDITIONAL_HEADS = 60;
-  const MAX_EXTRA_MATTRESSES = 60;
 
   // Live Hydrated CMS + Bookings State from Cloudflare D1 (live API; no demo data)
   const [takenBlocks, setTakenBlocks] = useState(() => new Set());
@@ -99,7 +97,6 @@ export default function App() {
 
   const activeBanner = cmsConfig?.banner || DEFAULT_ANNOUNCEMENT_BANNER;
   const activePaymentAccounts = cmsConfig?.payment_accounts || DEFAULT_PAYMENT_ACCOUNTS;
-  const activeUpgradeRate = Number(cmsConfig?.room_upgrade_rate ?? ROOM_UPGRADE_RATE_PER_TIER);
   const activeRoomTiers = cmsConfig?.room_tiers?.length ? cmsConfig.room_tiers : ROOM_TIERS;
   const rawPrices = pricesFrom(cmsConfig || {});
   const sitePrices = Object.fromEntries(
@@ -173,12 +170,10 @@ export default function App() {
   const [selectedEventPkgId, setSelectedEventPkgId] = useState('event-birthday');
 
   const [guestCount, setGuestCount] = useState(8);
-  const [selectedRoomTierLevel, setSelectedRoomTierLevel] = useState(3);
+  const [addedRooms, setAddedRooms] = useState([]); // extra rooms beyond the package's included ones
   const [showOptionalExtras, setShowOptionalExtras] = useState(false);
 
-  const [extraSingleMattresses, setExtraSingleMattresses] = useState(0);
-  const [extraDoubleMattresses, setExtraDoubleMattresses] = useState(0);
-  const [includeGasFee, setIncludeGasFee] = useState(false);
+  const [addonQty, setAddonQty] = useState({}); // add-on itemKey -> qty
   const [extendedHours, setExtendedHours] = useState(0);
   const [eventTimePreference, setEventTimePreference] = useState('8 Hours (9:00 AM – 5:00 PM)');
 
@@ -247,26 +242,39 @@ export default function App() {
     );
   }, [selectedBookingType, resortScheduleMode, selectedEventPkgId, guestCount, activePackages]);
 
-  // Minimum Room Tier based on guestCount + package default (STRICT NO-DOWNGRADE RULE)
-  const minRequiredRoomTier = useMemo(() => {
-    if (selectedPackage.isEvent) return 1;
-    const minByPaxObj = activeRoomTiers.find((t) => t.maxPax >= guestCount);
-    const paxTier = minByPaxObj
-      ? minByPaxObj.tierLevel
-      : activeRoomTiers[activeRoomTiers.length - 1]?.tierLevel || 6;
-    return Math.max(selectedPackage.defaultRoomTier || 1, paxTier);
-  }, [selectedPackage, guestCount, activeRoomTiers]);
-
-  // Derived effective tier snaps upward automatically without extra renders when guestCount rises
-  const effectiveRoomTierLevel = Math.max(selectedRoomTierLevel, minRequiredRoomTier);
-
-  const selectedRoomTierObj = useMemo(
-    () =>
-      activeRoomTiers.find((t) => t.tierLevel === effectiveRoomTierLevel) ||
-      activeRoomTiers.find((t) => t.tierLevel === minRequiredRoomTier) ||
-      activeRoomTiers[0],
-    [activeRoomTiers, effectiveRoomTierLevel, minRequiredRoomTier]
+  // Part B: the package's default tier names its included rooms; other rooms and the online add-ons are extras.
+  // Choices that stop applying (a room now included, a mattress on a package without them) simply drop out here.
+  const includedRoomIds = useMemo(
+    () => (selectedPackage.isEvent ? [] : activeRoomTiers.find((t) => t.tierLevel === selectedPackage.defaultRoomTier)?.roomIds || []),
+    [selectedPackage, activeRoomTiers]
   );
+  const roomCatalog = useMemo(() => (cmsConfig?.rooms?.length ? cmsConfig.rooms : ROOMS_DATA), [cmsConfig]);
+  const includedRoomNames = includedRoomIds.map((id) => roomCatalog.find((r) => r.id === id)?.name || id).join(' + ');
+  const effectiveAddedRooms = useMemo(
+    () =>
+      selectedPackage.isEvent
+        ? []
+        : addedRooms.filter((id) => !includedRoomIds.includes(id) && roomCatalog.some((r) => r.id === id)),
+    [selectedPackage, addedRooms, includedRoomIds, roomCatalog]
+  );
+  const offeredAddons = useMemo(
+    () =>
+      selectedPackage.isEvent
+        ? []
+        : (Array.isArray(cmsConfig?.addons) ? cmsConfig.addons : []).filter(
+            (i) => i.enabled && i.online && (!i.mattress || selectedPackage.allowExtraMattress)
+          ),
+    [selectedPackage, cmsConfig]
+  );
+  const effectiveAddonQty = useMemo(
+    () =>
+      Object.fromEntries(
+        offeredAddons.filter((i) => addonQty[i.itemKey] > 0).map((i) => [i.itemKey, Math.min(addonQty[i.itemKey], i.maxQty)])
+      ),
+    [offeredAddons, addonQty]
+  );
+  const toggleRoom = (id) => setAddedRooms((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const setAddon = (key, qty) => setAddonQty((prev) => ({ ...prev, [key]: Math.max(0, qty) }));
 
   // Normalize single-day vs multi-day dates when switching schedule mode
   const normalizeDatesForMode = (isMultiDay, dates) => {
@@ -290,8 +298,6 @@ export default function App() {
   const handleSwitchScheduleMode = (mode) => {
     setResortScheduleMode(mode);
     setDateLimitNotice('');
-    setExtraSingleMattresses(0);
-    setExtraDoubleMattresses(0);
     setSelectedDates((prev) => normalizeDatesForMode(mode === 'overnight', prev));
   };
 
@@ -408,12 +414,12 @@ export default function App() {
         stayDurationLabel: 'Pick dates on calendar',
         nightlyDetails: [],
         baseRate: 0,
-        roomUpgradeTiers: 0,
-        roomUpgradeFee: 0,
+        roomLines: [],
+        roomsFee: 0,
         excessGuests: 0,
         excessFee: 0,
-        mattressFee: 0,
-        gasFee: 0,
+        addonLines: [],
+        addonsFee: 0,
         extendedFee: 0,
         subtotal: 0,
         promoDiscount: 0,
@@ -446,30 +452,37 @@ export default function App() {
     const allAvailable = nightlyDetails.every((n) => n.available);
     const baseRate = nightlyDetails.reduce((sum, n) => sum + (n.rate || 0), 0);
 
-    // Room Tier Upgrade Fee: +₱1,000 PER TIER UP PER NIGHT
-    const roomUpgradeTiers = selectedPackage.isEvent
-      ? 0
-      : Math.max(0, effectiveRoomTierLevel - minRequiredRoomTier);
-    const roomUpgradeFee = roomUpgradeTiers * activeUpgradeRate * nightsCount;
+    // Extra rooms are per room per night; add-ons per night or per stay (same rules as the server).
+    const roomNights = Math.max(1, nightsCount);
+    const roomLines = effectiveAddedRooms.map((id) => {
+      const room = roomCatalog.find((r) => r.id === id);
+      return { id, name: room?.name || id, amount: (Number(room?.addonPrice) || 0) * roomNights };
+    });
+    const roomsFee = roomLines.reduce((sum, r) => sum + r.amount, 0);
 
     const excessGuests = Math.max(0, guestCount - selectedPackage.maxPax);
     const excessFee = excessGuests * selectedPackage.excessFeePerHead * nightsCount;
 
-    const mattressFee =
-      (extraSingleMattresses * sitePrices.mattressSingle + extraDoubleMattresses * sitePrices.mattressDouble) * nightsCount;
-    const gasFee = includeGasFee ? selectedPackage.gasFeeOption * nightsCount : 0;
+    const addonLines = offeredAddons
+      .filter((i) => effectiveAddonQty[i.itemKey])
+      .map((i) => {
+        const qty = effectiveAddonQty[i.itemKey];
+        const per = i.per === 'night' ? roomNights : 1;
+        return { key: i.itemKey, label: i.label, qty, nights: per, amount: i.unitPrice * qty * per };
+      });
+    const addonsFee = addonLines.reduce((sum, a) => sum + a.amount, 0);
     const extendedFee = extendedHours * (selectedPackage.extendedHourRate || 500);
 
-    const subtotal =
-      baseRate + roomUpgradeFee + excessFee + mattressFee + gasFee + extendedFee;
+    const subtotal = baseRate + roomsFee + excessFee + addonsFee + extendedFee;
 
+    // The promo discounts the package price only, and its minimum spend is checked against it.
     let promoDiscount = 0;
     if (appliedPromo && promoSystemEnabled && !selectedPackage.isEvent) {
-      if (subtotal >= Number(appliedPromo.minSpend || 0)) {
+      if (baseRate >= Number(appliedPromo.minSpend || 0)) {
         promoDiscount =
           appliedPromo.discountType === 'PERCENT'
-            ? Math.round(subtotal * (Number(appliedPromo.discountValue) / 100))
-            : Math.min(subtotal, Number(appliedPromo.discountValue));
+            ? Math.round(baseRate * (Number(appliedPromo.discountValue) / 100))
+            : Math.min(baseRate, Number(appliedPromo.discountValue));
       }
     }
 
@@ -486,12 +499,12 @@ export default function App() {
         : selectedPackage.duration,
       nightlyDetails,
       baseRate,
-      roomUpgradeTiers,
-      roomUpgradeFee,
+      roomLines,
+      roomsFee,
       excessGuests,
       excessFee,
-      mattressFee,
-      gasFee,
+      addonLines,
+      addonsFee,
       extendedFee,
       subtotal,
       promoDiscount,
@@ -504,13 +517,11 @@ export default function App() {
     selectedPackage,
     customHolidays,
     getDateBookingStatus,
-    effectiveRoomTierLevel,
-    minRequiredRoomTier,
-    activeUpgradeRate,
+    roomCatalog,
+    effectiveAddedRooms,
+    offeredAddons,
+    effectiveAddonQty,
     guestCount,
-    extraSingleMattresses,
-    extraDoubleMattresses,
-    includeGasFee,
     extendedHours,
     appliedPromo,
     promoSystemEnabled
@@ -534,11 +545,9 @@ export default function App() {
     checkInDate: checkInDateKey,
     nights: selectedPackage.isOvernightMultiDay ? priceBreakdown.nightsCount : 1,
     guestCount,
-    roomTierLevel: selectedRoomTierObj?.tierLevel,
-    singleMattresses: extraSingleMattresses,
-    doubleMattresses: extraDoubleMattresses,
+    rooms: effectiveAddedRooms,
+    addons: effectiveAddonQty,
     extendedHours,
-    includeGas: includeGasFee,
     eventDuration: eventDurationHours(eventTimePreference),
     promoCode
   });
@@ -605,12 +614,8 @@ export default function App() {
       setResortScheduleMode('overnight');
     }
 
-    if (guestCount > room.maxPax) {
-      // Never downgrade below guestCount; snap room tier up to fit their group
-      setSelectedRoomTierLevel(Math.max(room.tierLevel, minRequiredRoomTier));
-    } else {
-      setSelectedRoomTierLevel(room.tierLevel);
-    }
+    // Add the room as an extra; if the package already includes it, it simply shows as included.
+    setAddedRooms((prev) => (prev.includes(room.id) ? prev : [...prev, room.id]));
 
     setWizardStep(2);
     document.getElementById('booking-calendar')?.scrollIntoView({ behavior: 'smooth' });
@@ -1033,7 +1038,7 @@ export default function App() {
                 title: '3. Room & Extras',
                 summary: selectedPackage.isEvent
                   ? eventTimePreference.split('(')[0]
-                  : selectedRoomTierObj?.shortName || 'Included Room'
+                  : includedRoomNames || 'Included Room'
               }
             ].map((step) => {
               const isCurrent = wizardStep === step.num;
@@ -1175,10 +1180,10 @@ export default function App() {
                     {selectedBookingType === 'resort' && (
                       <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
                         {[
-                          { label: '4–8 Family', pax: 6 },
-                          { label: '10–15 Barkada', pax: 10 },
-                          { label: '16–20 Group', pax: 18 },
-                          { label: '21–30 Whole Resort', pax: 25 }
+                          { label: '4–8 Family', pax: 8 },
+                          { label: '10–15 Barkada', pax: 15 },
+                          { label: '16–20 Group', pax: 20 },
+                          { label: '21–30 Whole Resort', pax: 30 }
                         ].map((preset) => (
                           <button
                             key={preset.label}
@@ -1455,14 +1460,12 @@ export default function App() {
                   ) : (
                     <>
                       <div className="bg-white rounded-2xl border border-[#E6DBC8] p-5 sm:p-6">
-                        <RoomUpgradeSelector
-                          roomTiers={activeRoomTiers}
-                          guestCount={guestCount}
+                        <RoomAddonSelector
+                          rooms={activeRoomsData}
+                          includedIds={includedRoomIds}
+                          addedIds={effectiveAddedRooms}
                           nightsCount={Math.max(1, priceBreakdown.nightsCount)}
-                          baseTierLevel={minRequiredRoomTier}
-                          selectedTierLevel={effectiveRoomTierLevel}
-                          upgradeRatePerTier={activeUpgradeRate}
-                          onSelectTier={(lvl) => setSelectedRoomTierLevel(lvl)}
+                          onToggle={toggleRoom}
                         />
                       </div>
 
@@ -1476,7 +1479,7 @@ export default function App() {
                           <div>
                             <span className="text-sm font-bold text-[#0B3553] flex items-center gap-2">
                               <Flame className="w-4 h-4 text-[#8A6D3B]" />
-                              Optional Extras (Kitchen LPG, Extra Mattresses, Extended Hours)
+                              Optional Add-Ons (Kitchen LPG, Mattresses, Ice, Charcoal, Extended Hours)
                             </span>
                             <p className="text-xs text-slate-500 mt-0.5">
                               No corkage on outside food! Tap to customize optional add-ons.
@@ -1491,89 +1494,55 @@ export default function App() {
 
                         {showOptionalExtras && (
                           <div className="px-5 pb-5 pt-2 border-t border-slate-100 space-y-3.5 text-xs sm:text-sm">
-                            <div className="flex items-center justify-between">
-                              <div>
-                                <p className="font-bold text-[#0B3553]">Kitchen LPG Cooking Use</p>
-                                <p className="text-xs text-slate-500">+{formatPHP(selectedPackage.gasFeeOption)} per night</p>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => setIncludeGasFee(!includeGasFee)}
-                                className={`px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer ${
-                                  includeGasFee
-                                    ? 'bg-[#0B3553] text-white border-[#0B3553]'
-                                    : 'bg-[#FAF8F5] text-[#0B3553] border-[#E6DBC8]'
-                                }`}
-                              >
-                                {includeGasFee ? 'Added ✓' : `Add +${formatPHP(selectedPackage.gasFeeOption)}/n`}
-                              </button>
-                            </div>
-
-                            {selectedPackage.isOvernightMultiDay && (
-                              <>
-                                <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                                  <span>{`Extra Single Mattress (+${fillPrices('{mattressSingle}', sitePrices)}/night)`}</span>
-                                  <div className="flex items-center gap-2">
-                                    <button
-                                      type="button"
-                                      aria-label="Remove an extra single mattress"
-                                      onClick={() =>
-                                        setExtraSingleMattresses((m) => Math.max(0, m - 1))
-                                      }
-                                      className="w-7 h-7 rounded-lg bg-slate-100 font-bold cursor-pointer"
-                                    >
-                                      -
-                                    </button>
-                                    <span className="w-6 text-center font-bold">
-                                      {extraSingleMattresses}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      aria-label="Add an extra single mattress"
-                                      onClick={() =>
-                                        setExtraSingleMattresses((m) =>
-                                          Math.min(MAX_EXTRA_MATTRESSES, m + 1)
-                                        )
-                                      }
-                                      className="w-7 h-7 rounded-lg bg-[#0B3553] text-white font-bold cursor-pointer"
-                                    >
-                                      +
-                                    </button>
+                            {offeredAddons.map((item, idx) => {
+                              const qty = effectiveAddonQty[item.itemKey] || 0;
+                              const unit = item.per === 'night' ? '/night' : '';
+                              return (
+                                <div
+                                  key={item.itemKey}
+                                  className={`flex items-center justify-between gap-3${idx ? ' pt-2 border-t border-slate-100' : ''}`}
+                                >
+                                  <div className="min-w-0">
+                                    <p className="font-bold text-[#0B3553]">{item.label}</p>
+                                    <p className="text-xs text-slate-500">+{formatPHP(item.unitPrice)}{unit}</p>
                                   </div>
-                                </div>
-
-                                <div className="flex items-center justify-between">
-                                  <span>{`Extra Double Mattress (+${fillPrices('{mattressDouble}', sitePrices)}/night)`}</span>
-                                  <div className="flex items-center gap-2">
+                                  {item.maxQty === 1 ? (
                                     <button
                                       type="button"
-                                      aria-label="Remove an extra double mattress"
-                                      onClick={() =>
-                                        setExtraDoubleMattresses((m) => Math.max(0, m - 1))
-                                      }
-                                      className="w-7 h-7 rounded-lg bg-slate-100 font-bold cursor-pointer"
+                                      aria-pressed={qty > 0}
+                                      onClick={() => setAddon(item.itemKey, qty ? 0 : 1)}
+                                      className={`px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer shrink-0 ${
+                                        qty
+                                          ? 'bg-[#0B3553] text-white border-[#0B3553]'
+                                          : 'bg-[#FAF8F5] text-[#0B3553] border-[#E6DBC8]'
+                                      }`}
                                     >
-                                      -
+                                      {qty ? 'Added ✓' : `Add +${formatPHP(item.unitPrice)}${unit}`}
                                     </button>
-                                    <span className="w-6 text-center font-bold">
-                                      {extraDoubleMattresses}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      aria-label="Add an extra double mattress"
-                                      onClick={() =>
-                                        setExtraDoubleMattresses((m) =>
-                                          Math.min(MAX_EXTRA_MATTRESSES, m + 1)
-                                        )
-                                      }
-                                      className="w-7 h-7 rounded-lg bg-[#0B3553] text-white font-bold cursor-pointer"
-                                    >
-                                      +
-                                    </button>
-                                  </div>
+                                  ) : (
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      <button
+                                        type="button"
+                                        aria-label={`Remove one ${item.label}`}
+                                        onClick={() => setAddon(item.itemKey, qty - 1)}
+                                        className="w-7 h-7 rounded-lg bg-slate-100 font-bold cursor-pointer"
+                                      >
+                                        -
+                                      </button>
+                                      <span className="w-6 text-center font-bold">{qty}</span>
+                                      <button
+                                        type="button"
+                                        aria-label={`Add one ${item.label}`}
+                                        onClick={() => setAddon(item.itemKey, Math.min(item.maxQty, qty + 1))}
+                                        className="w-7 h-7 rounded-lg bg-[#0B3553] text-white font-bold cursor-pointer"
+                                      >
+                                        +
+                                      </button>
+                                    </div>
+                                  )}
                                 </div>
-                              </>
-                            )}
+                              );
+                            })}
 
                             <div className="flex items-center justify-between pt-2 border-t border-slate-100">
                               <span>Extended Stay Hours (+{formatPHP(selectedPackage.extendedHourRate || 500)}/hr, max 2 hrs)</span>
@@ -1694,12 +1663,10 @@ export default function App() {
                         : 'Select on Step 2'}
                     </span>
                   </div>
-                  {!selectedPackage.isEvent && selectedRoomTierObj && (
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Assigned Room Tier:</span>
-                      <span className="font-bold text-[#0B3553]">
-                        {selectedRoomTierObj.shortName}
-                      </span>
+                  {!selectedPackage.isEvent && includedRoomNames && (
+                    <div className="flex justify-between gap-3">
+                      <span className="text-slate-500 shrink-0">Included Rooms:</span>
+                      <span className="font-bold text-[#0B3553] text-right">{includedRoomNames}</span>
                     </div>
                   )}
                 </div>
@@ -1717,15 +1684,19 @@ export default function App() {
                       </div>
                     ))}
 
-                    {priceBreakdown.roomUpgradeFee > 0 && (
-                      <div className="flex justify-between text-[#1D5B8C] font-semibold">
-                        <span>
-                          Room Upgrade (+{priceBreakdown.roomUpgradeTiers} tier ×{' '}
-                          {priceBreakdown.nightsCount}n)
-                        </span>
-                        <span>+{formatPHP(priceBreakdown.roomUpgradeFee)}</span>
+                    {priceBreakdown.promoDiscount > 0 && appliedPromo && (
+                      <div className="flex justify-between text-emerald-700 font-bold">
+                        <span>Promo ({appliedPromo.code}, package only)</span>
+                        <span>-{formatPHP(priceBreakdown.promoDiscount)}</span>
                       </div>
                     )}
+
+                    {priceBreakdown.roomLines.map((r) => (
+                      <div key={r.id} className="flex justify-between text-[#1D5B8C] font-semibold">
+                        <span>Extra Room: {r.name}</span>
+                        <span>+{formatPHP(r.amount)}</span>
+                      </div>
+                    ))}
 
                     {priceBreakdown.excessFee > 0 && (
                       <div className="flex justify-between text-slate-600">
@@ -1734,19 +1705,15 @@ export default function App() {
                       </div>
                     )}
 
-                    {priceBreakdown.mattressFee > 0 && (
-                      <div className="flex justify-between text-slate-600">
-                        <span>Extra Mattresses</span>
-                        <span>+{formatPHP(priceBreakdown.mattressFee)}</span>
+                    {priceBreakdown.addonLines.map((a) => (
+                      <div key={a.key} className="flex justify-between text-slate-600">
+                        <span>
+                          {a.label} × {a.qty}
+                          {a.nights > 1 ? ` (${a.nights} nights)` : ''}
+                        </span>
+                        <span>+{formatPHP(a.amount)}</span>
                       </div>
-                    )}
-
-                    {priceBreakdown.gasFee > 0 && (
-                      <div className="flex justify-between text-slate-600">
-                        <span>Kitchen LPG Cooking</span>
-                        <span>+{formatPHP(priceBreakdown.gasFee)}</span>
-                      </div>
-                    )}
+                    ))}
 
                     {priceBreakdown.extendedFee > 0 && (
                       <div className="flex justify-between text-slate-600">
@@ -1755,12 +1722,6 @@ export default function App() {
                       </div>
                     )}
 
-                    {priceBreakdown.promoDiscount > 0 && appliedPromo && (
-                      <div className="flex justify-between text-emerald-700 font-bold">
-                        <span>Promo ({appliedPromo.code})</span>
-                        <span>-{formatPHP(priceBreakdown.promoDiscount)}</span>
-                      </div>
-                    )}
 
                     <div className="pt-3 border-t border-slate-200 flex items-baseline justify-between">
                       <span className="font-bold text-slate-800">Total Package Rate</span>
@@ -1827,14 +1788,14 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto mb-12">
             <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#8A6D3B]">
-              Air-Conditioned Comfort • Upgradeable Tiers
+              Air-Conditioned Comfort • Add Extra Rooms
             </span>
             <h2 className="text-3xl sm:text-5xl font-brand-serif font-bold text-[#0B3553] mt-1">
               Our 4 Relaxing Rooms
             </h2>
             <p className="mt-2 text-slate-600 text-sm sm:text-base">
-              Select a room for your group or upgrade upward for +{formatPHP(activeUpgradeRate)} per
-              tier per night.
+              Every package comes with its rooms included. Add any other room from{' '}
+              {fillPrices('{roomFrom}', sitePrices)} per night.
             </p>
           </div>
 

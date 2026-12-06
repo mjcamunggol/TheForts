@@ -37,12 +37,7 @@ export function bookingRequest(sel) {
   // Event inquiries carry only their duration: no resort extras, no promo (server prices them).
   const extras = sel.isEvent
     ? { eventDuration: sel.eventDuration }
-    : {
-        singleMattresses: sel.singleMattresses,
-        doubleMattresses: sel.doubleMattresses,
-        extendedHours: sel.extendedHours,
-        includeGas: sel.includeGas
-      };
+    : { rooms: sel.rooms, addons: sel.addons, extendedHours: sel.extendedHours };
   const body = {
     packageId: sel.packageId,
     checkInDate: sel.checkInDate,
@@ -50,7 +45,6 @@ export function bookingRequest(sel) {
     guestCount: sel.guestCount,
     extras
   };
-  if (!sel.isEvent) body.roomTierLevel = sel.roomTierLevel;
   const promo = (sel.promoCode || '').trim();
   if (promo && !sel.isEvent) body.promoCode = promo;
   return body;

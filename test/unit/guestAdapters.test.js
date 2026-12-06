@@ -49,7 +49,7 @@ test('isSlotFree', () => {
 });
 
 const sel = { packageId: 'p1', isEvent: false, checkInDate: '2026-12-05', nights: 2, guestCount: 4,
-  roomTierLevel: 2, singleMattresses: 1, doubleMattresses: 0, extendedHours: 1, includeGas: true,
+  rooms: ['room-vista'], addons: { charcoal: 2 }, extendedHours: 1,
   eventDuration: 8, promoCode: '  ' };
 test('bookingRequest', () => {
   const ev = bookingRequest({ ...sel, isEvent: true, promoCode: ' X1 ' });
@@ -59,9 +59,9 @@ test('bookingRequest', () => {
   assert.equal(ev.nights, 1);
   const r = bookingRequest(sel);
   assert.equal('eventDuration' in r.extras, false);
-  assert.equal(r.roomTierLevel, 2);
+  assert.equal('roomTierLevel' in r, false);
   assert.equal('promoCode' in r, false);
-  assert.deepEqual(r.extras, { singleMattresses: 1, doubleMattresses: 0, extendedHours: 1, includeGas: true });
+  assert.deepEqual(r.extras, { rooms: ['room-vista'], addons: { charcoal: 2 }, extendedHours: 1 });
 });
 
 test('eventDurationHours', () => {

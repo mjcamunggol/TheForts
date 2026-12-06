@@ -24,13 +24,25 @@ const stripIcons = (v) => {
 
 const all = async (db, sql) => (await db.prepare(sql).all()).results;
 
-test('committed 0002 equals buildCatalogSeedSql()', () => {
+// src/data now carries Part B's extra-room copy and room prices (migration 0014); undo them to compare with the shipped 0002.
+const UNDO_0014 = [
+  ['Add Extra Rooms from ₱1,000/night', 'Flexible Room Tier Upgrades (+₱1,000/night per tier)'],
+  ['(Add more rooms from ₱1,000/night)', '(Upgradeable at +₱1,000/tier)'],
+  ['Included on Night Tour or add it to any stay', 'Included on Night Tour or available as +₱1,000/night tier upgrade'],
+  ['Can be added to any stay as an extra room', 'Upgradeable to higher barkada tiers at +₱1,000/night per tier'],
+  ['Which rooms are included, and can I add more?', 'How do Room Selection and Room Tier Upgrades (+₱1,000/night) work?'],
+  ["Every Exclusive Resort package comes with fixed rooms matched to your group size. You can add any other room as an extra, priced per room per night (from ₱1,000/night). Each room''s price is shown when you pick it.",
+    'Every Exclusive Resort package comes with an included room tier matched to your group size. You can upgrade to a higher room tier for +₱1,000 per tier up per night! To ensure guest comfort, room downgrades below your registered headcount are disabled (e.g., a 10-guest booking can select rooms accommodating 10 guests and up, starting at The River Loft).'],
+];
+test('committed 0002 equals buildCatalogSeedSql() with the 0014 copy undone', () => {
   const file = readFileSync(new URL('../../db/migrations/0002_catalog_seed.sql', import.meta.url), 'utf8');
-  assert.equal(file.replace(/\r\n/g, '\n'), buildCatalogSeedSql());
+  let built = buildCatalogSeedSql().replace(/"addonPrice":\d+,/g, '');
+  for (const [now, then] of UNDO_0014) built = built.split(now).join(then);
+  assert.equal(file.replace(/\r\n/g, '\n'), built);
 });
 
 test('every v2 package round-trips through the DB', async () => {
-  const db = createTestDb({ upTo: '0013_promo_holds.sql' }) // seed as shipped, before Part B rewrote copy;
+  const db = createTestDb();
   const rows = await all(db, "SELECT * FROM packages WHERE json_extract(display_json, '$.retired') IS NULL ORDER BY sort_order");
   assert.equal(rows.length, 9);
   assert.ok(rows.every((r) => r.is_active === 1));
@@ -48,9 +60,9 @@ test('every v2 package round-trips through the DB', async () => {
 });
 
 test('site_config seeds match v2', async () => {
-  const db = createTestDb({ upTo: '0013_promo_holds.sql' });
+  const db = createTestDb();
   const cfg = Object.fromEntries(
-    (await all(db, "SELECT config_key, config_json, is_public FROM site_config WHERE config_key <> 'pos_catalog'")).map((r) => {
+    (await all(db, "SELECT config_key, config_json, is_public FROM site_config WHERE config_key <> 'addons'")).map((r) => {
       assert.equal(r.is_public, 1, r.config_key);
       return [r.config_key, JSON.parse(r.config_json)];
     }),
