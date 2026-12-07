@@ -10,10 +10,14 @@ crons = ["0 * * * *"]
 # Secrets (wrangler secret put): GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN
 # Vars: SENDER_NAME, PUBLIC_SITE_URL below; personal emails (SENDER_EMAIL, OWNER_EMAIL) as secrets so they stay out of git
 
+[vars]
+PUBLIC_SITE_URL = "https://theforts.pages.dev"
+SENDER_NAME = "The Forts Riverside"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "theforts-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "e3859d4a-ad9e-406a-87df-5193bff7ae1a"
 
 [env.preview]
 

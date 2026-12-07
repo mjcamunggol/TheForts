@@ -5,7 +5,7 @@ compatibility_date = "2026-01-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "theforts-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "e3859d4a-ad9e-406a-87df-5193bff7ae1a"
 preview_database_id = "220f93f7-aa97-48ea-9dd5-b9bc8c9c9ab8"
 migrations_dir = "db/migrations"
 
@@ -14,6 +14,12 @@ migrations_dir = "db/migrations"
 # [[r2_buckets]]
 # binding = "RECEIPTS_BUCKET"
 # bucket_name = "theforts-receipts"
+
+# Production (main branch) settings. Secrets are set with `wrangler pages secret put <NAME> --project-name theforts`, never committed.
+[vars]
+ENVIRONMENT = "production"
+PUBLIC_SITE_URL = "https://theforts.pages.dev"
+SENDER_NAME = "The Forts Riverside"
 
 # Pages preview deployments (non-main branches) use the separate preview database.
 [[env.preview.d1_databases]]
@@ -29,11 +35,11 @@ ENVIRONMENT = "preview"
 PUBLIC_SITE_URL = "https://v2-backend.theforts.pages.dev"
 SENDER_NAME = "The Forts Riverside"
 
-# Workers KV for Website Builder photos. The production id stays a placeholder until Phase 8 (production setup).
+# Workers KV for Website Builder photos (theforts-photos, created 2026-12-07 with owner approval).
 # Without a binding, uploads return 503 PHOTOS_UNAVAILABLE and the site keeps its built-in photos.
 [[kv_namespaces]]
 binding = "PHOTOS"
-id = "REPLACE_WITH_YOUR_KV_ID"
+id = "5aec88f0454f46aea65e70a59cd67eb0"
 
 # Preview photos namespace (theforts-photos-preview), created 2026-12-05 with owner approval.
 [[env.preview.kv_namespaces]]
