@@ -35,7 +35,7 @@ function Pill({ b }) {
 function TodoPanel({ items, onPick, height, sameRow, ref }) {
   return (
     <aside ref={ref} aria-label="Pending bookings to do" style={height ? { [sameRow ? 'height' : 'maxHeight']: height } : undefined}
-      className={`${panel} flex-[1_1_220px] min-w-52 sm:max-w-64 p-3.5 gap-2`}>
+      className={`${panel} flex-[1_1_280px] min-w-64 sm:max-w-80 p-3.5 gap-2`}>
       <span className="flex justify-between items-center">
         <span className={eyebrow}>To do · Pending</span>
         <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#0B3553] text-white">{items.length} open</span>
@@ -73,8 +73,9 @@ function money(b) {
 
 function DayPanel({ day, refs, bookings, onOpen }) {
   return (
-    <aside aria-label="Bookings on the selected day" className={`${panel} p-4 gap-2.5`}>
+    <aside aria-label="Bookings on the selected day" className={`${panel} flex-1 min-h-0 p-4 gap-2.5`}>
       <p className={eyebrow}>{day ? longDate(day) : 'Pick a day'}</p>
+      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2.5">
       {day && refs.length === 0 && <p className="text-[13px] text-slate-500">No bookings on this day.</p>}
       {refs.map((r) => {
         const b = bookings[r];
@@ -105,6 +106,7 @@ function DayPanel({ day, refs, bookings, onOpen }) {
           </div>
         );
       })}
+      </div>
     </aside>
   );
 }
@@ -162,7 +164,8 @@ export default function ReservationsTab({ session, onSignedOut, flash, onTotal }
   const [creating, setCreating] = useState(false);
   const calRef = useRef(null);
   const todoRef = useRef(null);
-  const [todoFit, setTodoFit] = useState({ height: null, sameRow: false });
+  const sideRef = useRef(null);
+  const [todoFit, setTodoFit] = useState({ height: null, sameRow: false, sideSameRow: false });
 
   const fail = (res) => {
     if (res.status === 401) onSignedOut(true);
@@ -203,11 +206,12 @@ export default function ReservationsTab({ session, onSignedOut, flash, onTotal }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [month, calendarOn, reload]);
 
-  // The To-do list is as tall as the calendar: fixed beside it, capped when the panels stack on a phone.
+  // The To-do list and the day column are as tall as the calendar beside them, so the three line up; their lists scroll.
+  // Stacked on a phone, the To-do list is capped at that height and the day column grows.
   useEffect(() => {
     const cal = calRef.current;
     if (!cal) return undefined;
-    const fit = () => setTodoFit({ height: cal.offsetHeight, sameRow: todoRef.current?.offsetTop === cal.offsetTop });
+    const fit = () => setTodoFit({ height: cal.offsetHeight, sameRow: todoRef.current?.offsetTop === cal.offsetTop, sideSameRow: sideRef.current?.offsetTop === cal.offsetTop });
     const ro = new ResizeObserver(fit);
     ro.observe(cal);
     window.addEventListener('resize', fit);
@@ -232,7 +236,7 @@ export default function ReservationsTab({ session, onSignedOut, flash, onTotal }
         <>
           <MonthCalendar ref={calRef} month={month} onMonth={(m) => { setMonth(m); setDay(''); }} days={cal.days} bookings={cal.bookings}
             selected={day} onSelect={setDay} today={manilaDate()} />
-          <div className="flex-[1_1_280px] min-w-64 sm:max-w-80 flex flex-col gap-3">
+          <div ref={sideRef} style={todoFit.sideSameRow && todoFit.height ? { height: todoFit.height } : undefined} className="flex-[1_1_280px] min-w-64 sm:max-w-80 flex flex-col gap-3">
             {can('bookings.create') && (
               <button type="button" onClick={() => setCreating(true)} className="w-full px-4 py-3 rounded-xl bg-[#0B3553] text-white text-sm font-bold cursor-pointer">+ New booking</button>
             )}
