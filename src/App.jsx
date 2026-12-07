@@ -2559,11 +2559,17 @@ export default function App() {
             </div>
           </div>
 
-          <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-3">
-            <p>© 2026 The Forts Riverside Private Resort | theforts.pages.dev</p>
+          <div className="pt-8 items-center justify-between text-xs text-slate-400 gap-3">
+            <p>© 2026 The Forts Riverside Private Resort | theforts.pages.dev </p>
             <p className="flex items-center gap-1">
               Designed with <Heart className="w-3.5 h-3.5 text-[#C8AD7F] fill-current" /> by
-              mjcamunggol
+              <a
+                href="https://mjcamunggol.com" className='text-[#9A7B46]'>mjcamunggol
+              </a>
+              and 
+              <a
+                href="https://www.linkedin.com/in/jpcrisostomo02/" className='text-[#9A7B46]'>jrmcrsstm
+              </a>
             </p>
           </div>
         </div>
