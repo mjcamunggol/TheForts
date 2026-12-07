@@ -323,16 +323,29 @@ export default function PromosTab({ session, onSignedOut, flash }) {
                   <p className="font-bold text-[#0B3553]">{card.title}</p>
                   <p className="text-slate-500">{card.badgeLabel} {card.promoCode ? `• ${card.promoCode}` : ''}</p>
                 </div>
-                <button
-                  type="button"
-                  disabled={busy || !canManage}
-                  onClick={() => act(`/promo-cards/${card.id}`, 'PATCH', { isActive: !card.isActive })}
-                  aria-label={`Show "${card.title}" on the website`}
-                  aria-pressed={card.isActive}
-                  className={`px-3 py-1 rounded-full font-extrabold cursor-pointer disabled:opacity-50 ${card.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}
-                >
-                  {card.isActive ? 'Shown' : 'Hidden'}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={busy || !canManage}
+                    onClick={() => act(`/promo-cards/${card.id}`, 'PATCH', { isActive: !card.isActive })}
+                    aria-label={`Show "${card.title}" on the website`}
+                    aria-pressed={card.isActive}
+                    className={`px-3 py-1 rounded-full font-extrabold cursor-pointer disabled:opacity-50 ${card.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}
+                  >
+                    {card.isActive ? 'Shown' : 'Hidden'}
+                  </button>
+                  {canManage && (
+                    <button
+                      type="button"
+                      aria-label={`Delete "${card.title}"`}
+                      disabled={busy}
+                      onClick={() => act(`/promo-cards/${card.id}`, 'DELETE', undefined, 'Promo card deleted')}
+                      className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer disabled:opacity-50"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
