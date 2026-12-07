@@ -553,6 +553,7 @@ export default function App() {
   // Once picked, the visit and the schedule (or event type) collapse to just that card; Change reopens the list.
   const visitCollapsed = occasionChosen && openPicker !== 'visit';
   const choiceCollapsed = (selectedBookingType === 'resort' ? scheduleChosen : eventPicked) && openPicker !== 'choice';
+  const bothCollapsed = visitCollapsed && choiceCollapsed; // the two picked cards then share one row
   const readyToHold = stayPicked && occasionChosen && wizardStep === 2 && priceBreakdown.available;
   const freeOnPickedDate = selectedBookingType === 'resort' && checkInDateKey ? dayAvailability(takenBlocks, checkInDateKey).modes : null;
   const checkOutDateKey = useMemo(() => {
@@ -1126,6 +1127,7 @@ export default function App() {
                     {visitCollapsed && <button type="button" onClick={() => setOpenPicker('visit')} className="text-xs font-bold text-[#1D5B8C] underline cursor-pointer shrink-0">Change</button>}
                   </div>
 
+                  <div className={bothCollapsed ? 'grid grid-cols-2 gap-3 sm:gap-4' : 'space-y-6'}>
                   <div className={`grid grid-cols-1 ${visitCollapsed ? '' : 'sm:grid-cols-2'} gap-4`}>
                     {BOOKING_TYPES.filter((t) => !visitCollapsed || t.id === selectedBookingType).map((type) => {
                       const Icon = type.icon;
@@ -1135,12 +1137,20 @@ export default function App() {
                           key={type.id}
                           type="button"
                           onClick={() => (visitCollapsed ? setOpenPicker('visit') : (handleSwitchBookingType(type.id), setOpenPicker(null)))}
-                          className={`text-left p-5 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between ${
+                          className={`text-left h-full ${visitCollapsed ? 'p-3.5 sm:p-4 justify-center' : 'p-5 justify-between'} rounded-2xl border-2 transition-all cursor-pointer flex flex-col ${
                             isSelected
                               ? 'bg-[#0B3553] text-white border-[#0B3553] shadow-md'
                               : 'bg-white text-slate-800 border-[#E6DBC8] hover:border-[#0B3553]'
                           }`}
                         >
+                          {visitCollapsed ? (
+                            <div className="flex items-center gap-2.5 sm:gap-3">
+                              <div className="p-2 sm:p-2.5 rounded-xl bg-white/15 text-[#F5EFE6] shrink-0">
+                                <Icon className="w-5 h-5" />
+                              </div>
+                              <h4 className="text-sm sm:text-lg font-brand-serif font-bold leading-tight">{type.title}</h4>
+                            </div>
+                          ) : (
                           <div>
                             <div className="flex items-center justify-between mb-3">
                               <div
@@ -1157,30 +1167,32 @@ export default function App() {
                               </span>
                             </div>
                             <h4 className="text-lg font-brand-serif font-bold">{type.title}</h4>
-                            {!visitCollapsed && <p
+                            <p
                               className={`text-xs mt-1 leading-relaxed ${
                                 isSelected ? 'text-slate-200' : 'text-slate-600'
                               }`}
                             >
                               {type.shortDesc}
-                            </p>}
+                            </p>
                           </div>
+                          )}
                         </button>
                       );
                     })}
                   </div>
 
                   {occasionChosen && (
-                    <>
-                      <div>
+                      <div className={bothCollapsed ? 'h-full' : undefined}>
+                        {!bothCollapsed && (
                         <div className="flex items-center justify-between gap-3 mb-2.5">
                           <h4 className="text-sm sm:text-base font-bold text-[#0B3553]">
                             {choiceCollapsed ? 'Your' : 'Choose your'} {selectedBookingType === 'resort' ? 'schedule' : 'celebration'}
                           </h4>
                           {choiceCollapsed && <button type="button" onClick={() => setOpenPicker('choice')} className="text-xs font-bold text-[#1D5B8C] underline cursor-pointer shrink-0">Change</button>}
                         </div>
+                        )}
                       {selectedBookingType === 'resort' ? (
-                        <div className={`grid grid-cols-1 ${choiceCollapsed ? '' : 'sm:grid-cols-3'} gap-2.5`}>
+                        <div className={`grid grid-cols-1 ${choiceCollapsed ? 'h-full' : 'sm:grid-cols-3'} gap-2.5`}>
                           {[
                             {
                               id: 'overnight',
@@ -1210,7 +1222,7 @@ export default function App() {
                                 type="button"
                                 disabled={taken}
                                 onClick={() => (choiceCollapsed ? setOpenPicker('choice') : (handleSwitchScheduleMode(m.id), setOpenPicker(null)))}
-                                className={`p-3.5 rounded-2xl border text-left transition-all ${
+                                className={`h-full p-3.5 rounded-2xl border text-left transition-all ${choiceCollapsed ? 'flex flex-col justify-center' : ''} ${
                                   taken
                                     ? 'bg-slate-50 text-slate-400 border-slate-200 cursor-not-allowed'
                                     : active
@@ -1234,7 +1246,7 @@ export default function App() {
                           })}
                         </div>
                       ) : (
-                        <div className={`grid grid-cols-1 ${choiceCollapsed ? '' : 'sm:grid-cols-3'} gap-2.5`}>
+                        <div className={`grid grid-cols-1 ${choiceCollapsed ? 'h-full' : 'sm:grid-cols-3'} gap-2.5`}>
                           {activePackages
                             .filter((p) => p.category === 'events' && (!choiceCollapsed || p.id === selectedPackage.id))
                             .map((evPkg) => {
@@ -1244,7 +1256,7 @@ export default function App() {
                                   key={evPkg.id}
                                   type="button"
                                   onClick={() => (choiceCollapsed ? setOpenPicker('choice') : (setSelectedEventPkgId(evPkg.id), setEventPicked(true), setOpenPicker(null)))}
-                                  className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                                  className={`h-full p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${choiceCollapsed ? 'flex flex-col justify-center' : ''} ${
                                     active
                                       ? 'bg-[#0B3553] text-white border-[#0B3553]'
                                       : 'bg-white text-slate-700 border-[#E6DBC8]'
@@ -1264,7 +1276,11 @@ export default function App() {
                         </div>
                       )}
                       </div>
+                  )}
+                  </div>
 
+                  {occasionChosen && (
+                    <>
                       {/* FRIENDLY GUEST COUNTER WITH QUICK PRESET CHIPS */}
                       <div className="bg-white rounded-2xl border border-[#E6DBC8] p-5 space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-4">
