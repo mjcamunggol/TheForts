@@ -251,7 +251,7 @@ export const FAQS_DATA = [
   {
     question: 'What are the two ways to book The Forts Riverside?',
     answer:
-      'We offer (1) Exclusive Resort Bookings for 1–30 guests (choose Day Tour 8AM–5PM, Night Tour 8PM–5AM, or 22-Hour Overnight 2PM–12NN with private access to pools, pavilion, riverside balcony & rooms) and (2) Events & Celebrations Venue Rental for 31–100 guests (6, 8, or 12 hours).'
+      'We offer (1) Exclusive Resort Bookings for 1–30 guests (choose Day Tour 8AM–5PM, Night Tour 8PM–5AM, or 22-Hour Overnight 2PM–12NN with private access to pools, pavilion, riverside balcony & rooms) and (2) Events & Celebrations Venue Rental for 31–100 guests (8, 12, or 22 hours, or custom hours).'
   },
   {
     question: 'Which rooms are included, and can I add more?',
@@ -261,7 +261,7 @@ export const FAQS_DATA = [
   {
     question: 'How do Promo Codes work?',
     answer:
-      'Check our Promos tab in the top navigation for active seasonal deals! Click "Apply Promo & Book" or enter a valid promo code inside Step 3 of the booking calculator to instantly deduct the discount from your total and 50% down payment.'
+      'Check our Promos tab in the top navigation for active seasonal deals! Click "Apply Promo & Book" or enter a valid promo code in Step 2 (Room & Extras) of the booking page to instantly deduct the discount from your total and 50% down payment.'
   },
   {
     question: 'How many nights can we book, and what are the add-on prices?',

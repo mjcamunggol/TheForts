@@ -26,6 +26,9 @@ const all = async (db, sql) => (await db.prepare(sql).all()).results;
 
 // src/data carries later migrations' changes (0014 Part B copy and room prices, 0016 rate-sheet rooms, 0017 event hours); undo them to compare with the shipped 0002.
 const UNDO_0014 = [
+  // Migration 0021: FAQ event hours and the promo step.
+  ['(8, 12, or 22 hours, or custom hours)', '(6, 8, or 12 hours)'],
+  ['in Step 2 (Room & Extras) of the booking page', 'inside Step 3 of the booking calculator'],
   // Migration 0020: events lose the "(No overnight sleeping)" note.
   ['1 Changing/Rest Room"', '1 Changing/Rest Room (No overnight sleeping)"'],
   // Migration 0018: excess-guest fees ₱100 Day Tour / ₱150 Night Tour & 22-hour stays; pool floaters removed from the FAQ.
@@ -115,4 +118,14 @@ test('migration 0020: event packages no longer say "No overnight sleeping"', asy
   const db = createTestDb();
   assert.equal((await all(db, "SELECT id FROM packages WHERE display_json LIKE '%overnight sleeping%'")).length, 0);
   assert.ok(PACKAGES_DATA.every((p) => !/overnight sleeping/i.test(JSON.stringify(p))));
+});
+
+test('migration 0021: FAQs give the current event hours and promo step', async () => {
+  const db = createTestDb();
+  const [{ config_json: faqs }] = await all(db, "SELECT config_json FROM site_config WHERE config_key = 'faqs'");
+  for (const text of [faqs, JSON.stringify(FAQS_DATA)]) {
+    assert.ok(text.includes('(8, 12, or 22 hours, or custom hours)'));
+    assert.ok(text.includes('in Step 2 (Room & Extras) of the booking page'));
+    assert.ok(!/6, 8, or 12 hours|Step 3/.test(text));
+  }
 });
