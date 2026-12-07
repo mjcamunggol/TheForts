@@ -2,6 +2,11 @@ name = "theforts"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-01-01"
 
+# Use Smart Placement (supported on Free plan) so Pages Functions run near D1/backends
+# rather than HKG, where Google Gemini API blocks requests.
+[placement]
+mode = "smart"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "theforts-db"
