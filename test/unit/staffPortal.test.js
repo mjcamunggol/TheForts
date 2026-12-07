@@ -13,7 +13,11 @@ test('portal tabs and permissions', () => {
   assert.deepEqual(visibleTabs(CARETAKER).map((t) => t.id), ['gatepass', 'arrivals', 'inventory']);
   assert.deepEqual(visibleTabs(PERMISSIONS.map((p) => p.key)).map((t) => t.id), ['reservations', 'gatepass', 'arrivals', 'inventory', 'promos', 'builder', 'analytics', 'users']);
   assert.equal(needsSignIn({ status: 401 }), true); assert.equal(needsSignIn({ status: 403 }), false);
-  assert.deepEqual(groupPermissions(PERMISSIONS).map((g) => g.tab).slice(0, 3), ['Reservations', 'Calendar', 'Payments']);
+  // Role editor sections follow the dashboard tabs; walk-in add-ons and gate payments sit with Arrivals, where they are used.
+  const groups = groupPermissions(PERMISSIONS);
+  assert.deepEqual(groups.map((g) => g.tab), ['Reservations', 'Reservations: Payments', 'Gatepass', 'Arrivals & Checklists', 'Add-ons & POS', 'Promo Codes & Promos', 'Website Builder', 'Financial Analytics & Reports', 'Users & Roles', 'Settings']);
+  const arrivals = groups.find((g) => g.tab === 'Arrivals & Checklists').items.map((p) => p.key);
+  assert.ok(arrivals.includes('pos.add') && arrivals.includes('payments.record_gate'));
 });
 
 test('booking helpers', () => {
