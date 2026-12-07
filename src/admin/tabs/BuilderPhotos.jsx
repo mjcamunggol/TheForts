@@ -45,6 +45,14 @@ const field = (label, value, onChange, max) => (
   </div>
 );
 
+// One line per item (bed chips, checklist). Blank lines are kept while typing and dropped on save.
+const lines = (label, value, onChange, rows) => (
+  <div key={label}>
+    <label className="block text-[10px] font-bold text-slate-500">{label}</label>
+    <textarea aria-label={label} rows={rows} value={(value ?? []).join('\n')} onChange={(e) => onChange(e.target.value.split('\n'))} className={inputCls} />
+  </div>
+);
+
 export default function BuilderPhotos({ settings, setSettings, photos, onReplace, onRestore, busySlot }) {
   const common = { sitePhotos: photos, busySlot, onReplace, onRestore };
   const patch = (key, id, p) => setSettings({ ...settings, [key]: settings[key].map((x) => (x.id === id ? { ...x, ...p } : x)) });
@@ -64,6 +72,10 @@ export default function BuilderPhotos({ settings, setSettings, photos, onReplace
               {field('Subtitle', r.subtitle, (v) => patch('rooms', r.id, { subtitle: v }), 200)}
               {field('Tagline', r.tagline, (v) => patch('rooms', r.id, { tagline: v }), 200)}
               {field('Capacity', r.capacity, (v) => patch('rooms', r.id, { capacity: v }), 200)}
+              {lines('Beds (one per line, e.g. 1 Queen Bed)', r.beds, (v) => patch('rooms', r.id, { beds: v }), 2)}
+              {field('Bathroom', r.cr, (v) => patch('rooms', r.id, { cr: v }), 80)}
+              {lines('Included (one per line)', r.features, (v) => patch('rooms', r.id, { features: v }), 4)}
+              {field('Bottom note', r.extraMattressNote, (v) => patch('rooms', r.id, { extraMattressNote: v }), 200)}
             </PhotoCard>
           );
         })}

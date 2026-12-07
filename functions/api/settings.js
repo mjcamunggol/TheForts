@@ -55,7 +55,14 @@ function byExactIds(x, ids, what) {
   return map;
 }
 
-// The four text fields and the extra-room price are editable; everything else stays as stored.
+// A list of short lines (bed chips, feature checklist): each line 1-max characters.
+const lines = (x, field, most, max) => {
+  if (!Array.isArray(x) || x.length > most) throw bad(`${field} must be a list of at most ${most} lines`, field);
+  return x.map((s) => v.string(s, field, { max }));
+};
+
+// The text fields, bed chips, bathroom, features, bottom note and extra-room price are editable; the rest stays as stored.
+// A field left out keeps its stored value.
 function rooms(x, prev) {
   if (!Array.isArray(prev)) throw bad('Rooms are not set up');
   const sent = byExactIds(x, ROOM_IDS, 'rooms');
@@ -66,6 +73,10 @@ function rooms(x, prev) {
       subtitle: v.string(n.subtitle, 'subtitle', { min: 0, max: 200 }),
       tagline: v.string(n.tagline, 'tagline', { min: 0, max: 200 }),
       capacity: v.string(n.capacity, 'capacity', { min: 0, max: 200 }),
+      beds: n.beds === undefined ? r.beds : lines(n.beds, 'beds', 6, 80),
+      cr: n.cr === undefined ? r.cr : v.string(n.cr, 'cr', { min: 0, max: 80 }),
+      features: n.features === undefined ? r.features : lines(n.features, 'features', 12, 160),
+      extraMattressNote: n.extraMattressNote === undefined ? r.extraMattressNote : v.string(n.extraMattressNote, 'extraMattressNote', { min: 0, max: 200 }),
       addonPrice: n.addonPrice === undefined ? r.addonPrice : v.int(n.addonPrice, 'addonPrice', { min: 0, max: 100000 }) };
   });
 }

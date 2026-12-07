@@ -186,21 +186,24 @@ test('PUT accepts what GET returns: round-trip changes only the edited price; un
 const storedOf = async (db, key) => JSON.parse((await db.prepare('SELECT config_json FROM site_config WHERE config_key = ?').bind(key).first()).config_json);
 const codeOf = async (res) => { assert.equal(res.status, 422); return (await errOf(res)).code; };
 
-test('rooms PUT changes only the four text fields', async () => {
+test('rooms PUT changes only the text fields, beds, bathroom, features and note', async () => {
   const { db, token } = await setup();
   const before = (await (await getSet(db, token)).json()).items.rooms;
   const vista = before.find((r) => r.id === 'room-vista');
-  const sent = before.map((r) => (r.id === 'room-vista' ? { ...r, name: 'THE VISTA SUITE', tierLevel: 9, minPax: 99, beds: [], hack: 1 } : r));
+  const sent = before.map((r) => (r.id === 'room-vista' ? { ...r, name: 'THE VISTA SUITE', tierLevel: 9, minPax: 99, beds: ['1 Queen Bed', '2 Floor Mattresses'], cr: 'Shared Bathroom', features: ['Aircon'], extraMattressNote: '', hack: 1 } : r));
   assert.equal((await putSet(db, token, 'rooms', sent)).status, 200);
   const after = await storedOf(db, 'rooms');
   assert.deepEqual(after.map((r) => r.id), before.map((r) => r.id));
   const got = after.find((r) => r.id === 'room-vista');
   assert.equal(got.name, 'THE VISTA SUITE');
-  assert.deepEqual([got.tierLevel, got.minPax, got.beds], [vista.tierLevel, vista.minPax, vista.beds]);
+  assert.deepEqual([got.tierLevel, got.minPax], [vista.tierLevel, vista.minPax]);
+  assert.deepEqual([got.beds, got.cr, got.features, got.extraMattressNote], [['1 Queen Bed', '2 Floor Mattresses'], 'Shared Bathroom', ['Aircon'], '']);
+  const hideout = before.find((r) => r.id === 'room-hideout');
+  assert.deepEqual(after.find((r) => r.id === 'room-hideout').beds, hideout.beds);
   assert.equal('hack' in got, false);
 });
 
-test('rooms PUT rejects a missing, duplicate or unknown id, and a 201-character tagline', async () => {
+test('rooms PUT rejects a missing, duplicate or unknown id, a 201-character tagline, and bad beds, features or bathroom', async () => {
   const { db, token } = await setup();
   const rooms = (await (await getSet(db, token)).json()).items.rooms;
   const cases = [
@@ -208,6 +211,11 @@ test('rooms PUT rejects a missing, duplicate or unknown id, and a 201-character 
     [...rooms.slice(0, 3), rooms[0]],
     [...rooms.slice(0, 3), { ...rooms[3], id: 'room-nope' }],
     rooms.map((r, i) => (i === 0 ? { ...r, tagline: 'x'.repeat(201) } : r)),
+    rooms.map((r, i) => (i === 0 ? { ...r, beds: '1 Queen Bed' } : r)),
+    rooms.map((r, i) => (i === 0 ? { ...r, beds: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] } : r)),
+    rooms.map((r, i) => (i === 0 ? { ...r, beds: [''] } : r)),
+    rooms.map((r, i) => (i === 0 ? { ...r, features: Array(13).fill('x') } : r)),
+    rooms.map((r, i) => (i === 0 ? { ...r, cr: 'x'.repeat(81) } : r)),
   ];
   for (const c of cases) assert.equal(await codeOf(await putSet(db, token, 'rooms', c)), 'VALIDATION');
 });

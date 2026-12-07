@@ -1960,10 +1960,12 @@ export default function App() {
                             {bed}
                           </span>
                         ))}
+                        {room.cr && (
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-white text-slate-700 border border-slate-200 px-3 py-1.5 rounded-lg">
                           <Bath className="w-3.5 h-3.5 text-[#1D5B8C]" />
                           {room.cr}
                         </span>
+                        )}
                       </div>
 
                       <ul className="mt-5 space-y-2 border-t border-[#E6DBC8]/70 pt-4">

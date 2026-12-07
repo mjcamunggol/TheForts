@@ -85,7 +85,8 @@ export default function BuilderTab({ onSignedOut, flash }) {
     let failed = null;
     for (const key of SETTING_KEYS) {
       if (same(settings[key], saved.settings[key])) continue;
-      const res = await api('/settings', { method: 'PUT', body: { key, value: settings[key] } });
+      const value = key === 'rooms' ? settings.rooms.map((r) => ({ ...r, beds: (r.beds ?? []).filter((s) => s.trim()), features: (r.features ?? []).filter((s) => s.trim()) })) : settings[key];
+      const res = await api('/settings', { method: 'PUT', body: { key, value } });
       if (!res.ok) { failed = res; break; }
     }
     const changed = packages.filter((p, i) => !same(p, saved.packages[i]));
