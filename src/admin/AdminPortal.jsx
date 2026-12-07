@@ -29,6 +29,8 @@ const TAB_LABELS = {
   analytics: 'Financial Analytics & Reports',
   users: 'Users & Roles'
 };
+// Short names keep every tab on one row; the page title shows the full name.
+const TAB_SHORT = { arrivals: 'Arrivals', promos: 'Promos', builder: 'Website Builder', analytics: 'Analytics' };
 const TAB_ICONS = { builder: Sliders, promos: Tag, analytics: BarChart3 };
 
 export default function AdminPortal() {
@@ -105,7 +107,7 @@ export default function AdminPortal() {
     ...t,
     label: t.id === 'reservations' ? (total === null ? 'Reservations' : `Reservations (${total})`) : TAB_LABELS[t.id] || t.label,
     icon: TAB_ICONS[t.id] || CalendarCheck2
-  }));
+  })).map((t) => ({ ...t, short: TAB_SHORT[t.id] || t.label }));
   const current = tabs.find((t) => t.id === activeTab) || tabs[0];
   const tabProps = { session, onSignedOut, flash };
 
@@ -175,6 +177,28 @@ export default function AdminPortal() {
             </button>
           </div>
         </div>
+        {/* PORTAL TAB BAR: inside the sticky header so it stays on screen; one row, tabs share the width evenly */}
+        <nav aria-label="Dashboard tabs" className="max-w-7xl mx-auto mt-3 flex gap-1.5 bg-white p-1.5 rounded-2xl border border-[#E6DBC8] shadow-2xs overflow-x-auto">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-current={current && current.id === tab.id ? 'page' : undefined}
+                onClick={() => { setActiveTab(tab.id); window.scrollTo({ top: 0 }); }}
+                className={`flex-1 shrink-0 whitespace-nowrap justify-center px-3 py-2.5 rounded-xl text-xs xl:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
+                  current && current.id === tab.id
+                    ? 'bg-[#0B3553] text-white shadow-xs'
+                    : 'text-slate-600 hover:bg-[#FAF8F5]'
+                }`}
+              >
+                <Icon className="w-4 h-4 hidden xl:block" />
+                {tab.short}
+              </button>
+            );
+          })}
+        </nav>
       </header>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-8 pt-6 space-y-6">
@@ -184,28 +208,6 @@ export default function AdminPortal() {
             {saveBannerMsg}
           </div>
         )}
-
-        {/* PORTAL TAB BAR */}
-        <div className="flex flex-wrap gap-2 bg-white p-2 rounded-2xl border border-[#E6DBC8] shadow-2xs print:hidden">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
-                  current && current.id === tab.id
-                    ? 'bg-[#0B3553] text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-[#FAF8F5]'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
 
         {current ? body : (
           <div className="bg-white rounded-3xl border border-[#E6DBC8] p-8 text-center text-sm text-slate-600">
