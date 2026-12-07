@@ -55,7 +55,7 @@ test('pricesFrom reads the upgrade rate and the 22-hour family package add-ons',
 
 test("filled upgrade, gas and extra-hour copy equals today's text", () => {
   const has = (s, t) => assert.ok(fillPrices(s, {}).includes(t), t);
-  // Part B: site copy describes extra rooms (the chatbot prompt below is left as it was, by the owner's choice)
+  // Part B: site copy and (owner 2026-12-07) the chatbot describe extra rooms, not tier upgrades
   has(JSON.stringify(ROOMS_DATA), 'Included on Day Tour & Night Tour or add it to any stay');
   has(JSON.stringify(FAQS_DATA), 'Which rooms are included, and can I add more?');
   has(JSON.stringify(FAQS_DATA), 'priced per room per night (from ₱1,000/night)');
@@ -67,15 +67,21 @@ test("filled upgrade, gas and extra-hour copy equals today's text", () => {
   has(JSON.stringify(AMENITIES_GALLERY), 'Optional LPG Add-On (+₱400/night)');
   has(JSON.stringify(AMENITIES_GALLERY), 'optional +₱400/night LPG cooking use');
   has(JSON.stringify(PACKAGES_DATA), 'Includes 1 Family Room w/ Private CR (Add more rooms from ₱1,000/night)');
-  has(RESORT_SYSTEM_PROMPT, 'ROOM SELECTION & TIER UPGRADE POLICY (+₱1,000 PER TIER UP PER NIGHT)');
-  has(RESORT_SYSTEM_PROMPT, 'Guests can upgrade their included room tier for +₱1,000 per tier up PER NIGHT.');
+  has(RESORT_SYSTEM_PROMPT, 'priced per room per night (from ₱1,000/night)');
+  has(RESORT_SYSTEM_PROMPT, '8 Hours (9AM–5PM), 12 Hours (9AM–9PM), 22 Hours (9AM–7AM next day)');
+  has(RESORT_SYSTEM_PROMPT, 'Promo Codes in Step 2 (Room & Extras)');
+  has(RESORT_SYSTEM_PROMPT, 'Includes The Vista');
+  assert.ok(!/tier up|no overnight sleeping|6 Hours/i.test(RESORT_SYSTEM_PROMPT), 'no stale prompt text');
   has(RESORT_SYSTEM_PROMPT, 'LPG / Cooking Fee: ₱400 per night');
   has(RESORT_SYSTEM_PROMPT, 'Extended Stay: ₱500 per hour');
-  has(getLocalFallbackAnswer('room upgrade'), 'Room Selection & Upgrades (+₱1,000 per tier up PER NIGHT)');
-  has(getLocalFallbackAnswer('mattress'), 'Room Upgrade: +₱1,000 per tier up per night');
+  has(getLocalFallbackAnswer('room upgrade'), 'priced per room per night (from ₱1,000/night)');
+  has(getLocalFallbackAnswer('mattress'), 'Extra Room: from ₱1,000/night');
+  has(getLocalFallbackAnswer('event'), '22 Hours (9:00 AM – 7:00 AM next day)');
+  has(getLocalFallbackAnswer('promo'), 'Step 2');
   has(getLocalFallbackAnswer('mattress'), 'Kitchen LPG Cooking: ₱400/night');
-  has(getLocalFallbackAnswer('hello'), 'with +₱1,000/night room tier upgrades');
-  assert.ok(getLocalFallbackAnswer('mattress', { upgradeRate: 1200, gasFee: 450 }).includes('Room Upgrade: +₱1,200 per tier up per night'));
+  has(getLocalFallbackAnswer('hello'), 'extra rooms from ₱1,000/night');
+  for (const q of ['room', 'promo', 'rate', 'mattress', 'event', 'policy', 'hello']) assert.ok(!/tier up|6 Hours|Step 3/i.test(getLocalFallbackAnswer(q)), q);
+  assert.ok(getLocalFallbackAnswer('mattress', { roomFrom: 1200, gasFee: 450 }).includes('Extra Room: from ₱1,200/night'));
 });
 
 test('copy the owner cannot edit holds no hard-coded upgrade, gas or extra-hour price and no unfilled token', () => {
@@ -84,7 +90,7 @@ test('copy the owner cannot edit holds no hard-coded upgrade, gas or extra-hour 
     JSON.stringify(FAQS_DATA), JSON.stringify(STAYCATION_POLICIES_PDF),
     JSON.stringify(AMENITIES_GALLERY.map((a) => a.highlights)), RESORT_SYSTEM_PROMPT,
     // the fallback answers come back filled, so fill them with odd values that can't look like the old prices
-    ...['room upgrade', 'mattress', 'hello'].map((q) => getLocalFallbackAnswer(q, { upgradeRate: 1234, gasFee: 432, extendedRate: 543 })),
+    ...['room upgrade', 'mattress', 'hello'].map((q) => getLocalFallbackAnswer(q, { roomFrom: 1234, gasFee: 432, extendedRate: 543 })),
   ];
   for (const s of fixed) {
     assert.ok(!/₱1,000|₱400|₱500\/hour|₱500 per hour/.test(s), `hard-coded price in: ${s.slice(0, 80)}`);

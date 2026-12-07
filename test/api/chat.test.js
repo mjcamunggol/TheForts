@@ -87,7 +87,7 @@ test('system prompt states the stored fees', async () => {
   assert.ok(!prompt.includes('{mattress') && !prompt.includes('{excess'));
 });
 
-test('system prompt states the stored upgrade, gas and extra-hour rates', async () => {
+test('system prompt states the stored gas and extra-hour rates', async () => {
   net = stubFetch(async () => Response.json({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }));
   const db = createTestDb();
   await db.prepare(`UPDATE site_config SET config_json = '1200' WHERE config_key = 'room_upgrade_rate'`).run();
@@ -100,6 +100,6 @@ test('system prompt states the stored upgrade, gas and extra-hour rates', async 
   });
   assert.equal(res.status, 200);
   const prompt = JSON.parse(net.calls[0].init.body).systemInstruction.parts[0].text;
-  for (const s of ['+₱1,200 PER TIER UP', 'LPG / Cooking Fee: ₱450 per night', 'Extended Stay: ₱600 per hour']) assert.ok(prompt.includes(s), s);
-  assert.ok(!/\{(upgradeRate|gasFee|extendedRate)\}/.test(prompt));
+  for (const s of ['LPG / Cooking Fee: ₱450 per night', 'Extended Stay: ₱600 per hour']) assert.ok(prompt.includes(s), s);
+  assert.ok(!/\{(roomFrom|gasFee|extendedRate)\}/.test(prompt));
 });

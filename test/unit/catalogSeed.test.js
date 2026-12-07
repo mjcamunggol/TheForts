@@ -26,6 +26,8 @@ const all = async (db, sql) => (await db.prepare(sql).all()).results;
 
 // src/data carries later migrations' changes (0014 Part B copy and room prices, 0016 rate-sheet rooms, 0017 event hours); undo them to compare with the shipped 0002.
 const UNDO_0014 = [
+  // Migration 0020: events lose the "(No overnight sleeping)" note.
+  ['1 Changing/Rest Room"', '1 Changing/Rest Room (No overnight sleeping)"'],
   // Migration 0018: excess-guest fees ₱100 Day Tour / ₱150 Night Tour & 22-hour stays; pool floaters removed from the FAQ.
   ['4500, 5000, 100,', '4500, 5000, 150,'],
   ...[['7000, 7500'], ['7999, 8999'], ['10999, 11999'], ['13999, 14999'], ['15999, 16499']].map(([r]) => [`${r}, 150,`, `${r}, 200,`]),
@@ -107,4 +109,10 @@ test('promo seeds', async () => {
   DEFAULT_PROMOS_TAB.forEach((p, i) => {
     for (const k of tk) assert.equal(tab[i][k], p[k], `${p.title}.${k}`);
   });
+});
+
+test('migration 0020: event packages no longer say "No overnight sleeping"', async () => {
+  const db = createTestDb();
+  assert.equal((await all(db, "SELECT id FROM packages WHERE display_json LIKE '%overnight sleeping%'")).length, 0);
+  assert.ok(PACKAGES_DATA.every((p) => !/overnight sleeping/i.test(JSON.stringify(p))));
 });

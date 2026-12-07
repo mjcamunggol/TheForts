@@ -360,7 +360,7 @@ export const PACKAGES_DATA = [
     maxExtendedHours: 0,
     extendedHourRate: 0,
     badge: 'Request Quotation',
-    includedRooms: 'Pavilion, Designated Pool Area & 1 Changing/Rest Room (No overnight sleeping)',
+    includedRooms: 'Pavilion, Designated Pool Area & 1 Changing/Rest Room',
     description:
       'Celebrate birthdays, debuts, or milestones! Includes pavilion, designated pool area, and 1 changing/rest room.'
   },
@@ -390,7 +390,7 @@ export const PACKAGES_DATA = [
     maxExtendedHours: 0,
     extendedHourRate: 0,
     badge: 'Request Quotation',
-    includedRooms: 'Pavilion, Designated Pool Area & 1 Changing/Rest Room (No overnight sleeping)',
+    includedRooms: 'Pavilion, Designated Pool Area & 1 Changing/Rest Room',
     description:
       'Gather your family or clan for a daytime/evening event! Includes pavilion, designated pool area, and 1 changing/rest room.'
   },
@@ -420,7 +420,7 @@ export const PACKAGES_DATA = [
     maxExtendedHours: 0,
     extendedHourRate: 0,
     badge: 'Request Quotation',
-    includedRooms: 'Pavilion, Designated Pool Area & 1 Changing/Rest Room (No overnight sleeping)',
+    includedRooms: 'Pavilion, Designated Pool Area & 1 Changing/Rest Room',
     description:
       'Host corporate outings or team-building events with pavilion access, designated pool area, and 1 changing/rest room.'
   }
