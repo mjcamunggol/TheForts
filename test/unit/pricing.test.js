@@ -87,29 +87,29 @@ test('pinned: overnight-family 2 nights comes with its fixed rooms', () => {
   assert.equal(q.promo, null);
   assert.equal(q.nightly.length, 2);
   assert.equal(q.roomTierLevel, 3);
-  // The Family Room is The Vista (owner, 2026-12-07).
-  assert.deepEqual(q.includedRooms, [{ id: 'room-hideout', name: roomName('room-hideout') }, { id: 'room-vista', name: roomName('room-vista') }]);
-  assert.equal(q.roomTierName, `${roomName('room-hideout')} + ${roomName('room-vista')}`);
+  assert.deepEqual(q.includedRooms, [{ id: 'room-hideout', name: roomName('room-hideout') }, { id: 'room-cozy-den', name: roomName('room-cozy-den') }]);
+  assert.equal(q.roomTierName, `${roomName('room-hideout')} + ${roomName('room-cozy-den')}`);
   assert.deepEqual(q.roomLines, []);
   assert.equal(q.upgradeAmount, 0);
 });
 
 test('extra rooms are priced per room per night at the owner prices', () => {
-  const q = priceBooking(base('overnight-family', { nights: 2, guestCount: 8, extras: { rooms: ['room-cozy-den', 'room-river-loft'] } }));
+  const q = priceBooking(base('overnight-family', { nights: 2, guestCount: 8, extras: { rooms: ['room-vista', 'room-river-loft'] } }));
   assert.deepEqual(q.roomLines, [
-    { id: 'room-cozy-den', name: roomName('room-cozy-den'), price: 1000, nights: 2, amount: 2000 },
+    { id: 'room-vista', name: roomName('room-vista'), price: 1500, nights: 2, amount: 3000 },
     { id: 'room-river-loft', name: roomName('room-river-loft'), price: 1800, nights: 2, amount: 3600 },
   ]);
-  assert.equal(q.upgradeAmount, 5600);
-  assert.equal(q.originalPrice, 16998 + 5600);
-  assert.deepEqual(q.extras.rooms, ['room-cozy-den', 'room-river-loft']);
+  assert.equal(q.upgradeAmount, 6600);
+  assert.equal(q.originalPrice, 16998 + 6600);
+  assert.deepEqual(q.extras.rooms, ['room-vista', 'room-river-loft']);
   const day = priceBooking(base('day-tour', { extras: { rooms: ['room-hideout'] } }));
   assert.deepEqual(day.roomLines.map((r) => r.amount), [1200]);
-  assert.deepEqual(day.includedRooms.map((r) => r.id), ['room-cozy-den']);
+  // Day Tour includes The Vista (owner's rate sheet, 2026-12-07).
+  assert.deepEqual(day.includedRooms.map((r) => r.id), ['room-vista']);
 });
 
 test('the promo discounts the package only', () => {
-  const input = base('overnight-family', { nights: 2, guestCount: 8, extras: { rooms: ['room-cozy-den'], addons: { 'lpg-cooking': 1 } } });
+  const input = base('overnight-family', { nights: 2, guestCount: 8, extras: { rooms: ['room-vista'], addons: { 'lpg-cooking': 1 } } });
   const plain = priceBooking(input);
   const pr = priceBooking({ ...input, promo: promos.FORTSEARLY10 });
   assert.equal(pr.discountAmount, discountFor('PERCENT', 10, 16998));
@@ -160,9 +160,9 @@ test('add-on rules: online and enabled only, within max, mattresses only where a
 });
 
 test('room rules: no included, unknown or repeated rooms, none on events', () => {
-  rejects(base('day-tour', { extras: { rooms: ['room-cozy-den'] } }), 'ROOM_NOT_ALLOWED');
+  rejects(base('day-tour', { extras: { rooms: ['room-vista'] } }), 'ROOM_NOT_ALLOWED');
   rejects(base('day-tour', { extras: { rooms: ['room-nope'] } }), 'ROOM_NOT_ALLOWED');
-  rejects(base('day-tour', { extras: { rooms: ['room-vista', 'room-vista'] } }), 'ROOM_NOT_ALLOWED');
+  rejects(base('day-tour', { extras: { rooms: ['room-hideout', 'room-hideout'] } }), 'ROOM_NOT_ALLOWED');
   rejects(base('overnight-wholeresort', { guestCount: 30, extras: { rooms: ['room-vista'] } }), 'ROOM_NOT_ALLOWED');
   rejects(base('event-birthday', { guestCount: 50, extras: { rooms: ['room-vista'] } }), 'ROOM_NOT_ALLOWED');
 });
@@ -181,7 +181,7 @@ test('pinned: day-tour on a holiday with extra guests', () => {
   assert.equal(q.excessAmount, 750);
   assert.equal(q.finalPrice, 5750);
   assert.equal(q.requiredDeposit, 2875);
-  assert.deepEqual(q.includedRooms.map((r) => r.id), ['room-cozy-den']);
+  assert.deepEqual(q.includedRooms.map((r) => r.id), ['room-vista']);
 });
 
 test('pinned: night tour spans midnight', () => {

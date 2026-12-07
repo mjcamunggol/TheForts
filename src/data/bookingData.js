@@ -101,7 +101,7 @@ export const ROOM_TIERS = [
     maxPax: 8,
     paxLabel: 'Up to 8 Pax',
     bedsSummary: 'Small Barkada Room + 1 Family Room',
-    roomIds: ['room-hideout', 'room-vista']
+    roomIds: ['room-hideout', 'room-cozy-den']
   },
   {
     id: 'tier-4-river-loft',
@@ -153,7 +153,7 @@ export const PACKAGES_DATA = [
     checkInTime: '8:00 AM',
     checkOutTime: '5:00 PM',
     isOvernightMultiDay: false,
-    defaultRoomTier: 1,
+    defaultRoomTier: 2,
     allowRoomUpgrade: true,
     icon: Sun,
     minPax: 1,
@@ -432,7 +432,7 @@ export const ROOMS_DATA = [
     addonPrice: 1000,
     tierId: 'tier-1-cozy',
     tierLevel: 1,
-    defaultResortPackageId: 'day-tour',
+    defaultResortPackageId: 'overnight-family',
     minPax: 1,
     maxPax: 4,
     name: 'THE COZY DEN',
@@ -442,7 +442,7 @@ export const ROOMS_DATA = [
     beds: ['4 Single Floor Mattresses'],
     cr: 'Private Bathroom',
     hasPrivateCR: true,
-    extraMattressNote: 'Included on Day Tour or combined in multi-room overnight tiers',
+    extraMattressNote: 'Included on 22-Hour Stays for 4–8 guests (with The Hideout)',
     features: [
       'Air-conditioned room',
       '4 single floor mattresses',
@@ -472,7 +472,7 @@ export const ROOMS_DATA = [
       'Air-conditioned room',
       '2 double beds & comfortable sofa',
       'Private bathroom',
-      'Included on Night Tour or add it to any stay'
+      'Included on Day Tour & Night Tour or add it to any stay'
     ],
     localSrc: SITE_IMAGES.vistaRoom,
     image: FALLBACK_IMAGES.vistaRoom

@@ -24,8 +24,13 @@ const stripIcons = (v) => {
 
 const all = async (db, sql) => (await db.prepare(sql).all()).results;
 
-// src/data now carries Part B's extra-room copy and room prices (migration 0014); undo them to compare with the shipped 0002.
+// src/data carries later migrations' changes (0014 Part B copy and room prices, 0016 rate-sheet rooms); undo them to compare with the shipped 0002.
 const UNDO_0014 = [
+  // Undone newest first. Migration 0016 (owner's rate sheet): Day Tour includes The Vista; room-card copy follows.
+  ["'Day Tour Package (Exclusive)', '08:00', '17:00', 1, 30, 4500, 5000, 150, 2,", "'Day Tour Package (Exclusive)', '08:00', '17:00', 1, 30, 4500, 5000, 150, 1,"],
+  ['"tierLevel":1,"defaultResortPackageId":"overnight-family"', '"tierLevel":1,"defaultResortPackageId":"day-tour"'],
+  ['Included on 22-Hour Stays for 4–8 guests (with The Hideout)', 'Included on Day Tour or combined in multi-room overnight tiers'],
+  ['Included on Day Tour & Night Tour or add it to any stay', 'Included on Night Tour or add it to any stay'],
   ['Add Extra Rooms from ₱1,000/night', 'Flexible Room Tier Upgrades (+₱1,000/night per tier)'],
   ['(Add more rooms from ₱1,000/night)', '(Upgradeable at +₱1,000/tier)'],
   ['Included on Night Tour or add it to any stay', 'Included on Night Tour or available as +₱1,000/night tier upgrade'],
@@ -33,8 +38,6 @@ const UNDO_0014 = [
   ['Which rooms are included, and can I add more?', 'How do Room Selection and Room Tier Upgrades (+₱1,000/night) work?'],
   ["Every Exclusive Resort package comes with fixed rooms matched to your group size. You can add any other room as an extra, priced per room per night (from ₱1,000/night). Each room''s price is shown when you pick it.",
     'Every Exclusive Resort package comes with an included room tier matched to your group size. You can upgrade to a higher room tier for +₱1,000 per tier up per night! To ensure guest comfort, room downgrades below your registered headcount are disabled (e.g., a 10-guest booking can select rooms accommodating 10 guests and up, starting at The River Loft).'],
-  // Migration 0015: tier 3's Family Room is The Vista.
-  ['"roomIds":["room-hideout","room-vista"]', '"roomIds":["room-hideout","room-cozy-den"]'],
 ];
 test('committed 0002 equals buildCatalogSeedSql() with the 0014 copy undone', () => {
   const file = readFileSync(new URL('../../db/migrations/0002_catalog_seed.sql', import.meta.url), 'utf8');

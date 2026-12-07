@@ -56,7 +56,7 @@ test('pricesFrom reads the upgrade rate and the 22-hour family package add-ons',
 test("filled upgrade, gas and extra-hour copy equals today's text", () => {
   const has = (s, t) => assert.ok(fillPrices(s, {}).includes(t), t);
   // Part B: site copy describes extra rooms (the chatbot prompt below is left as it was, by the owner's choice)
-  has(JSON.stringify(ROOMS_DATA), 'Included on Night Tour or add it to any stay');
+  has(JSON.stringify(ROOMS_DATA), 'Included on Day Tour & Night Tour or add it to any stay');
   has(JSON.stringify(FAQS_DATA), 'Which rooms are included, and can I add more?');
   has(JSON.stringify(FAQS_DATA), 'priced per room per night (from ₱1,000/night)');
   has(JSON.stringify(FAQS_DATA), 'Optional add-ons include Kitchen LPG cooking (+₱400/night)');
