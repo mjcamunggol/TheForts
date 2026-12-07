@@ -38,11 +38,10 @@ function buildFallbackAnswer(userText) {
     q.includes('add-on') ||
     q.includes('lpg') ||
     q.includes('gas') ||
-    q.includes('floater') ||
     q.includes('ice') ||
     q.includes('charcoal')
   ) {
-    return `Official Add-On & Extra Guest Rates:\n• Extra Guest: {excessDay}/head (Day Tour) | {excessNight}/head/night (Night & 22-Hr)\n• Room Upgrade: +{upgradeRate} per tier up per night\n• Extra Single Mattress: {mattressSingle}/night | Extra Double Mattress: {mattressDouble}/night\n• Kitchen LPG Cooking: {gasFee}/night (Zero corkage on food!)\n• Pool Floater: ₱75/stay (+₱100 refundable deposit)\n• Ice Box (6 packs): ₱210 | Ice Pack (5kg): ₱35 | Charcoal: ₱20`;
+    return `Official Add-On & Extra Guest Rates:\n• Extra Guest: {excessDay}/head (Day Tour) | {excessNight}/head/night (Night & 22-Hr)\n• Room Upgrade: +{upgradeRate} per tier up per night\n• Extra Single Mattress: {mattressSingle}/night | Extra Double Mattress: {mattressDouble}/night\n• Kitchen LPG Cooking: {gasFee}/night (Zero corkage on food!)\n• Ice Box (6 packs): ₱210 | Ice Pack (5kg): ₱35 | Charcoal: ₱20`;
   }
   if (q.includes('event') || q.includes('venue') || q.includes('birthday') || q.includes('reunion')) {
     return `Events & Celebrations Venue Rentals (31–100 pax) are available for:\n• 6 Hours (9:00 AM – 3:00 PM)\n• 8 Hours (9:00 AM – 5:00 PM)\n• 12 Hours (8:00 AM – 8:00 PM)\n\nIncludes Pavilion, designated pool area, and 1 changing/rest room. Choose "Events & Celebrations" in Step 1 of our booking guide to request your custom quote!`;

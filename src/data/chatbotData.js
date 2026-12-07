@@ -35,7 +35,6 @@ Be warm, helpful, concise, and polite. Format prices in Philippine Pesos (₱). 
 4. OFFICIAL ADD-ON PRICE LIST:
    - LPG / Cooking Fee: {gasFee} per night (No corkage fee on outside food/drinks!)
    - Extra Single Mattress: {mattressSingle} per night | Extra Double Mattress: {mattressDouble} per night
-   - Pool Floater: ₱75 per stay (+ ₱100 refundable floater deposit)
    - Ice Box (6 packs): ₱210 | Ice Pack (5kg): ₱35 | Charcoal (Uling): ₱20
    - Extended Stay: {extendedRate} per hour (up to 2 hours, subject to availability)
 

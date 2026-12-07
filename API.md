@@ -71,7 +71,7 @@ Permission "Admin" below means the system role (`role.isSystem`).
 | Route | Permission | Body / query | Response | Errors |
 |---|---|---|---|---|
 | `GET /api/operations/arrivals` | `operations.view` | `?from=YYYY-MM-DD` | the week's live bookings | |
-| `PATCH /api/bookings/:ref/operations` | `operations.update` | `{ checklist?, floaterDepositStatus? }` | `{ reference, checklist, floaterDepositStatus }` | 409 `INVALID_STATE`, 422 `INVALID_INPUT` |
+| `PATCH /api/bookings/:ref/operations` | `operations.update` | `{ checklist }` | `{ reference, checklist }` | 409 `INVALID_STATE`, 422 `INVALID_INPUT` |
 | `GET /api/inventory` | `inventory.view` | none | `{ items }` | |
 | `PATCH /api/inventory/:key` | `inventory.manage` | `{ stockCount?, lowStockThreshold?, itemName?, unitLabel? }`, or `{ stockChange }` alone (whole number −1000…1000, not 0; added to the current count, never below 0) | the item | 404, 409 `BUSY`, 422 `INVALID_INPUT` |
 | `POST /api/gatepass/validate` | `gatepass.validate` | `{ code }` | verdict, booking summary, collectible balance if permitted; no side effects | 429 |

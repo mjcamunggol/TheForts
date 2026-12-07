@@ -112,8 +112,6 @@ r = await call('GET', `/api/public/qr.png?code=${ref}`);
 check('qr.png → 200 image/png', r.status === 200 && r.type.startsWith('image/png'), r);
 r = await call('GET', `/api/operations/arrivals?from=${checkInDate}`);
 check('arrivals lists the booking', r.status === 200 && Array.isArray(r.data?.items) && r.data.items.some((i) => i.reference === ref), r);
-r = await call('PATCH', `/api/bookings/${ref}/operations`, { floaterDepositStatus: 'held' });
-check('floater deposit → held', r.status === 200 && r.data?.floaterDepositStatus === 'held', r);
 r = await call('POST', `/api/bookings/${ref}/addons`, { itemKey: 'charcoal', qty: 1 });
 check('add-on charcoal → 201', r.status === 201, r);
 r = await call('POST', `/api/bookings/${ref}/complete`, {});

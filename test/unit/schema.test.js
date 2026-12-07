@@ -239,7 +239,7 @@ test('gatepass_code replaces gatepass_hash/gatepass_enc', async () => {
 
 // Source: DEFAULT_INVENTORY in src/utils/localStoreFallback.js (not exported, and the module reads browser config), hard-coded here.
 test('inventory_items seed equals v2 DEFAULT_INVENTORY', async () => {
-  const db = createTestDb();
+  const db = createTestDb({ upTo: '0018_addon_categories.sql' }); // 0019 then removes the pool floater row
   const { results } = await db.prepare('SELECT item_key, item_name, unit_label, stock_count, low_stock_threshold, unit_price FROM inventory_items ORDER BY rowid').all();
   assert.deepEqual(results, [
     { item_key: 'lpg-tank', item_name: 'Filled LPG Cooking Tanks', unit_label: 'tanks', stock_count: 4, low_stock_threshold: 2, unit_price: 400 },
@@ -250,11 +250,9 @@ test('inventory_items seed equals v2 DEFAULT_INVENTORY', async () => {
   ]);
 });
 
-test('pos_catalog seed equals v2 ON_SITE_ADDONS_CATALOG and is not public (dropped by 0014)', async () => {
-  const { ON_SITE_ADDONS_CATALOG } = await import('../../src/data/bookingData.js');
+test('pos_catalog seed is not public (dropped by 0014)', async () => {
   const db = createTestDb({ upTo: '0013_promo_holds.sql' });
-  const row = await db.prepare("SELECT config_json, is_public FROM site_config WHERE config_key = 'pos_catalog'").first();
-  assert.deepEqual(JSON.parse(row.config_json), ON_SITE_ADDONS_CATALOG);
+  const row = await db.prepare("SELECT is_public FROM site_config WHERE config_key = 'pos_catalog'").first();
   assert.equal(row.is_public, 0);
 });
 
@@ -273,4 +271,9 @@ test('promo_codes has a valid_days column', async () => {
   const db = createTestDb();
   const cols = (await db.prepare('PRAGMA table_info(promo_codes)').all()).results.map((c) => c.name);
   assert.ok(cols.includes('valid_days'));
+});
+
+test('migration 0019: no pool floater stock row is left', async () => {
+  const db = createTestDb();
+  assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM inventory_items WHERE item_key = 'pool-floater'").first('n'), 0);
 });

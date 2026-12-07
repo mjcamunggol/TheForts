@@ -529,17 +529,6 @@ export const ROOMS_DATA = [
   }
 ];
 
-export const ON_SITE_ADDONS_CATALOG = [
-  { itemKey: 'ice-box', label: 'Ice Box (6 Packs)', unitPrice: 210, inventoryKey: 'ice-box' },
-  { itemKey: 'ice-pack', label: 'Ice Pack (5kg)', unitPrice: 35, inventoryKey: 'ice-pack' },
-  { itemKey: 'charcoal', label: 'Charcoal (Uling)', unitPrice: 20, inventoryKey: 'charcoal' },
-  { itemKey: 'pool-floater', label: 'Pool Floater Rental', unitPrice: 75, inventoryKey: 'pool-floater' },
-  { itemKey: 'lpg-cooking', label: 'Kitchen LPG Use', unitPrice: 400, inventoryKey: 'lpg-tank' },
-  { itemKey: 'extra-guest-day', label: 'Walk-In Extra Guest (Day)', unitPrice: 150, inventoryKey: null },
-  { itemKey: 'extra-guest-night', label: 'Walk-In Extra Guest (Night/22Hr)', unitPrice: 200, inventoryKey: null },
-  { itemKey: 'extended-hour', label: 'Extended Stay (1 Hr)', unitPrice: 500, inventoryKey: null }
-];
-
 export const DEFAULT_PH_HOLIDAYS = {
   '2026-01-01': "New Year's Day",
   '2026-02-17': 'Chinese New Year',

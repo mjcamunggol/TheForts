@@ -5,7 +5,7 @@ All changed and newly added files for **The Forts Riverside Private Resort** hav
 ## Quick Route Map
 - **`/`** — Redesigned Friendly 3-Step Booking Website, `#promos` Tab, `#rooms` Upgradeable Cards, AI Concierge
 - **`/track?ref=FORTS-XXXXXX`** — Self-Service Guest QR Gate Pass, Zero-Fee GCash/BDO Receipt Uploader & Pre-Arrival Digital Waiver
-- **`/staff`** *(Hidden • PIN-Protected)* — Caretaker Daily Operations, Turnover Checklists, Floater Deposit Tracker, On-Site Add-On Mini-POS & Consumables Stock Counter *(zero financial revenue totals exposed)*
+- **`/staff`** *(Hidden • PIN-Protected)* — Caretaker Daily Operations, Turnover Checklists, On-Site Add-On Mini-POS & Consumables Stock Counter *(zero financial revenue totals exposed)*
 - **`/portal`** *(Hidden • Password-Protected)* — Owner Website Builder (Live CMS), Promo Code Master & Individual ON/OFF Switches, Reservations Manager & Monthly/Yearly Financial Analytics (CSV + Printable PDF)
 
 ## v2 backend (local)
