@@ -103,3 +103,23 @@ test('system prompt states the stored gas and extra-hour rates', async () => {
   for (const s of ['LPG / Cooking Fee: ₱450 per night', 'Extended Stay: ₱600 per hour']) assert.ok(prompt.includes(s), s);
   assert.ok(!/\{(roomFrom|gasFee|extendedRate)\}/.test(prompt));
 });
+
+test('asks the gemini-flash-latest model (gemini-2.5-flash was retired Dec 2026)', async () => {
+  net = stubFetch(async () => Response.json({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }));
+  await send(bookingEnv(createTestDb(), { GEMINI_API_KEY: 'k' }), '4.4.4.4');
+  assert.match(net.calls[0].url, /\/models\/gemini-flash-latest:generateContent$/);
+});
+
+test("Google's refusal reason goes to the server log, never the key", async () => {
+  net = stubFetch(async () => Response.json({ error: { status: 'NOT_FOUND', message: 'model gone' } }, { status: 404 }));
+  const logged = [];
+  const orig = console.error;
+  console.error = (...a) => logged.push(a.join(' '));
+  try {
+    await send(bookingEnv(createTestDb(), { GEMINI_API_KEY: 'secret-key' }), '5.5.5.5');
+  } finally {
+    console.error = orig;
+  }
+  assert.ok(logged.some((l) => l.includes('404') && l.includes('model gone')));
+  assert.ok(!logged.some((l) => l.includes('secret-key')));
+});

@@ -60,7 +60,8 @@ export async function onRequestPost({ request, env }) {
     while (contents[0]?.role === 'model') contents.shift(); // Gemini expects the conversation to open with a user turn
 
     const res = await fetch(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+      // Google's alias for the current Flash model (2 weeks' notice before it moves); gemini-2.5-flash was retired 2026-12-01.
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',
       {
         method: 'POST',
         headers: {
@@ -78,12 +79,14 @@ export async function onRequestPost({ request, env }) {
 
     const data = await res.json();
     if (!res.ok) {
+      console.error('[chat] Gemini refused:', res.status, data?.error?.status || '', data?.error?.message || '');
       return Response.json({ status: 'error', message: 'AI error' }, { status: 502 });
     }
 
     const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     return Response.json({ status: 'success', reply });
-  } catch {
+  } catch (err) {
+    console.error('[chat] failed:', err?.message || err);
     return Response.json({ status: 'error', message: 'AI error' }, { status: 500 });
   }
 }
