@@ -125,6 +125,18 @@ test('a user cannot edit their own role', async () => {
   const res = await patch(env, t, id, { permissions: ['roles.manage', 'users.manage'] });
   assert.equal(res.status, 403);
   assert.equal((await errorOf(res)).code, 'SELF_CHANGE');
+  assert.equal((await patch(env, t, id, { name: 'Role Managers', requires2fa: true })).status, 403);
+  assert.deepEqual(await permsOf(db, id), ['roles.manage']);
+});
+
+test('a user can rename their own role', async () => {
+  const { db, env, token } = await setup();
+  const { id } = await (await post(env, token, { name: 'Role Managers', permissions: ['roles.manage'] })).json();
+  const uid = await seedUser(db, { username: 'rm', password: PW, roleName: 'Role Managers' });
+  const t = await sessionFor(db, uid);
+  assert.equal((await patch(env, t, id, { name: 'Managers' })).status, 200);
+  assert.equal(await db.prepare('SELECT name FROM roles WHERE id = ?').bind(id).first('name'), 'Managers');
+  assert.deepEqual(await permsOf(db, id), ['roles.manage']);
 });
 
 test('turning on requires2fa logs out unverified sessions of that role', async () => {

@@ -61,7 +61,7 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
     if (!res.ok) { fail(res); return false; }
     if (done) flash(done);
     setReload((n) => n + 1);
-    return true;
+    return res.data || true;
   };
 
   const roleById = (id) => roles.find((r) => r.id === id);
@@ -98,9 +98,13 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
     ...d, permissions: d.permissions.includes(key) ? d.permissions.filter((k) => k !== key) : [...d.permissions, key]
   }));
   const saveRole = async () => {
-    const body = { name: draft.name, requires2fa: draft.requires2fa, permissions: draft.permissions };
+    // Your own role can only be renamed (the server enforces this too).
+    const body = ownRole ? { name: draft.name } : { name: draft.name, requires2fa: draft.requires2fa, permissions: draft.permissions };
     if (draft.id) await act(`/roles/${draft.id}`, 'PATCH', body, 'Role saved.');
-    else if (await act('/roles', 'POST', body, 'Role created.')) setDraft(null);
+    else {
+      const made = await act('/roles', 'POST', body, 'Role created.');
+      if (made) setDraft((d) => ({ ...d, id: made.id, userCount: 0 })); // stay open on the new role
+    }
   };
   const deleteRole = async () => {
     if (await act(`/roles/${draft.id}`, 'DELETE', undefined, 'Role deleted.')) setDraft(null);
@@ -108,6 +112,8 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
 
   const setP = (patch) => setPanel((p) => ({ ...p, ...patch }));
   const lockedRole = !!draft?.isSystem;
+  const ownRole = !!draft?.id && draft.id === session.role.id;
+  const permsLocked = lockedRole || ownRole;
 
   return (
     <div className="space-y-6">
@@ -254,10 +260,11 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
               <input disabled={lockedRole} className={field} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
             </label>
             <label className="flex items-center gap-2 text-xs font-bold text-slate-600">
-              <input type="checkbox" disabled={lockedRole} checked={lockedRole || draft.requires2fa} onChange={(e) => setDraft({ ...draft, requires2fa: e.target.checked })} />
+              <input type="checkbox" disabled={permsLocked} checked={lockedRole || draft.requires2fa} onChange={(e) => setDraft({ ...draft, requires2fa: e.target.checked })} />
               Ask for an email code at sign-in (2FA)
             </label>
             {lockedRole && <p className="text-xs text-slate-500">Admin is locked: it can do everything and always uses 2FA.</p>}
+            {ownRole && <p className="text-xs text-slate-500">This is your own role: you can rename it, but another admin must change its 2FA and permissions.</p>}
 
             <div className="grid md:grid-cols-2 gap-4">
               {groupPermissions(catalog).map((g) => (
@@ -266,7 +273,7 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
                     <label className="flex items-center gap-1.5 cursor-pointer">
                       <input
                         type="checkbox"
-                        disabled={lockedRole}
+                        disabled={permsLocked}
                         checked={g.items.every((p) => draft.permissions.includes(p.key))}
                         ref={(el) => { if (el) el.indeterminate = g.items.some((p) => draft.permissions.includes(p.key)) && !g.items.every((p) => draft.permissions.includes(p.key)); }}
                         onChange={() => setDraft((d) => ({ ...d, permissions: toggleGroup(d.permissions, g.items.map((p) => p.key)) }))}
@@ -277,7 +284,7 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
                   </legend>
                   {g.items.map((p) => (
                     <label key={p.key} className="flex items-start gap-2 py-1 text-xs">
-                      <input type="checkbox" className="mt-0.5" disabled={lockedRole} checked={draft.permissions.includes(p.key)} onChange={() => toggleKey(p.key)} />
+                      <input type="checkbox" className="mt-0.5" disabled={permsLocked} checked={draft.permissions.includes(p.key)} onChange={() => toggleKey(p.key)} />
                       <span><span className="font-bold text-slate-800">{p.label}</span><span className="block text-slate-500">{p.description}</span></span>
                     </label>
                   ))}
@@ -288,10 +295,11 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
             {!lockedRole && (
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" disabled={busy || !draft.name.trim()} className={primary} onClick={saveRole}>{draft.id ? 'Save role' : 'Create role'}</button>
-                {draft.id && <button type="button" disabled={busy} className={danger} onClick={deleteRole}>Delete role</button>}
+                {draft.id && !ownRole && <button type="button" disabled={busy} className={danger} onClick={deleteRole}>Delete role</button>}
                 <span className="text-xs text-slate-500">Changes apply the next time each person loads the dashboard. Tabs follow these boxes.</span>
               </div>
             )}
+            {error && <p className="text-xs font-bold text-rose-700">{error}</p>}
           </div>
           )}
         </div>

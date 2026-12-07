@@ -1,4 +1,4 @@
-// PATCH  /api/roles/:id { name?, requires2fa?, permissions? }
+// PATCH  /api/roles/:id { name?, requires2fa?, permissions? } (own role: name only)
 //   D1 statements: read role 1 + read permissions 0-1 + batch 2-5 (UPDATE role, DELETE + INSERT
 //   permissions, revoke unverified sessions, log) + middleware loadAuth 1-3 = max 10
 //   (test/api/queryCount.test.js). A name clash is caught by UNIQUE COLLATE NOCASE -> 409.
@@ -23,11 +23,13 @@ export async function onRequestPatch(context) {
   const role = await db.prepare('SELECT id, name, is_system, requires_2fa FROM roles WHERE id = ?').bind(id).first();
   if (!role) throw notFound();
   if (role.is_system) throw systemRole();
-  if (id === auth.role.id) throw new ApiError(403, 'SELF_CHANGE', 'You cannot edit your own role');
-
   const body = await readJson(request, { maxBytes: 8192 });
   const present = KNOWN.filter((k) => body[k] !== undefined);
   if (!present.length) throw new ApiError(422, 'VALIDATION', 'No updatable fields given', { field: KNOWN.join(',') });
+  // Your own role: rename only, so nobody can lock themselves out or grant themselves more.
+  if (id === auth.role.id && present.some((k) => k !== 'name')) {
+    throw new ApiError(403, 'SELF_CHANGE', "You can rename your own role, but another admin must change its permissions or 2FA");
+  }
   const name = present.includes('name') ? roleName(body.name) : role.name;
   const requires2fa = present.includes('requires2fa') ? v.bool(body.requires2fa, 'requires2fa') : !!role.requires_2fa;
   const keys = present.includes('permissions') ? parsePermissionKeys(body.permissions) : null;
