@@ -58,7 +58,7 @@ export async function seedBooking(db, env, { status = 'PENDING', amountPaid = 0,
       expires_at: new Date(clock.now().getTime() + 24 * 3600 * 1000).toISOString(), gatepass_issued_at: now, created_at: now, updated_at: now,
       gatepass_code: reference,
     },
-    slotKeys: slotKeysFor(quote.timeSlot, quote.checkInDate, quote.nights), now, ownerEmail: null,
+    slotKeys: slotKeysFor(quote.timeSlot, quote.checkInDate, quote.nights, quote.checkOutDate, quote.checkOutTime), now, ownerEmail: null,
     promo: hold && quote.promo ? ctx.promo : null,
   });
   const results = await db.batch(stmts);

@@ -55,8 +55,8 @@ test('prep lists rooms and add-ons without money', () => {
 });
 
 test('extrasInput turns stored extras back into inputs, old fields included', () => {
-  assert.deepEqual(extrasInput(JSON.parse(NEW.extras_json)), { rooms: ['room-vista'], addons: { 'lpg-cooking': 1, charcoal: 3 }, extendedHours: 1, eventDuration: undefined });
-  assert.deepEqual(extrasInput(JSON.parse(OLD.extras_json)), { rooms: [], addons: { 'mattress-single': 2, 'mattress-double': 1, 'lpg-cooking': 1 }, extendedHours: 0, eventDuration: undefined });
+  assert.deepEqual(extrasInput(JSON.parse(NEW.extras_json)), { rooms: ['room-vista'], addons: { 'lpg-cooking': 1, charcoal: 3 }, extendedHours: 1, eventDuration: undefined, eventStart: undefined, eventEnd: undefined });
+  assert.deepEqual(extrasInput(JSON.parse(OLD.extras_json)), { rooms: [], addons: { 'mattress-single': 2, 'mattress-double': 1, 'lpg-cooking': 1 }, extendedHours: 0, eventDuration: undefined, eventStart: undefined, eventEnd: undefined });
 });
 
 test('a staff-set price shows as its own line so the lines add up to the total', () => {

@@ -34,7 +34,7 @@ const base = (id, over = {}) => ({
 const rejects = (input, code) => assert.throws(() => priceBooking(input), (e) => e.status === 422 && e.code === code, code);
 
 test('constants', () => {
-  assert.deepEqual(EVENT_DURATIONS, { 6: ['09:00', '15:00'], 8: ['09:00', '17:00'], 12: ['08:00', '20:00'] });
+  assert.deepEqual(EVENT_DURATIONS, { 8: ['09:00', '17:00'], 12: ['09:00', '21:00'], 22: ['09:00', '07:00'] });
   assert.equal(MAX_OVERNIGHT_NIGHTS, 2);
   assert.equal(MAX_EXTRA_HEADS, 60);
 });
@@ -195,14 +195,26 @@ test('pinned: night tour spans midnight', () => {
 test('pinned: event inquiry is free', () => {
   const q = priceBooking(base('event-birthday', { checkInDate: '2026-12-05', guestCount: 50, extras: { eventDuration: 12 } }));
   for (const k of ['baseAmount', 'upgradeAmount', 'excessAmount', 'extrasAmount', 'originalPrice', 'discountAmount', 'finalPrice', 'requiredDeposit', 'balance']) assert.equal(q[k], 0, k);
-  assert.equal(q.checkInTime, '08:00');
-  assert.equal(q.checkOutTime, '20:00');
+  assert.equal(q.checkInTime, '09:00');
+  assert.equal(q.checkOutTime, '21:00');
   assert.equal(q.checkOutDate, '2026-12-05');
   assert.equal(q.roomTierLevel, null);
   assert.equal(q.roomTierName, null);
   assert.deepEqual(q.includedRooms, []);
   assert.equal(q.extras.eventDuration, 12);
   assert.equal(priceBooking(base('event-birthday', { guestCount: 50 })).extras.eventDuration, 8);
+});
+
+test('event 22 hours and custom hours end the next day when the end is not after the start', () => {
+  const ev = (extras) => priceBooking(base('event-birthday', { checkInDate: '2026-12-05', guestCount: 50, extras }));
+  const q22 = ev({ eventDuration: 22 });
+  assert.deepEqual([q22.checkInTime, q22.checkOutTime, q22.checkOutDate], ['09:00', '07:00', '2026-12-06']);
+  const c = ev({ eventStart: '15:30', eventEnd: '09:00' });
+  assert.deepEqual([c.checkInTime, c.checkOutTime, c.checkOutDate], ['15:30', '09:00', '2026-12-06']);
+  assert.deepEqual(c.extras, { rooms: [], addons: {}, extendedHours: 0, eventStart: '15:30', eventEnd: '09:00' });
+  const same = ev({ eventStart: '10:00', eventEnd: '16:00' });
+  assert.equal(same.checkOutDate, '2026-12-05');
+  assert.equal(ev({ eventStart: '09:00', eventEnd: '07:00' }).checkOutTime, '07:00', '22 hours is the most');
 });
 
 test('matchOvernightPackage picks smallest fitting, else largest', () => {
@@ -225,6 +237,13 @@ test('rejections', () => {
   rejects(base('event-birthday', { guestCount: 50, extras: { eventDuration: 'constructor' } }), 'EXTRAS_NOT_ALLOWED');
   rejects(base('event-birthday', { guestCount: 50, extras: { eventDuration: '12' } }), 'EXTRAS_NOT_ALLOWED');
   rejects(base('event-birthday', { guestCount: 50, extras: { eventDuration: 7 } }), 'EXTRAS_NOT_ALLOWED');
+  rejects(base('event-birthday', { guestCount: 50, extras: { eventDuration: 6 } }), 'EXTRAS_NOT_ALLOWED');
+  rejects(base('event-birthday', { guestCount: 50, extras: { eventStart: '09:00', eventEnd: '07:30' } }), 'EXTRAS_NOT_ALLOWED');
+  rejects(base('event-birthday', { guestCount: 50, extras: { eventStart: '09:00', eventEnd: '09:30' } }), 'EXTRAS_NOT_ALLOWED');
+  rejects(base('event-birthday', { guestCount: 50, extras: { eventStart: '09:00', eventEnd: '09:00' } }), 'EXTRAS_NOT_ALLOWED');
+  rejects(base('event-birthday', { guestCount: 50, extras: { eventStart: '9:00', eventEnd: '17:00' } }), 'EXTRAS_NOT_ALLOWED');
+  rejects(base('event-birthday', { guestCount: 50, extras: { eventStart: '09:15', eventEnd: '17:00' } }), 'EXTRAS_NOT_ALLOWED');
+  rejects(base('event-birthday', { guestCount: 50, extras: { eventStart: '09:00' } }), 'EXTRAS_NOT_ALLOWED');
   rejects(base('overnight-family', { guestCount: 8, extras: { extendedHours: 3 } }), 'EXTRAS_NOT_ALLOWED');
   rejects(base('day-tour', { guestCount: 91 }), 'GUEST_COUNT_OUT_OF_RANGE');
   rejects(base('day-tour', { guestCount: 0 }), 'GUEST_COUNT_OUT_OF_RANGE');

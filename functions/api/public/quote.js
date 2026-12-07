@@ -25,6 +25,10 @@ function parseExtras(raw) {
   for (const k of ['extendedHours', 'eventDuration']) {
     if (!absent(raw[k])) out[k] = v.int(raw[k], `extras.${k}`, { min: 0, max: 1000 });
   }
+  // Custom event times ('HH:MM'); priceBooking checks the format and length.
+  for (const k of ['eventStart', 'eventEnd']) {
+    if (!absent(raw[k])) out[k] = v.string(raw[k], `extras.${k}`, { max: 5 });
+  }
   // Part B: extra room ids and add-on quantities. Old fields (mattresses, includeGas) are ignored.
   if (!absent(raw.rooms)) {
     if (!Array.isArray(raw.rooms) || raw.rooms.length > 10) throw new ApiError(422, 'VALIDATION', 'extras.rooms must be a list of rooms', { field: 'extras.rooms' });
@@ -70,7 +74,7 @@ export async function onRequestPost({ request, env }) {
     extras: input.extras,
   });
   if (startsTooSoon(quote.checkInDate, quote.checkInTime, clock.now())) throw new ApiError(422, 'TOO_SOON', TOO_SOON_MESSAGE);
-  const keys =slotKeysFor(quote.timeSlot, quote.checkInDate, quote.nights);
+  const keys = slotKeysFor(quote.timeSlot, quote.checkInDate, quote.nights, quote.checkOutDate, quote.checkOutTime);
   const dates = keys.map((k) => k.slice(0, 10)).sort();
   const taken = new Set(await loadTakenBlocks(env.DB, {
     from: dates[0], to: dates[dates.length - 1], now: clock.now().toISOString(),

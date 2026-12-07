@@ -87,7 +87,7 @@ export async function onRequestPost(context) {
     extras: input.extras,
   });
   if (startsTooSoon(quote.checkInDate, quote.checkInTime, nowDate)) throw new ApiError(422, 'TOO_SOON', TOO_SOON_MESSAGE);
-  const slotKeys =slotKeysFor(quote.timeSlot, quote.checkInDate, quote.nights);
+  const slotKeys = slotKeysFor(quote.timeSlot, quote.checkInDate, quote.nights, quote.checkOutDate, quote.checkOutTime);
   const siteUrl = String(env.PUBLIC_SITE_URL || new URL(request.url).origin).replace(/\/+$/, '');
   const expiresAt = quote.category === 'events' ? null : new Date(nowDate.getTime() + HOLD_MS).toISOString();
 

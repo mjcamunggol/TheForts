@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../api/client.js';
 import { errorText, newKey } from './lib/portal.js';
-import { bookingRequest } from '../api/guest.js';
+import { bookingRequest, eventPlan, EVENT_CHOICES, CUSTOM_EVENT, EVENT_TIME_OPTIONS } from '../api/guest.js';
 import { ROOM_TIERS, ROOMS_DATA } from '../data/bookingData.js';
 import { formatPHP } from '../utils/dateUtils.js';
 
@@ -18,7 +18,7 @@ export default function CreateBookingModal({ session, onClose, onCreated, onSign
   const can = (p) => session.permissions.includes(p);
   const [catalog, setCatalog] = useState(null);
   const [f, setF] = useState({
-    packageId: '', checkInDate: '', nights: 1, guestCount: 2, rooms: [], addons: {}, extendedHours: '', eventDuration: 8, promoCode: '',
+    packageId: '', checkInDate: '', nights: 1, guestCount: 2, rooms: [], addons: {}, extendedHours: '', eventChoice: EVENT_CHOICES[0].label, eventStart: '09:00', eventEnd: '17:00', promoCode: '',
     guestName: '', guestPhone: '', guestEmail: '', source: 'FACEBOOK', remarks: '', internalNotes: '',
     override: false, overridePrice: '', overrideReason: '', pay: false, payAmount: '', payMethod: 'GCASH', payReference: ''
   });
@@ -53,7 +53,7 @@ export default function CreateBookingModal({ session, onClose, onCreated, onSign
     nights: pkg.isOvernightMultiDay ? Number(f.nights) : 1, guestCount: Number(f.guestCount),
     rooms: f.rooms.filter((id) => extraRooms.some((r) => r.id === id)),
     addons: Object.fromEntries(addons.filter((i) => num(f.addons[i.itemKey] ?? '') > 0).map((i) => [i.itemKey, num(f.addons[i.itemKey])])),
-    extendedHours: num(f.extendedHours), eventDuration: Number(f.eventDuration), promoCode: f.promoCode
+    extendedHours: num(f.extendedHours), eventExtras: eventPlan(f.eventChoice, f.eventStart, f.eventEnd, f.checkInDate).extras, promoCode: f.promoCode
   };
   const toggleRoom = (id) => set({ rooms: f.rooms.includes(id) ? f.rooms.filter((x) => x !== id) : [...f.rooms, id] });
   const quoteBody = selection && f.checkInDate && f.guestCount ? bookingRequest(selection) : null;
@@ -122,9 +122,16 @@ export default function CreateBookingModal({ session, onClose, onCreated, onSign
                 )}
                 {pkg?.isEvent && (
                   <label className={label}>Event hours
-                    <select {...bind('eventDuration')} className={field}>{[6, 8, 12].map((n) => <option key={n} value={n}>{n} hours</option>)}</select>
+                    <select {...bind('eventChoice')} className={field}>
+                      {[...EVENT_CHOICES.map((c) => c.label), CUSTOM_EVENT].map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
                   </label>
                 )}
+                {pkg?.isEvent && f.eventChoice === CUSTOM_EVENT && (['eventStart', 'eventEnd'].map((k) => (
+                  <label key={k} className={label}>{k === 'eventStart' ? 'Start time' : 'End time (earlier = next day)'}
+                    <select {...bind(k)} className={field}>{EVENT_TIME_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+                  </label>
+                )))}
                 <label className={label}>Guests<input type="number" min="1" {...bind('guestCount')} className={field} /></label>
                 {pkg && !pkg.isEvent && (
                   <>

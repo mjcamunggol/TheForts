@@ -131,8 +131,8 @@ export async function onRequestPatch(context) {
   const changed = Object.keys(cols).filter((c) => cols[c] !== row[c]);
   if (changed.length === 0) throw new ApiError(422, 'NO_CHANGES', 'Nothing to change.');
 
-  const oldKeys = slotKeysFor(row.time_slot, row.check_in_date, row.nights);
-  const newKeys = quote ? slotKeysFor(quote.timeSlot, quote.checkInDate, quote.nights) : oldKeys;
+  const oldKeys = slotKeysFor(row.time_slot, row.check_in_date, row.nights, row.check_out_date, row.check_out_time);
+  const newKeys = quote ? slotKeysFor(quote.timeSlot, quote.checkInDate, quote.nights, quote.checkOutDate, quote.checkOutTime) : oldKeys;
   const moved = newKeys.join() !== oldKeys.join();
 
   const show = (src) => Object.fromEntries(changed.map((c) => [camel(c), c === 'extras_json' ? jsonOr(src[c]) : src[c]]));

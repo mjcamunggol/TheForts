@@ -333,7 +333,7 @@ export const PACKAGES_DATA = [
       'The ultimate private resort takeover for 21–30 guests! Includes ALL 4 air-conditioned rooms plus complete exclusive access.'
   },
 
-  // --- EVENT VENUE RENTAL (6, 8, OR 12 HOURS — REQUEST QUOTATION) ---
+  // --- EVENT VENUE RENTAL (8, 12 OR 22 HOURS, OR CUSTOM — REQUEST QUOTATION) ---
   {
     id: 'event-birthday',
     category: 'events',
@@ -342,8 +342,8 @@ export const PACKAGES_DATA = [
     subGroup: 'Event Venue Rental',
     name: 'Birthday & Milestone Venue Rental',
     shortName: 'Birthday / Milestone',
-    timeLabel: '6, 8, or 12 Hours',
-    duration: '6 Hrs (9AM–3PM) • 8 Hrs (9AM–5PM) • 12 Hrs (8AM–8PM)',
+    timeLabel: '8, 12 or 22 Hours, or Custom',
+    duration: '8 Hrs (9AM–5PM) • 12 Hrs (9AM–9PM) • 22 Hrs (9AM–7AM) • Custom',
     checkInTime: '9:00 AM',
     checkOutTime: '5:00 PM',
     isOvernightMultiDay: false,
@@ -372,8 +372,8 @@ export const PACKAGES_DATA = [
     subGroup: 'Event Venue Rental',
     name: 'Family Reunion & Clan Gathering',
     shortName: 'Family Reunion',
-    timeLabel: '6, 8, or 12 Hours',
-    duration: '6 Hrs (9AM–3PM) • 8 Hrs (9AM–5PM) • 12 Hrs (8AM–8PM)',
+    timeLabel: '8, 12 or 22 Hours, or Custom',
+    duration: '8 Hrs (9AM–5PM) • 12 Hrs (9AM–9PM) • 22 Hrs (9AM–7AM) • Custom',
     checkInTime: '9:00 AM',
     checkOutTime: '5:00 PM',
     isOvernightMultiDay: false,
@@ -402,8 +402,8 @@ export const PACKAGES_DATA = [
     subGroup: 'Event Venue Rental',
     name: 'Corporate Event & Team Building',
     shortName: 'Corporate / Team Event',
-    timeLabel: '6, 8, or 12 Hours',
-    duration: '6 Hrs (9AM–3PM) • 8 Hrs (9AM–5PM) • 12 Hrs (8AM–8PM)',
+    timeLabel: '8, 12 or 22 Hours, or Custom',
+    duration: '8 Hrs (9AM–5PM) • 12 Hrs (9AM–9PM) • 22 Hrs (9AM–7AM) • Custom',
     checkInTime: '9:00 AM',
     checkOutTime: '5:00 PM',
     isOvernightMultiDay: false,

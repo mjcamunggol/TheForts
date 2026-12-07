@@ -51,5 +51,5 @@ export function extrasInput(x) {
   if (x.singleMattresses > 0) addons[MATTRESS_KEYS.single] = x.singleMattresses;
   if (x.doubleMattresses > 0) addons[MATTRESS_KEYS.double] = x.doubleMattresses;
   if (x.includeGas) addons[LPG_KEY] = 1;
-  return { rooms: list(x.rooms), addons, extendedHours: x.extendedHours, eventDuration: x.eventDuration };
+  return { rooms: list(x.rooms), addons, extendedHours: x.extendedHours, eventDuration: x.eventDuration, eventStart: x.eventStart, eventEnd: x.eventEnd };
 }

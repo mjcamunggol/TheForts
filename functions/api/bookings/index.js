@@ -232,7 +232,7 @@ export async function onRequestPost(context) {
     return stmts;
   };
   const made = await insertBooking(env, {
-    base, slotKeys: slotKeysFor(quote.timeSlot, quote.checkInDate, quote.nights), now, ownerEmail: env.OWNER_EMAIL || null,
+    base, slotKeys: slotKeysFor(quote.timeSlot, quote.checkInDate, quote.nights, quote.checkOutDate, quote.checkOutTime), now, ownerEmail: env.OWNER_EMAIL || null,
     actor: auth.user, ip: clientIp(request), guestKind: confirmed ? KINDS.GUEST_CONFIRMED : null, extraStmts,
     promo: quote.promo && ctx.promo && !override ? ctx.promo : null, // an overridden price holds no promo use
     logDetails: {

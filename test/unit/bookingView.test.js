@@ -19,7 +19,7 @@ test('bookingOut gating matrix', () => {
   let o = out(['bookings.view']);
   for (const k of ['money', 'collectible', 'guestPhone', 'guestEmail', 'internalNotes']) assert.equal(k in o, false);
   assert.equal(o.overdue, true);
-  assert.deepEqual(o.extras, { rooms: [], addons: { 'mattress-single': 2 }, extendedHours: undefined, eventDuration: undefined }, 'old fields read as add-ons');
+  assert.deepEqual(o.extras, { rooms: [], addons: { 'mattress-single': 2 }, extendedHours: undefined, eventDuration: undefined, eventStart: undefined, eventEnd: undefined }, 'old fields read as add-ons');
   o = out(['operations.collectible']);
   assert.equal(o.collectible, 3500);
   assert.equal('money' in o, false);
@@ -80,5 +80,5 @@ test('Part B: prep for every viewer, price lines only with payments.view', async
   assert.equal(gate.money, undefined);
   const staff = bookingOut(r, { permissions: ['payments.view'] });
   assert.deepEqual(staff.money.lines.map((l) => l.amount), [4500, 1500, 40]);
-  assert.deepEqual(staff.extras, { rooms: ['room-vista'], addons: { charcoal: 2 }, extendedHours: undefined, eventDuration: undefined });
+  assert.deepEqual(staff.extras, { rooms: ['room-vista'], addons: { charcoal: 2 }, extendedHours: undefined, eventDuration: undefined, eventStart: undefined, eventEnd: undefined });
 });

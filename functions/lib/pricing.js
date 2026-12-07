@@ -3,8 +3,11 @@
 import { ApiError } from './http.js';
 import { addDays, dayOfWeek, isDateKey } from './dates.js';
 import { checkPromo, discountFor } from './promos.js';
+import { spanHours } from './blocks.js';
 
-export const EVENT_DURATIONS = { 6: ['09:00', '15:00'], 8: ['09:00', '17:00'], 12: ['08:00', '20:00'] };
+export const EVENT_DURATIONS = { 8: ['09:00', '17:00'], 12: ['09:00', '21:00'], 22: ['09:00', '07:00'] };
+export const MAX_EVENT_HOURS = 22;
+const EVENT_TIME = /^([01]\d|2[0-3]):[03]0$/;
 export const MAX_OVERNIGHT_NIGHTS = 2;
 export const MAX_EXTRA_HEADS = 60;
 const MAX_ADVANCE_DAYS = 548;
@@ -82,12 +85,22 @@ export function priceBooking(input) {
 
   // Extended hours and event length
   const extendedHours = extras.extendedHours ?? 0;
-  let eventDuration;
-  if (isEvent) {
-    eventDuration = extras.eventDuration ?? 8;
+  // Event times: a preset length, or a custom start and end (an end at or before the start is the next day).
+  let eventTimes, eventExtras;
+  if (isEvent && (extras.eventStart !== undefined || extras.eventEnd !== undefined)) {
+    const { eventStart, eventEnd } = extras;
+    if (!EVENT_TIME.test(eventStart ?? '') || !EVENT_TIME.test(eventEnd ?? '')) throw reject('EXTRAS_NOT_ALLOWED', 'Pick an event start and end time.');
+    const hours = spanHours(eventStart, eventEnd);
+    if (hours < 1 || hours > MAX_EVENT_HOURS) throw reject('EXTRAS_NOT_ALLOWED', `An event can be 1 to ${MAX_EVENT_HOURS} hours long.`);
+    eventTimes = [eventStart, eventEnd];
+    eventExtras = { eventStart, eventEnd };
+  } else if (isEvent) {
+    const eventDuration = extras.eventDuration ?? 8;
     if (!Number.isInteger(eventDuration) || !Object.hasOwn(EVENT_DURATIONS, eventDuration)) {
-      throw reject('EXTRAS_NOT_ALLOWED', 'Event duration must be 6, 8 or 12 hours.');
+      throw reject('EXTRAS_NOT_ALLOWED', 'Event duration must be 8, 12 or 22 hours, or custom hours.');
     }
+    eventTimes = EVENT_DURATIONS[eventDuration];
+    eventExtras = { eventDuration };
   }
   if (!intIn(extendedHours, 0, pkg.max_extended_hours || 0)) {
     throw reject('EXTRAS_NOT_ALLOWED', 'Extended hours exceed the maximum for this package.');
@@ -107,8 +120,8 @@ export function priceBooking(input) {
   let checkOutTime = pkg.check_out_time;
   let checkOutDate;
   if (isEvent) {
-    [checkInTime, checkOutTime] = EVENT_DURATIONS[eventDuration];
-    checkOutDate = checkInDate;
+    [checkInTime, checkOutTime] = eventTimes;
+    checkOutDate = checkOutTime <= checkInTime ? addDays(checkInDate, 1) : checkInDate;
   } else if (isOvernight) {
     checkOutDate = addDays(checkInDate, nights);
   } else {
@@ -166,6 +179,6 @@ export function priceBooking(input) {
     requiredDeposit,
     balance: finalPrice - requiredDeposit,
     promo: promoOut,
-    extras: isEvent ? { ...normExtras, eventDuration } : normExtras,
+    extras: isEvent ? { ...normExtras, ...eventExtras } : normExtras,
   };
 }

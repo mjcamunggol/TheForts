@@ -140,11 +140,28 @@ test('past date -> INVALID_DATES; 3 overnight nights reach priceBooking -> INVAL
   assert.equal((await errOf(res)).code, 'INVALID_DATES');
 });
 
+test('an event that runs into a booked next morning is not available; one that ends earlier is', async () => {
+  restore = fixedClock(NOW);
+  const db = createTestDb();
+  const r = await db.prepare(
+    `INSERT INTO bookings (reference, status, category, package_id, time_slot, check_in_date, check_out_date,
+       check_in_time, check_out_time, guest_name, guest_phone, guest_count, created_at, updated_at)
+     VALUES ('FORTS-100002','CONFIRMED','resort','day-tour','day','2026-12-11','2026-12-11','08:00','17:00','X','0917',4,?,?)`
+  ).bind(NOW, NOW).run();
+  await db.prepare('INSERT INTO booking_slots (slot_date, block, booking_id) VALUES (?,?,?)').bind('2026-12-11', 'AM', r.meta.last_row_id).run();
+  const ev = (extras) => post(db, bookingBody({ packageId: 'event-birthday', nights: 1, guestCount: 50, extras }));
+  const late = await (await ev({ eventStart: '15:00', eventEnd: '09:00' })).json();
+  assert.equal(late.available, false);
+  assert.equal(late.quote.checkOutDate, '2026-12-11');
+  assert.equal((await (await ev({ eventDuration: 22 })).json()).available, false, '22 hours ends 7 AM, after 5 AM');
+  assert.equal((await (await ev({ eventStart: '15:00', eventEnd: '04:30' })).json()).available, true);
+});
+
 test('malformed input -> VALIDATION', async () => {
   restore = fixedClock(NOW);
   const db = createTestDb();
   for (const over of [{ nights: 0 }, { nights: 31 }, { guestCount: 0 }, { guestCount: 201 }, { checkInDate: '2026-02-30' },
-    { packageId: 5 }, { extras: 'x' }, { extras: { rooms: 'room-vista' } }, { extras: { addons: { charcoal: -1 } } }, { extras: { addons: [1] } }]) {
+    { packageId: 5 }, { extras: 'x' }, { extras: { rooms: 'room-vista' } }, { extras: { addons: { charcoal: -1 } } }, { extras: { addons: [1] } }, { extras: { eventStart: 900 } }, { extras: { eventEnd: 'x'.repeat(9) } }]) {
     const res = await post(db, bookingBody(over));
     assert.equal(res.status, 422, JSON.stringify(over));
     assert.equal((await errOf(res)).code, 'VALIDATION', JSON.stringify(over));

@@ -24,8 +24,11 @@ const stripIcons = (v) => {
 
 const all = async (db, sql) => (await db.prepare(sql).all()).results;
 
-// src/data carries later migrations' changes (0014 Part B copy and room prices, 0016 rate-sheet rooms); undo them to compare with the shipped 0002.
+// src/data carries later migrations' changes (0014 Part B copy and room prices, 0016 rate-sheet rooms, 0017 event hours); undo them to compare with the shipped 0002.
 const UNDO_0014 = [
+  // Migration 0017: event hours 8 / 12 / 22 / custom.
+  ['"timeLabel":"8, 12 or 22 Hours, or Custom"', '"timeLabel":"6, 8, or 12 Hours"'],
+  ['8 Hrs (9AM–5PM) • 12 Hrs (9AM–9PM) • 22 Hrs (9AM–7AM) • Custom', '6 Hrs (9AM–3PM) • 8 Hrs (9AM–5PM) • 12 Hrs (8AM–8PM)'],
   // Undone newest first. Migration 0016 (owner's rate sheet): Day Tour includes The Vista; room-card copy follows.
   ["'Day Tour Package (Exclusive)', '08:00', '17:00', 1, 30, 4500, 5000, 150, 2,", "'Day Tour Package (Exclusive)', '08:00', '17:00', 1, 30, 4500, 5000, 150, 1,"],
   ['"tierLevel":1,"defaultResortPackageId":"overnight-family"', '"tierLevel":1,"defaultResortPackageId":"day-tour"'],

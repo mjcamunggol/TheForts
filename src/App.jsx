@@ -69,7 +69,7 @@ import {
   getDayRateInfo
 } from './utils/dateUtils.js';
 import { api } from './api/client.js';
-import { isSlotFree, bookingRequest, eventDurationHours, remarksFor, dayAvailability } from './api/guest.js';
+import { isSlotFree, bookingRequest, remarksFor, dayAvailability, eventPlan, EVENT_CHOICES, CUSTOM_EVENT, EVENT_TIME_OPTIONS, MAX_EVENT_HOURS } from './api/guest.js';
 import { getTurnstileToken } from './api/turnstile.js';
 import { startsTooSoon } from '../functions/lib/leadTime.js';
 import { photoUrl } from '../functions/lib/sitePhotos.js';
@@ -184,7 +184,9 @@ export default function App() {
 
   const [addonQty, setAddonQty] = useState({}); // add-on itemKey -> qty
   const [extendedHours, setExtendedHours] = useState(0);
-  const [eventTimePreference, setEventTimePreference] = useState('8 Hours (9:00 AM – 5:00 PM)');
+  const [eventTimePreference, setEventTimePreference] = useState(EVENT_CHOICES[0].label);
+  const [customEventStart, setCustomEventStart] = useState('09:00');
+  const [customEventEnd, setCustomEventEnd] = useState('17:00');
 
   // Promo Code States
   const [promoCodeInput, setPromoCodeInput] = useState('');
@@ -554,7 +556,17 @@ export default function App() {
   const visitCollapsed = occasionChosen && openPicker !== 'visit';
   const choiceCollapsed = (selectedBookingType === 'resort' ? scheduleChosen : eventPicked) && openPicker !== 'choice';
   const bothCollapsed = visitCollapsed && choiceCollapsed; // the two picked cards then share one row
-  const readyToHold = stayPicked && occasionChosen && wizardStep === 2 && priceBreakdown.available;
+  // Event times; one that runs into the next day must not reach a part of it that is already booked.
+  const eventTimes = useMemo(
+    () => eventPlan(eventTimePreference, customEventStart, customEventEnd, checkInDateKey),
+    [eventTimePreference, customEventStart, customEventEnd, checkInDateKey]
+  );
+  const eventClash = Boolean(
+    selectedPackage.isEvent && checkInDateKey && eventTimes.valid && eventTimes.nextDay && priceBreakdown.available &&
+      !isSlotFree(takenBlocks, 'event', checkInDateKey, 1, eventTimes.checkOutDate, eventTimes.end)
+  );
+  const eventProblem = Boolean(selectedPackage.isEvent) && (!eventTimes.valid || eventClash);
+  const readyToHold = stayPicked && occasionChosen && wizardStep === 2 && priceBreakdown.available && !eventProblem;
   const freeOnPickedDate = selectedBookingType === 'resort' && checkInDateKey ? dayAvailability(takenBlocks, checkInDateKey).modes : null;
   const checkOutDateKey = useMemo(() => {
     if (!selectedDates.length) return '';
@@ -576,7 +588,7 @@ export default function App() {
     rooms: effectiveAddedRooms,
     addons: effectiveAddonQty,
     extendedHours,
-    eventDuration: eventDurationHours(eventTimePreference),
+    eventExtras: eventTimes.extras,
     promoCode
   });
 
@@ -703,7 +715,7 @@ export default function App() {
         guestPhone: guestContact.trim(),
         remarks: remarksFor({
           paymentRef,
-          eventLabel: isEventBooking ? eventTimePreference : '',
+          eventLabel: isEventBooking ? eventTimes.label : '',
           notes: guestNotes
         }),
         turnstileToken
@@ -1072,7 +1084,7 @@ export default function App() {
                 summary: !stayPicked || !occasionChosen
                   ? 'Rooms, add-ons & promo'
                   : selectedPackage.isEvent
-                  ? eventTimePreference.split('(')[0]
+                  ? eventTimes.label.split('(')[0]
                   : includedRoomNames || 'Included Room'
               }
             ].map((step) => {
@@ -1489,11 +1501,7 @@ export default function App() {
                         Preferred Event Duration (Setup &amp; Cleanup Included)
                       </h3>
                       <div className="grid grid-cols-1 gap-2">
-                        {[
-                          '6 Hours (9:00 AM – 3:00 PM)',
-                          '8 Hours (9:00 AM – 5:00 PM)',
-                          '12 Hours (8:00 AM – 8:00 PM)'
-                        ].map((sched) => (
+                        {[...EVENT_CHOICES.map((c) => c.label), CUSTOM_EVENT].map((sched) => (
                           <button
                             key={sched}
                             type="button"
@@ -1509,6 +1517,47 @@ export default function App() {
                           </button>
                         ))}
                       </div>
+                      {eventTimePreference === CUSTOM_EVENT && (
+                        <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E6DBC8] space-y-2">
+                          <div className="grid grid-cols-2 gap-3">
+                            {[
+                              ['Start time', customEventStart, setCustomEventStart],
+                              ['End time', customEventEnd, setCustomEventEnd]
+                            ].map(([label, value, set]) => (
+                              <label key={label} className="text-xs font-bold text-slate-600 space-y-1">
+                                <span className="block">{label}</span>
+                                <select
+                                  value={value}
+                                  onChange={(e) => set(e.target.value)}
+                                  className="w-full px-3 py-2.5 text-sm bg-white rounded-xl border border-slate-200 text-slate-800"
+                                >
+                                  {EVENT_TIME_OPTIONS.map((o) => (
+                                    <option key={o.value} value={o.value}>{o.label}</option>
+                                  ))}
+                                </select>
+                              </label>
+                            ))}
+                          </div>
+                          <p className={`text-xs ${eventTimes.valid ? 'text-slate-500' : 'text-rose-600 font-bold'}`}>
+                            {eventTimes.valid
+                              ? `${eventTimes.hours} hours${eventTimes.nextDay ? ' (ends the next day)' : ''}`
+                              : `An event can be 1 to ${MAX_EVENT_HOURS} hours long. Please change the start or end time.`}
+                          </p>
+                        </div>
+                      )}
+                      {eventClash && (
+                        <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+                          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                          <span>
+                            Your event hours run until {EVENT_TIME_OPTIONS.find((o) => o.value === eventTimes.end)?.label} on{' '}
+                            {formatReadableDate(eventTimes.checkOutDate)}, which conflicts with another booking. Please choose an
+                            earlier end time or another date.
+                          </span>
+                        </div>
+                      )}
+                      <p className="text-xs text-slate-500">
+                        <span className="font-bold text-[#0B3553]">Note:</span> Our rooms and beds can accommodate a maximum of 30 guests only.
+                      </p>
                     </div>
                   ) : (
                     <>
@@ -1701,7 +1750,7 @@ export default function App() {
                   {!stayPicked
                     ? 'Pick a date and schedule to see your package and price.'
                     : selectedPackage.isEvent
-                    ? eventTimePreference
+                    ? eventTimes.label
                     : priceBreakdown.stayDurationLabel}
                 </p>
               </div>
@@ -1825,6 +1874,8 @@ export default function App() {
                     ? 'Pick Your Date & Schedule First'
                     : !priceBreakdown.available
                     ? 'Pick Available Dates First'
+                    : wizardStep === 2 && eventProblem
+                    ? 'Fix Your Event Hours'
                     : !readyToHold
                     ? 'Finish Steps 1–2 First'
                     : selectedPackage.isEvent

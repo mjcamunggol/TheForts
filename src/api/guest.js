@@ -1,4 +1,5 @@
-import { slotKeysFor } from '../../functions/lib/blocks.js';
+import { slotKeysFor, spanHours } from '../../functions/lib/blocks.js';
+import { addDays } from '../../functions/lib/dates.js';
 
 const LABELS = { CONFIRMED: 'Booked', CANCELLED: 'Canceled', EXPIRED: 'Expired' };
 export const statusLabel = (status, category) =>
@@ -32,8 +33,8 @@ export function toTrackerBooking(t) {
   };
 }
 
-export const isSlotFree = (taken, timeSlot, checkInDate, nights = 1) =>
-  !slotKeysFor(timeSlot, checkInDate, nights).some((k) => taken.has(k));
+export const isSlotFree = (taken, timeSlot, checkInDate, nights = 1, checkOutDate = null, checkOutTime = null) =>
+  !slotKeysFor(timeSlot, checkInDate, nights, checkOutDate, checkOutTime).some((k) => taken.has(k));
 
 // Whole-day view for the calendar before the guest picks an occasion: which resort schedules are still free.
 const RESORT_MODES = ['overnight', 'day', 'night'];
@@ -45,7 +46,7 @@ export function dayAvailability(taken, date) {
 export function bookingRequest(sel) {
   // Event inquiries carry only their duration: no resort extras, no promo (server prices them).
   const extras = sel.isEvent
-    ? { eventDuration: sel.eventDuration }
+    ? sel.eventExtras
     : { rooms: sel.rooms, addons: sel.addons, extendedHours: sel.extendedHours };
   const body = {
     packageId: sel.packageId,
@@ -59,7 +60,39 @@ export function bookingRequest(sel) {
   return body;
 }
 
-export const eventDurationHours = (label) => parseInt(label, 10);
+// Event times (the server's EVENT_DURATIONS presets, plus custom start/end up to 22 hours).
+export const EVENT_CHOICES = [
+  { label: '8 Hours (9:00 AM – 5:00 PM)', hours: 8, start: '09:00', end: '17:00' },
+  { label: '12 Hours (9:00 AM – 9:00 PM)', hours: 12, start: '09:00', end: '21:00' },
+  { label: '22 Hours (9:00 AM – 7:00 AM next day)', hours: 22, start: '09:00', end: '07:00' },
+];
+export const CUSTOM_EVENT = 'Custom Hours';
+export const MAX_EVENT_HOURS = 22;
+
+const timeText = (t) => {
+  const h = Number(t.slice(0, 2));
+  return `${h % 12 || 12}:${t.slice(3, 5)} ${h < 12 ? 'AM' : 'PM'}`;
+};
+export const EVENT_TIME_OPTIONS = Array.from({ length: 48 }, (_, i) => {
+  const value = `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`;
+  return { value, label: timeText(value) };
+});
+
+// The picked event times for the page: what to send, the label to show, and the check-out the calendar checks.
+export function eventPlan(choice, customStart, customEnd, checkInDate) {
+  const preset = EVENT_CHOICES.find((c) => c.label === choice);
+  const start = preset ? preset.start : customStart;
+  const end = preset ? preset.end : customEnd;
+  const hours = spanHours(start, end);
+  const nextDay = end <= start;
+  return {
+    start, end, hours, nextDay,
+    valid: hours >= 1 && hours <= MAX_EVENT_HOURS,
+    checkOutDate: checkInDate ? (nextDay ? addDays(checkInDate, 1) : checkInDate) : '',
+    label: preset ? preset.label : `Custom ${hours} Hours (${timeText(start)} – ${timeText(end)}${nextDay ? ' next day' : ''})`,
+    extras: preset ? { eventDuration: preset.hours } : { eventStart: start, eventEnd: end },
+  };
+}
 
 export function remarksFor({ paymentRef, eventLabel, notes }) {
   const parts = [
