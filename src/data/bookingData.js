@@ -101,7 +101,7 @@ export const ROOM_TIERS = [
     maxPax: 8,
     paxLabel: 'Up to 8 Pax',
     bedsSummary: 'Small Barkada Room + 1 Family Room',
-    roomIds: ['room-hideout', 'room-cozy-den']
+    roomIds: ['room-hideout', 'room-vista']
   },
   {
     id: 'tier-4-river-loft',

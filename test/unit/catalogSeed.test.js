@@ -33,6 +33,8 @@ const UNDO_0014 = [
   ['Which rooms are included, and can I add more?', 'How do Room Selection and Room Tier Upgrades (+₱1,000/night) work?'],
   ["Every Exclusive Resort package comes with fixed rooms matched to your group size. You can add any other room as an extra, priced per room per night (from ₱1,000/night). Each room''s price is shown when you pick it.",
     'Every Exclusive Resort package comes with an included room tier matched to your group size. You can upgrade to a higher room tier for +₱1,000 per tier up per night! To ensure guest comfort, room downgrades below your registered headcount are disabled (e.g., a 10-guest booking can select rooms accommodating 10 guests and up, starting at The River Loft).'],
+  // Migration 0015: tier 3's Family Room is The Vista.
+  ['"roomIds":["room-hideout","room-vista"]', '"roomIds":["room-hideout","room-cozy-den"]'],
 ];
 test('committed 0002 equals buildCatalogSeedSql() with the 0014 copy undone', () => {
   const file = readFileSync(new URL('../../db/migrations/0002_catalog_seed.sql', import.meta.url), 'utf8');
