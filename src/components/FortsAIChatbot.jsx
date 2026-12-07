@@ -9,10 +9,11 @@ export default function FortsAIChatbot({ prices } = {}) {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [interactionId, setInteractionId] = useState(null);
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
-      text: 'Hello! 👋 Welcome to The Forts Riverside Private Resort. Ask me about our Exclusive Resort Packages, Room Upgrades (+{upgradeRate}/night), Active Promos, or Event Venue Rentals!'
+      text: 'Hello! 👋 Welcome to The Forts Riverside Private Resort. Ask me about our Exclusive Resort Packages, Extra Rooms (from {roomFrom}/night), Active Promos, or Event Venue Rentals!'
     }
   ]);
 
@@ -32,9 +33,13 @@ export default function FortsAIChatbot({ prices } = {}) {
       // 1. Try Server-Side Cloudflare Pages Function proxy first (keeps API key private + injects live D1 promos)
       try {
         const { ok, data: proxyJson } = await api('/public/chat', { method: 'POST',
-          body: { messages: updatedMessages.map((m) => ({ ...m, text: shown(m) })) } });
+          body: {
+            messages: updatedMessages.map((m) => ({ ...m, text: shown(m) })),
+            ...(interactionId ? { previousInteractionId: interactionId } : {}),
+          } });
         if (ok) {
           if (proxyJson.status === 'success' && proxyJson.reply) {
+            setInteractionId(proxyJson.interactionId || null);
             setMessages((prev) => [...prev, { role: 'assistant', text: proxyJson.reply }]);
             setIsLoading(false);
             return;
@@ -45,9 +50,11 @@ export default function FortsAIChatbot({ prices } = {}) {
       }
 
       // 2. Server unavailable or no key: built-in offline answers. The AI key never ships to the browser.
+      setInteractionId(null);
       await new Promise((r) => setTimeout(r, 350));
       setMessages((prev) => [...prev, { role: 'assistant', text: getLocalFallbackAnswer(textToSend, prices) }]);
     } catch {
+      setInteractionId(null);
       setMessages((prev) => [
         ...prev,
         { role: 'assistant', text: getLocalFallbackAnswer(textToSend, prices) }
@@ -137,7 +144,7 @@ export default function FortsAIChatbot({ prices } = {}) {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about packages, room upgrades, promos..."
+              placeholder="Ask about packages, extra rooms, promos..."
               className="flex-1 text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-[#0B3553] transition-colors"
             />
             <button
