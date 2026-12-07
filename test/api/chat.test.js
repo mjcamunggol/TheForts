@@ -140,6 +140,29 @@ test('falls back to gemini-3.5-flash-lite when gemini-4-hydrogen returns 503', a
   assert.equal(JSON.parse(net.calls[1].init.body).model, 'gemini-3.5-flash-lite');
 });
 
+test('falls back to Cloudflare Workers AI when Gemini geo-blocks edge colo (400 invalid_request)', async () => {
+  net = stubFetch(async () => Response.json({ error: { code: 'invalid_request', message: 'User location is not supported' } }, { status: 400 }));
+  let aiCall = null;
+  const AI = {
+    run: async (model, opts) => {
+      aiCall = { model, opts };
+      return { response: 'Day Tour starts at ₱4,500 on weekdays!' };
+    },
+  };
+  const res = await call(chat, {
+    path: '/api/public/chat',
+    body: { messages: [{ role: 'assistant', text: 'Welcome!' }, { role: 'user', text: 'Exclusive resort rates?' }] },
+    env: bookingEnv(createTestDb(), { GEMINI_API_KEY: 'k', AI }),
+    ip: '7.7.7.7',
+  });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { status: 'success', reply: 'Day Tour starts at ₱4,500 on weekdays!' });
+  assert.equal(aiCall.model, '@cf/meta/llama-3.3-70b-instruct-fp8-fast');
+  assert.equal(aiCall.opts.messages[0].role, 'system');
+  assert.ok(aiCall.opts.messages[0].content.includes('The Forts Riverside'));
+  assert.deepEqual(aiCall.opts.messages.slice(1), [{ role: 'user', content: 'Exclusive resort rates?' }]);
+});
+
 test('system prompt states the stored gas and extra-hour rates and respects promo master switch', async () => {
   net = stubFetch(async () => okReply('ok'));
   const db = createTestDb();

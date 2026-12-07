@@ -9,6 +9,7 @@ import { fillPrices, pricesFrom } from '../../lib/priceText.js';
 const MAX_TURNS = 20; // caps tokens per call; older turns are dropped
 const INTERACTIONS_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const MODELS = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
+const CF_AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const RETRYABLE_STATUSES = new Set([429, 503]);
 const INTERACTION_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 
@@ -19,7 +20,8 @@ export async function onRequestPost({ request, env }) {
   try {
     const { messages = [], previousInteractionId } = await request.json();
     const apiKey = (env.GEMINI_API_KEY || '').trim();
-    if (!apiKey) {
+    const hasWorkersAi = typeof env.AI?.run === 'function';
+    if (!apiKey && !hasWorkersAi) {
       return Response.json({ status: 'no_key' }, { status: 200 });
     }
 
@@ -93,30 +95,46 @@ export async function onRequestPost({ request, env }) {
     const useChain = Boolean(prevId && steps.at(-1)?.type === 'user_input');
 
     const systemInstruction = `${fillPrices(RESORT_SYSTEM_PROMPT, prices)}${promoContext}`;
-    const baseBody = {
-      system_instruction: systemInstruction,
-      generation_config: { thinking_level: 'low' },
-      input: useChain ? [steps.at(-1)] : steps,
-      ...(useChain ? { previous_interaction_id: prevId } : {}),
-    };
 
-    let res;
-    let data = null;
-    for (let i = 0; i < MODELS.length; i++) {
-      res = await fetch(INTERACTIONS_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-          'Api-Revision': '2026-05-20',
-        },
-        body: JSON.stringify({ model: MODELS[i], ...baseBody }),
-      });
-      data = await res.json().catch(() => null);
-      if (res.ok || !RETRYABLE_STATUSES.has(res.status)) break;
-    }
+    if (apiKey) {
+      const baseBody = {
+        system_instruction: systemInstruction,
+        generation_config: { thinking_level: 'low' },
+        input: useChain ? [steps.at(-1)] : steps,
+        ...(useChain ? { previous_interaction_id: prevId } : {}),
+      };
 
-    if (!res.ok) {
+      let res;
+      let data = null;
+      for (let i = 0; i < MODELS.length; i++) {
+        res = await fetch(INTERACTIONS_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+            'Api-Revision': '2026-05-20',
+          },
+          body: JSON.stringify({ model: MODELS[i], ...baseBody }),
+        });
+        data = await res.json().catch(() => null);
+        if (res.ok || !RETRYABLE_STATUSES.has(res.status)) break;
+      }
+
+      if (res.ok) {
+        const reply = (Array.isArray(data?.steps) ? data.steps : [])
+          .filter((step) => step?.type === 'model_output')
+          .flatMap((step) => (Array.isArray(step.content) ? step.content : []))
+          .filter((part) => part?.type === 'text' && typeof part.text === 'string')
+          .map((part) => part.text)
+          .join('');
+
+        return Response.json({
+          status: 'success',
+          reply,
+          ...(typeof data?.id === 'string' && data.id ? { interactionId: data.id } : {}),
+        });
+      }
+
       const errInfo = Array.isArray(data) ? data[0]?.error : data?.error;
       console.error(
         '[chat] Gemini API error:',
@@ -124,21 +142,32 @@ export async function onRequestPost({ request, env }) {
         errInfo?.status || errInfo?.code || 'UPSTREAM_ERROR',
         errInfo?.details?.[0]?.reason || ''
       );
-      return Response.json({ status: 'error', message: 'AI error' }, { status: 502 });
     }
 
-    const reply = (Array.isArray(data?.steps) ? data.steps : [])
-      .filter((step) => step?.type === 'model_output')
-      .flatMap((step) => (Array.isArray(step.content) ? step.content : []))
-      .filter((part) => part?.type === 'text' && typeof part.text === 'string')
-      .map((part) => part.text)
-      .join('');
+    // Fallback to native Cloudflare Workers AI (e.g. when Cloudflare routes PH traffic via HKG,
+    // which Google Gemini geo-blocks with 400 invalid_request).
+    if (hasWorkersAi) {
+      try {
+        const aiRes = await env.AI.run(CF_AI_MODEL, {
+          messages: [
+            { role: 'system', content: systemInstruction },
+            ...steps.map((s) => ({
+              role: s.type === 'model_output' ? 'assistant' : 'user',
+              content: s.content[0].text,
+            })),
+          ],
+          max_tokens: 512,
+        });
+        const cfReply = typeof aiRes?.response === 'string' ? aiRes.response.trim() : '';
+        if (cfReply) {
+          return Response.json({ status: 'success', reply: cfReply });
+        }
+      } catch (aiErr) {
+        console.error('[chat] Workers AI fallback error:', aiErr?.name || 'Error');
+      }
+    }
 
-    return Response.json({
-      status: 'success',
-      reply,
-      ...(typeof data?.id === 'string' && data.id ? { interactionId: data.id } : {}),
-    });
+    return Response.json({ status: 'error', message: 'AI error' }, { status: 502 });
   } catch (err) {
     console.error('[chat] Handler error:', err?.name || 'Error');
     return Response.json({ status: 'error', message: 'AI error' }, { status: 500 });

@@ -2,10 +2,15 @@ name = "theforts"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-01-01"
 
-# Use Smart Placement (supported on Free plan) so Pages Functions run near D1/backends
-# rather than HKG, where Google Gemini API blocks requests.
-[placement]
-mode = "smart"
+# Native Cloudflare Workers AI binding (10,000 free Neurons/day; runs globally including HKG
+# where Google Gemini API geo-blocks Hong Kong edge IPs).
+[ai]
+binding = "AI"
+remote = false
+
+[env.preview.ai]
+binding = "AI"
+remote = false
 
 [[d1_databases]]
 binding = "DB"
