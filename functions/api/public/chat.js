@@ -8,10 +8,28 @@ import { fillPrices, pricesFrom } from '../../lib/priceText.js';
 
 const MAX_TURNS = 20; // caps tokens per call; older turns are dropped
 const INTERACTIONS_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
-const MODELS = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
-const CF_AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
-const RETRYABLE_STATUSES = new Set([429, 503]);
+const DEFAULT_GEMINI_MODELS = [
+  'gemini-4-hydrogen',
+  'gemini-3.5-flash-lite',
+  // Evergreen Google rolling aliases so chat keeps working automatically if pinned models retire (404).
+  'gemini-flash-latest',
+  'gemini-flash-lite-latest',
+];
+const DEFAULT_CF_AI_MODELS = [
+  '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+  '@cf/meta/llama-3.1-8b-instruct-fp8',
+];
+// 404 = model retired; 429/503 = quota or temporary demand spike -> step to next model automatically.
+const RETRYABLE_STATUSES = new Set([404, 429, 503]);
+const PINNED_LOW_THINKING = new Set(['gemini-4-hydrogen', 'gemini-3.5-flash-lite']);
 const INTERACTION_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+
+const uniqueModels = (override, defaults) => [
+  ...new Set([
+    ...(typeof override === 'string' ? override.split(',').map((s) => s.trim()).filter(Boolean) : []),
+    ...defaults,
+  ]),
+];
 
 export async function onRequestPost({ request, env }) {
   if (!(await hit(env.DB, `pub-chat:${clientIp(request)}`, 3600, 30)).allowed) {
@@ -97,16 +115,17 @@ export async function onRequestPost({ request, env }) {
     const systemInstruction = `${fillPrices(RESORT_SYSTEM_PROMPT, prices)}${promoContext}`;
 
     if (apiKey) {
-      const baseBody = {
-        system_instruction: systemInstruction,
-        generation_config: { thinking_level: 'low' },
-        input: useChain ? [steps.at(-1)] : steps,
-        ...(useChain ? { previous_interaction_id: prevId } : {}),
-      };
-
+      const geminiModels = uniqueModels(env.GEMINI_MODEL, DEFAULT_GEMINI_MODELS);
       let res;
       let data = null;
-      for (let i = 0; i < MODELS.length; i++) {
+      for (const model of geminiModels) {
+        const body = {
+          model,
+          system_instruction: systemInstruction,
+          ...(PINNED_LOW_THINKING.has(model) ? { generation_config: { thinking_level: 'low' } } : {}),
+          input: useChain ? [steps.at(-1)] : steps,
+          ...(useChain ? { previous_interaction_id: prevId } : {}),
+        };
         res = await fetch(INTERACTIONS_URL, {
           method: 'POST',
           headers: {
@@ -114,7 +133,7 @@ export async function onRequestPost({ request, env }) {
             'x-goog-api-key': apiKey,
             'Api-Revision': '2026-05-20',
           },
-          body: JSON.stringify({ model: MODELS[i], ...baseBody }),
+          body: JSON.stringify(body),
         });
         data = await res.json().catch(() => null);
         if (res.ok || !RETRYABLE_STATUSES.has(res.status)) break;
@@ -145,25 +164,30 @@ export async function onRequestPost({ request, env }) {
     }
 
     // Fallback to native Cloudflare Workers AI (e.g. when Cloudflare routes PH traffic via HKG,
-    // which Google Gemini geo-blocks with 400 invalid_request).
+    // or if all Gemini models fail). Tries multiple Workers AI models and supports CF_AI_MODEL override.
     if (hasWorkersAi) {
-      try {
-        const aiRes = await env.AI.run(CF_AI_MODEL, {
-          messages: [
-            { role: 'system', content: systemInstruction },
-            ...steps.map((s) => ({
-              role: s.type === 'model_output' ? 'assistant' : 'user',
-              content: s.content[0].text,
-            })),
-          ],
-          max_tokens: 512,
-        });
-        const cfReply = typeof aiRes?.response === 'string' ? aiRes.response.trim() : '';
-        if (cfReply) {
-          return Response.json({ status: 'success', reply: cfReply });
+      const cfModels = uniqueModels(env.CF_AI_MODEL, DEFAULT_CF_AI_MODELS);
+      const cfMessages = [
+        { role: 'system', content: systemInstruction },
+        ...steps.map((s) => ({
+          role: s.type === 'model_output' ? 'assistant' : 'user',
+          content: s.content[0].text,
+        })),
+      ];
+      for (const cfModel of cfModels) {
+        try {
+          const aiRes = await env.AI.run(cfModel, { messages: cfMessages, max_tokens: 512 });
+          const rawText =
+            typeof aiRes?.response === 'string'
+              ? aiRes.response
+              : aiRes?.choices?.[0]?.message?.content || '';
+          const cfReply = String(rawText).trim();
+          if (cfReply) {
+            return Response.json({ status: 'success', reply: cfReply });
+          }
+        } catch (aiErr) {
+          console.error('[chat] Workers AI fallback error:', cfModel, aiErr?.name || 'Error');
         }
-      } catch (aiErr) {
-        console.error('[chat] Workers AI fallback error:', aiErr?.name || 'Error');
       }
     }
 

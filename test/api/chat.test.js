@@ -163,6 +163,43 @@ test('falls back to Cloudflare Workers AI when Gemini geo-blocks edge colo (400 
   assert.deepEqual(aiCall.opts.messages.slice(1), [{ role: 'user', content: 'Exclusive resort rates?' }]);
 });
 
+test('automatically steps past retired (404) pinned models to rolling -latest aliases', async () => {
+  const tried = [];
+  net = stubFetch(async (_url, init) => {
+    const body = JSON.parse(init.body);
+    tried.push(body);
+    if (!body.model.endsWith('-latest')) {
+      return Response.json({ error: { code: 'not_found', message: 'model retired' } }, { status: 404 });
+    }
+    return okReply('evergreen reply', 'int_latest');
+  });
+  const res = await send(bookingEnv(createTestDb(), { GEMINI_API_KEY: 'k' }), '8.8.8.8');
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { status: 'success', reply: 'evergreen reply', interactionId: 'int_latest' });
+  assert.deepEqual(tried.map((b) => b.model), ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-flash-latest']);
+  assert.equal(tried[2].generation_config, undefined, 'rolling alias omits pinned thinking_level');
+});
+
+test('supports GEMINI_MODEL and CF_AI_MODEL env overrides and backup Workers AI model', async () => {
+  net = stubFetch(async () => Response.json({ error: { code: 'invalid_request' } }, { status: 400 }));
+  const cfTried = [];
+  const AI = {
+    run: async (model) => {
+      cfTried.push(model);
+      if (cfTried.length === 1) throw new Error('model retired');
+      return { choices: [{ message: { content: 'backup workers ai reply' } }] };
+    },
+  };
+  const res = await send(
+    bookingEnv(createTestDb(), { GEMINI_API_KEY: 'k', GEMINI_MODEL: 'gemini-future-1', CF_AI_MODEL: '@cf/custom/retired', AI }),
+    '8.8.8.9'
+  );
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { status: 'success', reply: 'backup workers ai reply' });
+  assert.equal(JSON.parse(net.calls[0].init.body).model, 'gemini-future-1');
+  assert.deepEqual(cfTried, ['@cf/custom/retired', '@cf/meta/llama-3.3-70b-instruct-fp8-fast']);
+});
+
 test('system prompt states the stored gas and extra-hour rates and respects promo master switch', async () => {
   net = stubFetch(async () => okReply('ok'));
   const db = createTestDb();
