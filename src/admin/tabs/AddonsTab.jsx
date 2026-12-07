@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
-import { RefreshCw, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, RefreshCw, Plus, Trash2 } from 'lucide-react';
 import { api } from '../../api/client.js';
 import { errorText } from '../lib/portal.js';
 
 // Part B: the one add-on list. Customers pick "online" items when booking; staff sell "walk-in" items at the gate.
-// Stock is not counted here: buying supplies goes to Expenses.
+// Stock is not counted here: buying supplies goes to Expenses. Items are grouped by category (staff-made; '' = Other)
+// and show only their name until opened.
 const field = 'mt-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-normal normal-case w-full block disabled:opacity-60';
 const label = 'text-[10px] uppercase font-extrabold text-[#0B3553]';
 const SWITCHES = [
@@ -14,11 +15,14 @@ const SWITCHES = [
   ['mattress', 'Mattress (overnight packages only)'],
 ];
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
-const blank = () => ({ itemKey: '', label: '', description: '', unitPrice: 0, per: 'stay', maxQty: 10, online: true, walkIn: true, enabled: true, mattress: false, isNew: true });
+const blank = () => ({ itemKey: '', category: '', label: '', description: '', unitPrice: 0, per: 'stay', maxQty: 10, online: true, walkIn: true, enabled: true, mattress: false, isNew: true });
 
 export default function AddonsTab({ session, onSignedOut }) {
   const canManage = session.permissions.includes('inventory.manage');
   const [items, setItems] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [openKey, setOpenKey] = useState(null); // itemKey of the one opened item (new items stay open)
+  const [newCat, setNewCat] = useState('');
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
   const [busy, setBusy] = useState(false);
@@ -35,7 +39,7 @@ export default function AddonsTab({ session, onSignedOut }) {
     (async () => {
       const res = await api('/addons');
       if (!live) return;
-      if (res.ok) { setItems(res.data.items); setError(''); setDirty(false); } else fail(res);
+      if (res.ok) { setItems(res.data.items); setCategories(res.data.categories || []); setError(''); setDirty(false); } else fail(res);
     })();
     return () => { live = false; };
   }, [reload, fail]);
@@ -51,6 +55,7 @@ export default function AddonsTab({ session, onSignedOut }) {
     setBusy(true);
     setError('');
     const body = {
+      categories,
       items: items.map(({ isNew, ...it }) => ({
         ...it,
         itemKey: isNew ? slug(it.itemKey || it.label) : it.itemKey,
@@ -62,9 +67,23 @@ export default function AddonsTab({ session, onSignedOut }) {
     setBusy(false);
     if (!res.ok) return fail(res);
     setItems(res.data.items);
+    setCategories(res.data.categories || []);
     setDirty(false);
     setSaved('Saved. New bookings use these prices; existing bookings keep theirs.');
   };
+
+  const addCategory = (e) => {
+    e.preventDefault();
+    const name = newCat.trim();
+    if (!name) return;
+    if (categories.some((c) => c.toLowerCase() === name.toLowerCase())) return setError(`There is already a ${name} category.`);
+    setCategories((all) => [...all, name]);
+    setNewCat('');
+    setError('');
+    setDirty(true);
+    setSaved('');
+  };
+  const groups = [...categories, ''].map((c) => [c, items.map((item, idx) => [item, idx]).filter(([item]) => (categories.includes(item.category) ? item.category : '') === c)]);
 
   return (
     <div className="space-y-4">
@@ -93,12 +112,52 @@ export default function AddonsTab({ session, onSignedOut }) {
           </button>
         </div>
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {items.map((item, idx) => (
-          <fieldset key={item.isNew ? `new-${idx}` : item.itemKey} disabled={!canManage}
-            className={`m-0 bg-white rounded-2xl border border-[#E6DBC8] p-5 grid grid-cols-2 gap-3 ${item.enabled ? '' : 'opacity-70'}`}>
-            <label className={`${label} col-span-2`}>Name
+      {canManage && (
+        <form onSubmit={addCategory} className="flex flex-wrap items-center gap-2">
+          <input value={newCat} maxLength={40} onChange={(e) => setNewCat(e.target.value)} placeholder="New category, e.g. Sari-sari Store"
+            aria-label="New category name" className="px-3 py-2 rounded-xl bg-white border border-[#E6DBC8] text-sm w-64 max-w-full" />
+          <button type="submit" disabled={!newCat.trim()}
+            className="px-3 py-2 rounded-xl bg-white border border-[#E6DBC8] text-xs font-bold text-[#0B3553] flex items-center gap-1 cursor-pointer disabled:opacity-40">
+            <Plus className="w-4 h-4" /> Add category
+          </button>
+        </form>
+      )}
+      {groups.map(([cat, list]) => (!list.length && !cat ? null : (
+        <section key={cat || 'other'} className="space-y-2">
+          <div className="flex items-center gap-2">
+            <h3 className="text-xs font-extrabold uppercase tracking-widest text-[#8A6D3B]">{cat || 'Other'}</h3>
+            <span className="text-[11px] text-slate-400">{list.length} item{list.length === 1 ? '' : 's'}</span>
+            {canManage && cat && !list.length && (
+              <button type="button" onClick={() => { setCategories((all) => all.filter((c) => c !== cat)); setDirty(true); setSaved(''); }}
+                className="ml-auto text-[11px] font-bold text-rose-700 flex items-center gap-1 cursor-pointer">
+                <Trash2 className="w-3.5 h-3.5" /> Remove category
+              </button>
+            )}
+          </div>
+          {!list.length && <p className="text-xs text-slate-500">No items yet. Add an item and pick {cat} as its category.</p>}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 items-start">
+        {list.map(([item, idx]) => {
+          const isOpen = item.isNew || openKey === item.itemKey;
+          return (
+          <div key={item.isNew ? `new-${idx}` : item.itemKey} className={`bg-white rounded-2xl border border-[#E6DBC8] ${item.enabled ? '' : 'opacity-70'}`}>
+            {!item.isNew && (
+              <button type="button" aria-expanded={isOpen} onClick={() => setOpenKey(isOpen ? null : item.itemKey)}
+                className="w-full px-4 py-3 flex items-center gap-2 text-left text-sm font-bold text-[#0B3553] cursor-pointer">
+                {isOpen ? <ChevronDown className="w-4 h-4 shrink-0 text-[#8A6D3B]" /> : <ChevronRight className="w-4 h-4 shrink-0 text-[#8A6D3B]" />}
+                <span className="flex-1 min-w-0 truncate">{item.label || 'Unnamed item'}</span>
+              </button>
+            )}
+          {isOpen && (
+          <fieldset disabled={!canManage}
+            className={`m-0 border-0 px-5 pb-5 ${item.isNew ? 'pt-5' : 'pt-1'} grid grid-cols-2 gap-3`}>
+            <label className={label}>Name
               <input value={item.label} maxLength={80} onChange={(e) => change(idx, { label: e.target.value })} className={field} />
+            </label>
+            <label className={label}>Category
+              <select value={categories.includes(item.category) ? item.category : ''} onChange={(e) => change(idx, { category: e.target.value })} className={field}>
+                {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+                <option value="">Other</option>
+              </select>
             </label>
             <label className={`${label} col-span-2`}>Note for staff (shown on the gate pass)
               <input value={item.description ?? ''} maxLength={200} onChange={(e) => change(idx, { description: e.target.value })} className={field} />
@@ -129,9 +188,14 @@ export default function AddonsTab({ session, onSignedOut }) {
               </button>
             )}
           </fieldset>
-        ))}
-        {!items.length && !error && <div className="bg-white rounded-2xl border border-[#E6DBC8] p-8 text-center text-sm text-slate-500">No add-ons yet.</div>}
-      </div>
+          )}
+          </div>
+          );
+        })}
+          </div>
+        </section>
+      )))}
+      {!items.length && !error && <div className="bg-white rounded-2xl border border-[#E6DBC8] p-8 text-center text-sm text-slate-500">No add-ons yet.</div>}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { CheckCircle2, Minus, Plus, QrCode, RefreshCw, ShoppingBag, Users, X } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronRight, Minus, Plus, QrCode, RefreshCw, ShoppingBag, Users, X } from 'lucide-react';
 import { api } from '../../api/client.js';
 import { errorText, newKey } from '../lib/portal.js';
 import { TURNOVER_CHECKLIST_ITEMS } from '../../data/siteContent.js';
@@ -10,7 +10,6 @@ import { cartSet, gateAmountError, outstandingOf, payBadge, stayBadge } from '..
 
 const STAY_TONE = { done: 'bg-slate-200 text-slate-700', in: 'bg-sky-100 text-sky-800' };
 const PAY_TONE = { ok: 'bg-emerald-100 text-emerald-800', due: 'bg-amber-100 text-amber-800' };
-const FLOATER = [['none', 'Not collected'], ['held', 'Holding'], ['refunded', 'Returned']]; // stored value, button label
 const EMPTY_PAY = { amount: '', method: 'CASH', reference: '' };
 const field = 'px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-base font-normal w-full';
 const noticeCls = 'p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold';
@@ -21,6 +20,7 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
   const canGate = can('payments.record_gate') || can('payments.record');
   const [items, setItems] = useState([]);
   const [posCatalog, setPosCatalog] = useState([]);
+  const [posCategories, setPosCategories] = useState([]);
   const [error, setError] = useState(''); // load errors only
   const [cardError, setCardError] = useState(null); // {ref, where: 'pay'|'card', text}: shown on the booking it belongs to
   const [busy, setBusy] = useState(false);
@@ -47,6 +47,7 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
       setError('');
       setItems(res.data.items);
       setPosCatalog(res.data.posCatalog || []);
+      setPosCategories(res.data.posCategories || []);
     })();
     return () => { live = false; };
   }, [reload, fail]);
@@ -209,19 +210,6 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
                         <strong>Prep / Add-Ons:</strong> {[b.customerRemarks, ...b.addons.map((a) => `${a.qty}× ${a.label}`)].filter(Boolean).join(', ')}
                       </p>
                     )}
-                    <div className="flex items-center justify-between gap-2 pt-1">
-                      <span className="font-semibold text-slate-600">₱100 Floater Deposit:</span>
-                      <div className="flex gap-1">
-                        {FLOATER.map(([st, name]) => (
-                          <button key={st} type="button" aria-pressed={(b.floaterDepositStatus || 'none') === st} disabled={busy || !can('operations.update')}
-                            onClick={() => act({ ref: b.reference, to: 'operations' }, 'PATCH', { floaterDepositStatus: st })}
-                            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer disabled:opacity-40 ${(b.floaterDepositStatus || 'none') === st ? 'bg-[#0B3553] text-white' : 'bg-white border border-slate-200 text-slate-600'}`}>
-                            {name}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <p className="text-[11px] text-slate-500">Refundable cash deposit for pool floaters. Tap Holding when the guest pays it, Returned when you give it back.</p>
                   </div>
 
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
@@ -240,7 +228,7 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
                 {cardError && cardError.ref === b.reference && (cardError.where === 'card' || payFor !== b.reference) && <div role="alert" className={noticeCls}>{cardError.text}</div>}
 
                 {can('pos.add') && b.status === 'CONFIRMED' && posCatalog.length > 0 && (
-                  <WalkInAddons catalog={b.lpgBooked ? posCatalog.filter((i) => i.itemKey !== 'lpg-cooking') : posCatalog} lines={cart[b.reference] || {}} busy={busy}
+                  <WalkInAddons catalog={b.lpgBooked ? posCatalog.filter((i) => i.itemKey !== 'lpg-cooking') : posCatalog} categories={posCategories} lines={cart[b.reference] || {}} busy={busy}
                     onSet={(key, qty) => setLine(b.reference, key, qty)} onSave={() => saveCart(b.reference)}
                     onClear={() => setCart((c) => { const next = { ...c }; delete next[b.reference]; return next; })} />
                 )}
@@ -271,7 +259,11 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
 }
 
 // Walk-in add-ons picked on one booking card: tap to add, adjust or remove, then Save records them.
-function WalkInAddons({ catalog, lines, busy, onSet, onClear, onSave }) {
+// Walk-in items grouped by category (staff-made, then Other); only the tapped category shows its items.
+function WalkInAddons({ catalog, categories = [], lines, busy, onSet, onClear, onSave }) {
+  const [openCat, setOpenCat] = useState(null);
+  const groups = [...categories, ''].map((c) => [c, catalog.filter((i) => (categories.includes(i.category) ? i.category : '') === c)]).filter(([, list]) => list.length);
+  const open = groups.find(([c]) => c === openCat);
   const entries = Object.entries(lines);
   const itemOf = (key) => catalog.find((i) => i.itemKey === key);
   const labelOf = (key) => itemOf(key)?.label ?? key;
@@ -283,7 +275,17 @@ function WalkInAddons({ catalog, lines, busy, onSet, onClear, onSave }) {
         Quick Log On-Site Walk-In Add-On (Auto-syncs to Analytics):
       </p>
       <div className="flex flex-wrap gap-1.5">
-        {catalog.map((item) => (
+        {groups.map(([c]) => (
+          <button key={c || 'other'} type="button" aria-expanded={openCat === c} onClick={() => setOpenCat(openCat === c ? null : c)}
+            className={`inline-flex items-center gap-1 px-3 py-2 rounded-xl border text-[11px] font-extrabold cursor-pointer ${openCat === c ? 'bg-[#0B3553] text-white border-[#0B3553]' : 'bg-white text-[#0B3553] border-[#E6DBC8]'}`}>
+            {c || 'Other'}
+            {openCat === c ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+          </button>
+        ))}
+      </div>
+      {open && (
+      <div className="flex flex-wrap gap-1.5 mt-2">
+        {open[1].map((item) => (
           <button key={item.itemKey} type="button" disabled={busy} onClick={() => onSet(item.itemKey, (lines[item.itemKey] ?? 0) + 1)}
             className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-[#FAF8F5] hover:bg-[#F5EFE6] border border-[#E6DBC8] text-[11px] font-bold text-[#0B3553] cursor-pointer disabled:opacity-40">
             <Plus className="w-3 h-3 text-[#8A6D3B]" />
@@ -291,6 +293,7 @@ function WalkInAddons({ catalog, lines, busy, onSet, onClear, onSave }) {
           </button>
         ))}
       </div>
+      )}
       {entries.length > 0 && (
         <div aria-label="Add-ons to save" className="mt-2 bg-white border border-[#E6DBC8] rounded-xl p-2.5 space-y-1.5 text-[11px]">
           <p className="font-extrabold text-[#0B3553]">To add (not saved yet)</p>

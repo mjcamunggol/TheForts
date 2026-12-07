@@ -72,25 +72,25 @@ test('arrivals budget', async () => {
   assert.ok(counter.n <= 10, String(counter.n));
 });
 
-test('patch checklist and floater: saved, merged and logged', async () => {
+test('patch checklist: saved, merged and logged (floater deposits removed 2026-12-07)', async () => {
   const db = createTestDb();
   const env = bookingEnv(db);
   const cookies = await staffCookie(db, ['operations.update']);
   const b = await seedBooking(db, env, on('2026-12-10'));
   const { db: cdb, counter } = countStatements(db);
-  const res = await patch({ ...env, DB: cdb }, cookies, b.reference, { checklist: { pool_skimmed: true }, floaterDepositStatus: 'held' });
+  const res = await patch({ ...env, DB: cdb }, cookies, b.reference, { checklist: { pool_skimmed: true } });
   assert.equal(res.status, 200);
   assert.ok(counter.n <= 15, String(counter.n));
   const out = await res.json();
-  assert.equal(out.floaterDepositStatus, 'held');
+  assert.equal('floaterDepositStatus' in out, false);
   assert.equal(out.checklist.pool_skimmed, true);
   const again = await (await patch(env, cookies, b.reference, { checklist: { cr_sanitized: true } })).json();
   assert.deepEqual([again.checklist.pool_skimmed, again.checklist.cr_sanitized], [true, true]);
   const logs = (await db.prepare("SELECT details_json, actor_label FROM activity_log WHERE action = 'OPERATIONS_UPDATED' ORDER BY id").all()).results;
   assert.equal(logs.length, 2);
-  assert.deepEqual(JSON.parse(logs[0].details_json), { before: { checklist: { pool_skimmed: false }, floaterDepositStatus: 'none' }, after: { checklist: { pool_skimmed: true }, floaterDepositStatus: 'held' } });
+  assert.deepEqual(JSON.parse(logs[0].details_json), { before: { checklist: { pool_skimmed: false } }, after: { checklist: { pool_skimmed: true } } });
   // a no-op logs nothing
-  assert.equal((await patch(env, cookies, b.reference, { floaterDepositStatus: 'held' })).status, 200);
+  assert.equal((await patch(env, cookies, b.reference, { checklist: { pool_skimmed: true } })).status, 200);
   assert.equal((await db.prepare("SELECT COUNT(*) n FROM activity_log WHERE action = 'OPERATIONS_UPDATED'").first('n')), 2);
 });
 
@@ -100,30 +100,28 @@ test('patch validation and state', async () => {
   const cookies = await staffCookie(db, ['operations.update']);
   const b = await seedBooking(db, env, on('2026-12-10'));
   const c = await seedBooking(db, env, on('2026-12-11', { status: 'CANCELLED' }));
-  for (const body of [{}, { checklist: { nope: true } }, { checklist: { pool_skimmed: 'yes' } }, { checklist: [] }, { floaterDepositStatus: 'lost' }]) {
+  for (const body of [{}, { checklist: { nope: true } }, { checklist: { pool_skimmed: 'yes' } }, { checklist: [] }, { floaterDepositStatus: 'held' }]) {
     assert.equal((await patch(env, cookies, b.reference, body)).status, 422, JSON.stringify(body));
   }
-  const res = await patch(env, cookies, c.reference, { floaterDepositStatus: 'held' });
+  const res = await patch(env, cookies, c.reference, { checklist: { pool_skimmed: true } });
   assert.equal(res.status, 409);
   assert.equal((await res.json()).error.code, 'INVALID_STATE');
-  assert.equal((await patch(env, await staffCookie(db, ['operations.view'], 'v'), b.reference, { floaterDepositStatus: 'held' })).status, 403);
+  assert.equal((await patch(env, await staffCookie(db, ['operations.view'], 'v'), b.reference, { checklist: { pool_skimmed: true } })).status, 403);
 });
 
 const rivalDb = (db, before) => ({ prepare: (s) => db.prepare(s), exec: (s) => db.exec(s), batch: async (st) => { await before(); return db.batch(st); } });
 
-test('patch: a checklist-only PATCH keeps a rival\'s floater and ticks written after our read', async () => {
+test('patch: a checklist PATCH keeps ticks a rival wrote after our read', async () => {
   const db = createTestDb();
   const env = bookingEnv(db);
   const cookies = await staffCookie(db, ['operations.update']);
   const b = await seedBooking(db, env, on('2026-12-10'));
-  const rival = () => db.prepare(`UPDATE bookings SET floater_deposit_status = 'held', turnover_checklist_json = '{"pool_skimmed":true}' WHERE id = ?`).bind(b.id).run();
+  const rival = () => db.prepare(`UPDATE bookings SET turnover_checklist_json = '{"pool_skimmed":true}' WHERE id = ?`).bind(b.id).run();
   const res = await patch({ ...env, DB: rivalDb(db, rival) }, cookies, b.reference, { checklist: { cr_sanitized: true } });
   assert.equal(res.status, 200);
   const out = await res.json();
-  assert.equal(out.floaterDepositStatus, 'held');
   assert.deepEqual([out.checklist.pool_skimmed, out.checklist.cr_sanitized], [true, true]);
-  const row = await db.prepare('SELECT floater_deposit_status f, turnover_checklist_json j FROM bookings WHERE id = ?').bind(b.id).first();
-  assert.equal(row.f, 'held');
+  const row = await db.prepare('SELECT turnover_checklist_json j FROM bookings WHERE id = ?').bind(b.id).first();
   assert.deepEqual(JSON.parse(row.j), { pool_skimmed: true, cr_sanitized: true });
 });
 
@@ -133,7 +131,7 @@ test('patch: a booking cancelled between read and write is 409 INVALID_STATE, no
   const cookies = await staffCookie(db, ['operations.update']);
   const b = await seedBooking(db, env, on('2026-12-10'));
   const rival = () => db.prepare("UPDATE bookings SET status = 'CANCELLED' WHERE id = ?").bind(b.id).run();
-  const res = await patch({ ...env, DB: rivalDb(db, rival) }, cookies, b.reference, { floaterDepositStatus: 'held' });
+  const res = await patch({ ...env, DB: rivalDb(db, rival) }, cookies, b.reference, { checklist: { pool_skimmed: true } });
   assert.equal(res.status, 409);
   assert.equal((await res.json()).error.code, 'INVALID_STATE');
   assert.equal(await db.prepare("SELECT COUNT(*) n FROM activity_log WHERE action = 'OPERATIONS_UPDATED'").first('n'), 0);
@@ -145,9 +143,12 @@ test('arrivals posCatalog only with pos.add', async () => {
   await seedBooking(db, env, on('2026-12-10'));
   const seeded = JSON.parse(await db.prepare("SELECT config_json FROM site_config WHERE config_key = 'addons'").first('config_json')).filter((i) => i.enabled && i.walkIn);
   const withPos = await (await get(db, env, await staffCookie(db, ['operations.view', 'pos.add']))).json();
-  assert.deepEqual(withPos.posCatalog, seeded.map(({ itemKey, label, unitPrice }) => ({ itemKey, label, unitPrice })));
+  assert.deepEqual(withPos.posCatalog, seeded.map(({ itemKey, label, unitPrice, category }) => ({ itemKey, label, unitPrice, category })));
+  assert.deepEqual(withPos.posCategories, ['Kitchen', 'Beds'], 'the gate groups walk-in items by these, then Other');
+  assert.ok(!withPos.posCatalog.some((i) => i.itemKey === 'pool-floater'));
   const without = await (await get(db, env, await staffCookie(db, ['operations.view'], 'staff2'))).json();
   assert.ok(!('posCatalog' in without));
+  assert.ok(!('posCategories' in without));
 });
 
 test('arrivals says which bookings already have LPG, so the gate list can hide it', async () => {

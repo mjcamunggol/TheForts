@@ -2783,7 +2783,7 @@ export default function App() {
                     type="text"
                     value={guestNotes}
                     onChange={(e) => setGuestNotes(e.target.value)}
-                    placeholder="e.g. Pool floater, ice box, charcoal, celebrating birthday..."
+                    placeholder="e.g. Ice box, charcoal, celebrating birthday..."
                     className="w-full px-3.5 py-2.5 text-sm bg-slate-50 rounded-xl border border-slate-200"
                   />
                 </div>

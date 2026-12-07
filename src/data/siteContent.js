@@ -160,8 +160,7 @@ export const STAYCATION_POLICIES_PDF = [
     title: 'Property Care & Cleanliness',
     icon: ShieldCheck,
     items: [
-      'Do not move mattresses or furniture between rooms without staff permission.',
-      'Pool floaters require a ₱100 refundable deposit returned upon damage-free check-out.'
+      'Do not move mattresses or furniture between rooms without staff permission.'
     ]
   },
   {
@@ -267,7 +266,7 @@ export const FAQS_DATA = [
   {
     question: 'How many nights can we book, and what are the add-on prices?',
     answer:
-      'Overnight exclusive stays can be booked for up to 3 Days & 2 Nights. Optional add-ons include Kitchen LPG cooking (+{gasFee}/night), Extra Single Mattress (+{mattressSingle}/night), Extra Double Mattress (+{mattressDouble}/night), Pool Floater (+₱75 + ₱100 refundable deposit), Ice Box (₱210), Ice Pack (₱35), and Charcoal (₱20).'
+      'Overnight exclusive stays can be booked for up to 3 Days & 2 Nights. Optional add-ons include Kitchen LPG cooking (+{gasFee}/night), Extra Single Mattress (+{mattressSingle}/night), Extra Double Mattress (+{mattressDouble}/night), Ice Box (₱210), Ice Pack (₱35), and Charcoal (₱20).'
   },
   {
     question: 'How do I confirm my 24-hour reservation hold?',
@@ -336,5 +335,5 @@ export const TURNOVER_CHECKLIST_ITEMS = [
   { key: 'cr_sanitized', label: 'Bathrooms / CR cleaned & tissue/soap restocked' },
   { key: 'karaoke_wifi', label: 'Karaoke microphones & Wi-Fi router tested' },
   { key: 'lpg_kitchen', label: 'Kitchen counter cleaned & LPG valve safety checked' },
-  { key: 'checkout_inspection', label: 'Post-stay room & floater inspection cleared' }
+  { key: 'checkout_inspection', label: 'Post-stay room inspection cleared' }
 ];

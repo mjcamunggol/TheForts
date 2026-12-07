@@ -55,7 +55,6 @@ export function bookingOut(row, auth, { now = clock.now().toISOString(), full = 
       customerRemarks: row.customer_remarks,
       waiverSignedAt: row.waiver_signed_at,
       waiverSignerName: row.waiver_signer_name,
-      floaterDepositStatus: row.floater_deposit_status,
       extras: extrasInput(x),
     });
   }

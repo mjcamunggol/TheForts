@@ -17,7 +17,23 @@ export function parseAddons(raw) {
   try { const a = typeof raw === 'string' ? JSON.parse(raw) : raw; return Array.isArray(a) ? a.filter(isObject) : []; } catch { return []; }
 }
 
-export function validateAddons(x) {
+export const parseCategories = (raw) => {
+  try { const a = JSON.parse(raw); return Array.isArray(a) ? a.filter((s) => typeof s === 'string') : []; } catch { return []; }
+};
+
+// Category names staff created (an item's category '' shows under Other).
+export function validateCategories(x) {
+  if (!Array.isArray(x) || x.length > 20) throw bad('categories must be a list of at most 20 names', 'categories');
+  const seen = new Set();
+  return x.map((c) => {
+    const name = v.string(typeof c === 'string' ? c.trim() : c, 'categories', { max: 40 });
+    if (seen.has(name.toLowerCase())) throw bad(`duplicate category ${name}`, 'categories');
+    seen.add(name.toLowerCase());
+    return name;
+  });
+}
+
+export function validateAddons(x, categories = []) {
   if (!Array.isArray(x) || x.length > 40) throw bad('value must be a list of at most 40 items');
   const seen = new Set();
   return x.map((t) => {
@@ -28,6 +44,11 @@ export function validateAddons(x) {
     seen.add(itemKey);
     return {
       itemKey,
+      category: (() => {
+        const c = v.string(t.category ?? '', 'category', { min: 0, max: 40 });
+        if (c && !categories.includes(c)) throw bad(`${c} is not one of the categories`, 'category');
+        return c;
+      })(),
       label: v.string(t.label, 'label', { max: 80 }),
       description: v.string(t.description ?? '', 'description', { min: 0, max: 200 }),
       unitPrice: v.int(t.unitPrice, 'unitPrice', { min: 0, max: 100000 }),

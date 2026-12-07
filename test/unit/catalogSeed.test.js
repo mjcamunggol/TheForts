@@ -26,6 +26,10 @@ const all = async (db, sql) => (await db.prepare(sql).all()).results;
 
 // src/data carries later migrations' changes (0014 Part B copy and room prices, 0016 rate-sheet rooms, 0017 event hours); undo them to compare with the shipped 0002.
 const UNDO_0014 = [
+  // Migration 0018: excess-guest fees ₱100 Day Tour / ₱150 Night Tour & 22-hour stays; pool floaters removed from the FAQ.
+  ['4500, 5000, 100,', '4500, 5000, 150,'],
+  ...[['7000, 7500'], ['7999, 8999'], ['10999, 11999'], ['13999, 14999'], ['15999, 16499']].map(([r]) => [`${r}, 150,`, `${r}, 200,`]),
+  ['Extra Double Mattress (+₱200/night), Ice Box', 'Extra Double Mattress (+₱200/night), Pool Floater (+₱75 + ₱100 refundable deposit), Ice Box'],
   // Migration 0017: event hours 8 / 12 / 22 / custom.
   ['"timeLabel":"8, 12 or 22 Hours, or Custom"', '"timeLabel":"6, 8, or 12 Hours"'],
   ['8 Hrs (9AM–5PM) • 12 Hrs (9AM–9PM) • 22 Hrs (9AM–7AM) • Custom', '6 Hrs (9AM–3PM) • 8 Hrs (9AM–5PM) • 12 Hrs (8AM–8PM)'],
@@ -70,7 +74,7 @@ test('every v2 package round-trips through the DB', async () => {
 test('site_config seeds match v2', async () => {
   const db = createTestDb();
   const cfg = Object.fromEntries(
-    (await all(db, "SELECT config_key, config_json, is_public FROM site_config WHERE config_key <> 'addons'")).map((r) => {
+    (await all(db, "SELECT config_key, config_json, is_public FROM site_config WHERE config_key NOT IN ('addons', 'addon_categories')")).map((r) => {
       assert.equal(r.is_public, 1, r.config_key);
       return [r.config_key, JSON.parse(r.config_json)];
     }),

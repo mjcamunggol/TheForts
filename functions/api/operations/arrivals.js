@@ -9,7 +9,7 @@ import { overdueSql } from '../../lib/expiry.js';
 import { bookingOut } from '../../lib/bookingView.js';
 import { admissionOut } from '../../lib/gate.js';
 import { ADDONS_SQL, addonOut, checklistOut } from '../../lib/operations.js';
-import { lpgBooked, parseAddons, walkInItems } from '../../lib/addons.js';
+import { lpgBooked, parseAddons, parseCategories, walkInItems } from '../../lib/addons.js';
 
 export async function onRequestGet(context) {
   const auth = requirePermission(context, 'operations.view');
@@ -35,14 +35,16 @@ export async function onRequestGet(context) {
     const { results: addons } = await db.prepare(`${ADDONS_SQL} WHERE a.booking_id IN (SELECT value FROM json_each(?)) ORDER BY a.id`).bind(ids).all();
     for (const a of addons) (byBooking.get(a.booking_id) ?? byBooking.set(a.booking_id, []).get(a.booking_id)).push(addonOut(a, auth));
   }
-  let posCatalog;
+  let posCatalog, posCategories;
   if (can(auth, 'pos.add')) {
-    const raw = await db.prepare("SELECT config_json FROM site_config WHERE config_key = 'addons'").first('config_json');
-    posCatalog = walkInItems(parseAddons(raw)).map(({ itemKey, label, unitPrice }) => ({ itemKey, label, unitPrice }));
+    const { results: cfg } = await db.prepare("SELECT config_key, config_json FROM site_config WHERE config_key IN ('addons', 'addon_categories')").all();
+    const raw = (key) => cfg.find((r) => r.config_key === key)?.config_json;
+    posCatalog = walkInItems(parseAddons(raw('addons'))).map(({ itemKey, label, unitPrice, category = '' }) => ({ itemKey, label, unitPrice, category }));
+    posCategories = parseCategories(raw('addon_categories'));
   }
   return json({
     from,
-    ...(posCatalog && { posCatalog }),
+    ...(posCatalog && { posCatalog, posCategories }),
     items: results.map((r) => ({
       ...bookingOut(r, auth, { now, full: true }),
       checklist: checklistOut(r.turnover_checklist_json),

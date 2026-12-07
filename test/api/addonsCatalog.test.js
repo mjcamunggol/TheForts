@@ -23,7 +23,38 @@ test('list returns the seeded items in order', async () => {
   assert.equal(res.status, 200);
   const { items } = await res.json();
   assert.equal(items[0].itemKey, 'lpg-cooking');
-  assert.equal(items.length, 10);
+  assert.equal(items.length, 9, 'pool floater removed (0018)');
+});
+
+test('items come grouped: Kitchen and Beds, the rest uncategorized (Other); excess-guest items match the package fees', async () => {
+  const { env, cookies } = await setup(['inventory.view']);
+  const { items, categories } = await (await get(env, cookies)).json();
+  assert.deepEqual(categories, ['Kitchen', 'Beds']);
+  const cat = Object.fromEntries(items.map((i) => [i.itemKey, i.category]));
+  assert.deepEqual(cat, {
+    'lpg-cooking': 'Kitchen', 'ice-pack': 'Kitchen', 'ice-box': 'Kitchen', charcoal: 'Kitchen',
+    'mattress-single': 'Beds', 'mattress-double': 'Beds',
+    'extra-guest-day': '', 'extra-guest-night': '', 'extended-hour': '',
+  });
+  const price = Object.fromEntries(items.map((i) => [i.itemKey, i.unitPrice]));
+  assert.deepEqual([price['extra-guest-day'], price['extra-guest-night']], [100, 150]);
+});
+
+test('save creates and removes categories; an item must use a known category', async () => {
+  const { db, env, cookies } = await setup();
+  const { items } = await (await get(env, cookies)).json();
+  const store = [...items, { itemKey: 'chips', label: 'Chips', description: '', unitPrice: 25, per: 'stay', maxQty: 20, online: false, walkIn: true, enabled: true, mattress: false, category: 'Sari-sari Store' }];
+  const put2 = (body) => call(put, { path: '/api/addons', method: 'PUT', body, env, cookies });
+  const ok = await put2({ items: store, categories: ['Kitchen', 'Beds', 'Sari-sari Store'] });
+  assert.equal(ok.status, 200);
+  assert.deepEqual((await ok.json()).categories, ['Kitchen', 'Beds', 'Sari-sari Store']);
+  assert.deepEqual(JSON.parse(await db.prepare("SELECT config_json FROM site_config WHERE config_key = 'addon_categories'").first('config_json')), ['Kitchen', 'Beds', 'Sari-sari Store']);
+  assert.equal((await put2({ items: store, categories: ['Kitchen', 'Beds'] })).status, 422, 'Chips still uses the store category');
+  for (const categories of [['Kitchen', 'kitchen'], ['x'.repeat(41)], [''], 'Kitchen', Array.from({ length: 21 }, (_, i) => `C${i}`)]) {
+    assert.equal((await put2({ items, categories })).status, 422, JSON.stringify(categories));
+  }
+  assert.equal((await put2({ items })).status, 200, 'categories may be left out: the saved list is kept');
+  assert.deepEqual((await (await get(env, cookies)).json()).categories, ['Kitchen', 'Beds', 'Sari-sari Store']);
 });
 
 test('save needs inventory.manage', async () => {
@@ -36,11 +67,11 @@ test('save stores the list, logs it, and syncs mattress fees and every package g
   const { db, env, cookies } = await setup();
   const { items } = await (await get(env, cookies)).json();
   const next = items.map((i) => ({ ...i, unitPrice: { 'lpg-cooking': 450, 'mattress-single': 160, 'mattress-double': 220 }[i.itemKey] ?? i.unitPrice }));
-  next.push({ itemKey: 'towel', label: 'Towel', description: 'Fold by the pool', unitPrice: 50, per: 'stay', maxQty: 10, online: true, walkIn: true, enabled: true, mattress: false });
+  next.push({ itemKey: 'towel', category: '', label: 'Towel', description: 'Fold by the pool', unitPrice: 50, per: 'stay', maxQty: 10, online: true, walkIn: true, enabled: true, mattress: false });
   const res = await save(env, cookies, next);
   assert.equal(res.status, 200);
-  assert.equal((await res.json()).items.length, 11);
-  assert.equal(JSON.parse(await db.prepare("SELECT config_json FROM site_config WHERE config_key = 'addons'").first('config_json')).length, 11);
+  assert.equal((await res.json()).items.length, 10);
+  assert.equal(JSON.parse(await db.prepare("SELECT config_json FROM site_config WHERE config_key = 'addons'").first('config_json')).length, 10);
   assert.deepEqual(JSON.parse(await db.prepare("SELECT config_json FROM site_config WHERE config_key = 'mattress_fees'").first('config_json')), { single: 160, double: 220 });
   assert.deepEqual((await db.prepare('SELECT DISTINCT gas_fee FROM packages').all()).results.map((r) => r.gas_fee), [450]);
   assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM activity_log WHERE action = 'ADDONS_UPDATED'").first('n'), 1);

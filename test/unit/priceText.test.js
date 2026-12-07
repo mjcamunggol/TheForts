@@ -13,7 +13,7 @@ test('fills all four tokens', () => {
 
 test('defaults, unknown tokens and non-strings', () => {
   assert.equal(fillPrices('{mattressSingle} {other}', {}), '₱150 {other}');
-  assert.equal(fillPrices('{excessNight}', { excessNight: 'x' }), '₱200');
+  assert.equal(fillPrices('{excessNight}', { excessNight: 'x' }), '₱150');
   assert.equal(fillPrices(null), null);
 });
 
@@ -23,7 +23,7 @@ test('pricesFrom reads fees and the two tour packages', () => {
     packages: [{ id: 'day-tour', excessFeePerHead: 150 }, { id: 'night-tour', excessFeePerHead: 200 }],
   });
   assert.deepEqual([p.mattressSingle, p.mattressDouble, p.excessDay, p.excessNight], [160, 210, 150, 200]);
-  assert.equal(fillPrices('{mattressSingle}{mattressDouble}{excessDay}{excessNight}', pricesFrom({})), '₱150₱200₱150₱200');
+  assert.equal(fillPrices('{mattressSingle}{mattressDouble}{excessDay}{excessNight}', pricesFrom({})), '₱150₱200₱100₱150');
 });
 
 test("filled copy equals today's text", () => {
@@ -32,10 +32,10 @@ test("filled copy equals today's text", () => {
   has(JSON.stringify(DEFAULT_ANNOUNCEMENT_BANNER), 'Add Extra Rooms from ₱1,000/night');
   assert.ok(!JSON.stringify(DEFAULT_ANNOUNCEMENT_BANNER).includes('₱'), 'banner default uses the token');
   has(JSON.stringify(FAQS_DATA), 'Extra Single Mattress (+₱150/night), Extra Double Mattress (+₱200/night)');
-  has(JSON.stringify(STAYCATION_POLICIES_PDF), '₱150/head (Day Tour) or ₱200/head per night');
-  has(RESORT_SYSTEM_PROMPT, 'Day Tour excess is ₱150/head; Night Tour & 22-Hr Overnight excess is ₱200/head per night');
+  has(JSON.stringify(STAYCATION_POLICIES_PDF), '₱100/head (Day Tour) or ₱150/head per night');
+  has(RESORT_SYSTEM_PROMPT, 'Day Tour excess is ₱100/head; Night Tour & 22-Hr Overnight excess is ₱150/head per night');
   has(RESORT_SYSTEM_PROMPT, 'Extra Single Mattress: ₱150 per night | Extra Double Mattress: ₱200 per night');
-  has(getLocalFallbackAnswer('mattress'), 'Extra Guest: ₱150/head (Day Tour) | ₱200/head/night');
+  has(getLocalFallbackAnswer('mattress'), 'Extra Guest: ₱100/head (Day Tour) | ₱150/head/night');
   has(getLocalFallbackAnswer('mattress'), 'Extra Single Mattress: ₱150/night | Extra Double Mattress: ₱200/night');
   assert.ok(getLocalFallbackAnswer('mattress', { mattressSingle: 175 }).includes('Extra Single Mattress: ₱175/night'));
 });

@@ -3,7 +3,6 @@ import { can } from './permissions.js';
 import { invalid } from './validate.js';
 
 export const CHECKLIST_KEYS = ['pool_skimmed', 'rooms_ac_linens', 'cr_sanitized', 'karaoke_wifi', 'lpg_kitchen', 'checkout_inspection'];
-export const FLOATER_STATUSES = ['none', 'held', 'refunded'];
 
 export function parseChecklist(x) {
   if (x === null || typeof x !== 'object' || Array.isArray(x)) throw invalid('checklist', 'must be an object');

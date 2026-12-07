@@ -178,9 +178,9 @@ test('pinned: day-tour on a holiday with extra guests', () => {
   const q = priceBooking(base('day-tour', { checkInDate: '2026-12-08', guestCount: 35 }));
   assert.deepEqual(q.nightly[0], { date: '2026-12-08', rate: 5000, peak: true, holidayName: 'Feast of the Immaculate Conception' });
   assert.equal(q.excessGuests, 5);
-  assert.equal(q.excessAmount, 750);
-  assert.equal(q.finalPrice, 5750);
-  assert.equal(q.requiredDeposit, 2875);
+  assert.equal(q.excessAmount, 500, '₱100/head Day Tour excess (0018)');
+  assert.equal(q.finalPrice, 5500);
+  assert.equal(q.requiredDeposit, 2750);
   assert.deepEqual(q.includedRooms.map((r) => r.id), ['room-vista']);
 });
 
