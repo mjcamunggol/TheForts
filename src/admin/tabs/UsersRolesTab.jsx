@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import Req from '../../components/Req.jsx';
 import { Lock } from 'lucide-react';
 import { api } from '../../api/client.js';
 import { groupPermissions, toggleGroup, errorText } from '../lib/portal.js';
@@ -146,14 +147,14 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
                     {panel.kind === 'add' ? 'Add staff' : panel.kind === 'edit' ? `Edit ${panel.username}` : `Reset password for ${panel.username}`}
                   </p>
                   {panel.kind === 'add' && (
-                    <label>Username<input required className={field} value={panel.username} onChange={(e) => setP({ username: e.target.value })} /></label>
+                    <label>Username<Req /><input required className={field} value={panel.username} onChange={(e) => setP({ username: e.target.value })} /></label>
                   )}
                   {panel.kind !== 'reset' && (
                     <>
-                      <label>Display name<input required className={field} value={panel.displayName} onChange={(e) => setP({ displayName: e.target.value })} /></label>
+                      <label>Display name<Req /><input required className={field} value={panel.displayName} onChange={(e) => setP({ displayName: e.target.value })} /></label>
                       <label>Email<input type="email" className={field} value={panel.email} onChange={(e) => setP({ email: e.target.value })} /></label>
                       {canUsers && (
-                        <label>Role
+                        <label>Role<Req />
                           <select required className={field} value={panel.roleId} onChange={(e) => setP({ roleId: e.target.value })}>
                             <option value="">Choose a role</option>
                             {assignable.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
@@ -163,7 +164,7 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
                     </>
                   )}
                   {panel.kind !== 'edit' && (
-                    <label>{panel.kind === 'add' ? 'Starting password' : 'New password'}
+                    <label>{panel.kind === 'add' ? 'Starting password' : 'New password'}<Req />
                       <input required type="password" autoComplete="new-password" minLength={10} className={field} value={panel.password} onChange={(e) => setP({ password: e.target.value })} />
                       <span className="font-normal text-slate-500">At least 10 characters, not containing the username.</span>
                     </label>
@@ -249,7 +250,7 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
 
           {draft && (
           <div className="p-5 sm:p-6 space-y-4">
-            <label className="block text-xs font-bold text-slate-600">Role name
+            <label className="block text-xs font-bold text-slate-600">Role name<Req />
               <input disabled={lockedRole} className={field} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
             </label>
             <label className="flex items-center gap-2 text-xs font-bold text-slate-600">

@@ -544,7 +544,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                       aria-label="Expense amount in pesos"
                       type="number"
                       required
-                      placeholder="Amount ₱"
+                      placeholder="Amount ₱ *"
                       value={expenseForm.amount}
                       onChange={(e) => setExpenseForm({ ...expenseForm, amount: e.target.value })}
                       className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 font-bold"

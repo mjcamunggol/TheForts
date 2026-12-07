@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import Req from '../components/Req.jsx';
 import { api } from '../api/client.js';
 import { errorText, newKey } from './lib/portal.js';
 import { bookingRequest, eventPlan, EVENT_CHOICES, CUSTOM_EVENT, EVENT_TIME_OPTIONS } from '../api/guest.js';
@@ -114,7 +115,7 @@ export default function CreateBookingModal({ session, onClose, onCreated, onSign
                 <label className={`${label} col-span-2`}>Package
                   <select value={f.packageId} onChange={(e) => pickPackage(e.target.value)} className={field}>{catalog.packages.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
                 </label>
-                <label className={label}>Check-in date<input type="date" {...bind('checkInDate')} required className={field} /></label>
+                <label className={label}>Check-in date<Req /><input type="date" {...bind('checkInDate')} required className={field} /></label>
                 {pkg?.isOvernightMultiDay && (
                   <label className={label}>Nights
                     <select {...bind('nights')} className={field}>{[1, 2].map((n) => <option key={n} value={n}>{n} night{n > 1 ? 's' : ''}</option>)}</select>
@@ -132,7 +133,7 @@ export default function CreateBookingModal({ session, onClose, onCreated, onSign
                     <select {...bind(k)} className={field}>{EVENT_TIME_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
                   </label>
                 )))}
-                <label className={label}>Guests<input type="number" min="1" {...bind('guestCount')} className={field} /></label>
+                <label className={label}>Guests<Req /><input type="number" min="1" {...bind('guestCount')} className={field} /></label>
                 {pkg && !pkg.isEvent && (
                   <>
                     {pkg.maxExtendedHours > 0 && <label className={label}>Extended hours<input type="number" min="0" max={pkg.maxExtendedHours} {...bind('extendedHours')} className={field} /></label>}
@@ -167,8 +168,8 @@ export default function CreateBookingModal({ session, onClose, onCreated, onSign
 
               <fieldset className={box}>
                 <legend className={legend}>Guest</legend>
-                <label className={label}>Full name<input {...bind('guestName')} required className={field} /></label>
-                <label className={label}>Mobile number<input type="tel" placeholder="09XXXXXXXXX" {...bind('guestPhone')} required className={field} /></label>
+                <label className={label}>Full name<Req /><input {...bind('guestName')} required className={field} /></label>
+                <label className={label}>Mobile number<Req /><input type="tel" placeholder="09XXXXXXXXX" {...bind('guestPhone')} required className={field} /></label>
                 <label className={label}>Email (optional, for the gate pass)<input type="email" {...bind('guestEmail')} className={field} /></label>
                 <label className={label}>Booked through
                   <select {...bind('source')} className={field}>{SOURCES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
@@ -204,8 +205,8 @@ export default function CreateBookingModal({ session, onClose, onCreated, onSign
                     <label className="flex items-center gap-2 text-xs font-bold text-[#0B3553]"><input type="checkbox" checked={f.override} onChange={(e) => set({ override: e.target.checked })} />Set a different price (needs a reason)</label>
                     {f.override && (
                       <div className="grid grid-cols-2 gap-3">
-                        <label className={label}>Final price<input type="number" min="0" {...bind('overridePrice')} className={field} /></label>
-                        <label className={label}>Reason<input maxLength={500} {...bind('overrideReason')} className={field} /></label>
+                        <label className={label}>Final price<Req /><input type="number" min="0" {...bind('overridePrice')} className={field} /></label>
+                        <label className={label}>Reason<Req /><input maxLength={500} {...bind('overrideReason')} className={field} /></label>
                       </div>
                     )}
                   </>
@@ -218,7 +219,7 @@ export default function CreateBookingModal({ session, onClose, onCreated, onSign
                   <label className="flex items-center gap-2 text-xs font-bold text-[#0B3553]"><input type="checkbox" checked={f.pay} onChange={(e) => set({ pay: e.target.checked })} />Record a payment now</label>
                   {f.pay && (
                     <div className="grid grid-cols-3 gap-3">
-                      <label className={label}>Amount<input type="number" min="1" {...bind('payAmount')} className={field} /></label>
+                      <label className={label}>Amount<Req /><input type="number" min="1" {...bind('payAmount')} className={field} /></label>
                       <label className={label}>Method
                         <select {...bind('payMethod')} className={field}>{METHODS.map((m) => <option key={m}>{m}</option>)}</select>
                       </label>

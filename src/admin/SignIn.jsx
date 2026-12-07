@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Req from '../components/Req.jsx';
 import { Lock } from 'lucide-react';
 import { api } from '../api/client.js';
 
@@ -67,18 +68,18 @@ export default function SignIn({ onDone, onSignedOut, notice = '', mustChangePas
         {step === 'login' && (
           <>
             <label className="block">
-              <span className={label}>Username</span>
+              <span className={label}>Username<Req /></span>
               <input type="text" required autoComplete="username" value={f.username} onChange={set('username')} className={input} />
             </label>
             <label className="block">
-              <span className={label}>Password</span>
+              <span className={label}>Password<Req /></span>
               <input type="password" required autoComplete="current-password" value={f.password} onChange={set('password')} className={input} />
             </label>
           </>
         )}
         {step === '2fa' && (
           <label className="block">
-            <span className={label}>{recovery ? 'Recovery code' : '6-digit code'}</span>
+            <span className={label}>{recovery ? 'Recovery code' : '6-digit code'}<Req /></span>
             <input
               type="text"
               required
@@ -94,15 +95,15 @@ export default function SignIn({ onDone, onSignedOut, notice = '', mustChangePas
         {step === 'change' && (
           <>
             <label className="block">
-              <span className={label}>Current password</span>
+              <span className={label}>Current password<Req /></span>
               <input type="password" required autoComplete="current-password" value={f.current} onChange={set('current')} className={input} />
             </label>
             <label className="block">
-              <span className={label}>New password</span>
+              <span className={label}>New password<Req /></span>
               <input type="password" required autoComplete="new-password" value={f.next} onChange={set('next')} className={input} />
             </label>
             <label className="block">
-              <span className={label}>Confirm new password</span>
+              <span className={label}>Confirm new password<Req /></span>
               <input type="password" required autoComplete="new-password" value={f.confirm} onChange={set('confirm')} className={input} />
             </label>
           </>

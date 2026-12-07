@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import Req from '../../components/Req.jsx';
 import { ChevronDown, ChevronRight, RefreshCw, Plus, Trash2 } from 'lucide-react';
 import { api } from '../../api/client.js';
 import { errorText } from '../lib/portal.js';
@@ -114,7 +115,7 @@ export default function AddonsTab({ session, onSignedOut }) {
       </div>
       {canManage && (
         <form onSubmit={addCategory} className="flex flex-wrap items-center gap-2">
-          <input value={newCat} maxLength={40} onChange={(e) => setNewCat(e.target.value)} placeholder="New category, e.g. Sari-sari Store"
+          <input value={newCat} maxLength={40} onChange={(e) => setNewCat(e.target.value)} placeholder="New category, e.g. Sari-sari Store *"
             aria-label="New category name" className="px-3 py-2 rounded-xl bg-white border border-[#E6DBC8] text-sm w-64 max-w-full" />
           <button type="submit" disabled={!newCat.trim()}
             className="px-3 py-2 rounded-xl bg-white border border-[#E6DBC8] text-xs font-bold text-[#0B3553] flex items-center gap-1 cursor-pointer disabled:opacity-40">
@@ -150,7 +151,7 @@ export default function AddonsTab({ session, onSignedOut }) {
           {isOpen && (
           <fieldset disabled={!canManage}
             className={`m-0 border-0 px-5 pb-5 ${item.isNew ? 'pt-5' : 'pt-1'} grid grid-cols-2 gap-3`}>
-            <label className={label}>Name
+            <label className={label}>Name<Req />
               <input value={item.label} maxLength={80} onChange={(e) => change(idx, { label: e.target.value })} className={field} />
             </label>
             <label className={label}>Category
@@ -162,7 +163,7 @@ export default function AddonsTab({ session, onSignedOut }) {
             <label className={`${label} col-span-2`}>Note for staff (shown on the gate pass)
               <input value={item.description ?? ''} maxLength={200} onChange={(e) => change(idx, { description: e.target.value })} className={field} />
             </label>
-            <label className={label}>Price (₱)
+            <label className={label}>Price (₱)<Req />
               <input type="number" min="0" value={item.unitPrice} onChange={(e) => change(idx, { unitPrice: e.target.value })} className={field} />
             </label>
             <label className={label}>Charged
@@ -171,7 +172,7 @@ export default function AddonsTab({ session, onSignedOut }) {
                 <option value="night">Per night</option>
               </select>
             </label>
-            <label className={label}>Most per booking
+            <label className={label}>Most per booking<Req />
               <input type="number" min="1" max="50" value={item.maxQty} onChange={(e) => change(idx, { maxQty: e.target.value })} className={field} />
             </label>
             <div className="col-span-2 flex flex-wrap gap-x-4 gap-y-2">

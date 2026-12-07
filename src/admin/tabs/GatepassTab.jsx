@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import Req from '../../components/Req.jsx';
 import { api } from '../../api/client.js';
 import { errorText } from '../lib/portal.js';
 import { formatPHP } from '../../utils/dateUtils.js';
@@ -160,7 +161,7 @@ export default function GatepassTab({ session, onSignedOut, flash, initialCode =
         )}
         {result.verdict === 'OK' && (
           <>
-            <label className="flex flex-col gap-1 text-xs font-bold text-[#0B3553]">Guests arriving now (actual headcount)
+            <label className="flex flex-col gap-1 text-xs font-bold text-[#0B3553]"><span>Guests arriving now (actual headcount)<Req /></span>
               <span className="flex items-center gap-2.5">
                 <button type="button" aria-label="Fewer guests" onClick={() => step(-1)} className="w-11 h-11 rounded-xl border border-[#E6DBC8] bg-white text-xl text-[#0B3553] cursor-pointer">−</button>
                 <input type="number" inputMode="numeric" min={1} max={200} value={guests} onChange={(e) => { const n = parseInt(e.target.value, 10); setGuests(Number.isFinite(n) ? Math.min(200, Math.max(0, n)) : ''); }}
@@ -229,7 +230,7 @@ export default function GatepassTab({ session, onSignedOut, flash, initialCode =
         <span className="flex-1 h-px bg-[#E6DBC8]" />or type the code<span className="flex-1 h-px bg-[#E6DBC8]" />
       </div>
       <form onSubmit={(e) => { e.preventDefault(); validate(code); }} className="space-y-3.5">
-        <label className="flex flex-col gap-1 text-xs font-bold text-[#0B3553]">Booking reference
+        <label className="flex flex-col gap-1 text-xs font-bold text-[#0B3553]"><span>Booking reference<Req /></span>
           <input type="text" value={code} onChange={(e) => setCode(e.target.value)} autoCapitalize="characters" autoComplete="off" placeholder="FORTS-123456"
             className="px-3.5 py-3 rounded-xl bg-white border border-slate-200 font-mono text-lg font-extrabold tracking-wider text-[#0B3553]" />
         </label>

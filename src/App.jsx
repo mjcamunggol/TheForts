@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import Req from './components/Req.jsx';
 import {
   AlertCircle,
   ArrowLeft,
@@ -2715,7 +2716,7 @@ export default function App() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-[#0B3553] mb-1">
-                      Full Name *
+                      Full Name<Req />
                     </label>
                     <input
                       type="text"
@@ -2728,7 +2729,7 @@ export default function App() {
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-[#0B3553] mb-1">
-                      11-Digit Mobile Number *
+                      11-Digit Mobile Number<Req />
                     </label>
                     <input
                       type="tel"
@@ -2748,7 +2749,7 @@ export default function App() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-[#0B3553] mb-1">
-                      Email Address (For Gate Pass) *
+                      Email Address (For Gate Pass)<Req />
                     </label>
                     <input
                       type="email"

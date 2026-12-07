@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import Req from '../components/Req.jsx';
 import { api } from '../api/client.js';
 import { errorText, newKey } from './lib/portal.js';
 import { formatPHP } from '../utils/dateUtils.js';
@@ -32,7 +33,7 @@ function ReasonBox({ label, action, busy, onSubmit, onClose, danger: isDanger })
   const ok = text.trim().length >= 3;
   return (
     <div className="p-3 rounded-2xl bg-[#FAF8F5] border border-[#E6DBC8] space-y-2 text-[10px] uppercase font-extrabold text-[#0B3553]">
-      <label>{label}
+      <label>{label}<Req />
         <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={500} rows={2} className={field} />
       </label>
       <div className="flex gap-2">
@@ -50,9 +51,9 @@ function PriceBox({ current, busy, onSubmit, onClose }) {
   const ok = /^\d+$/.test(price) && reason.trim().length >= 3;
   return (
     <div className="p-3 rounded-2xl bg-[#FAF8F5] border border-[#E6DBC8] grid grid-cols-2 gap-2 text-[10px] uppercase font-extrabold text-[#0B3553]">
-      <label>Final price (₱)<input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.trim())} className={field} /></label>
+      <label>Final price (₱)<Req /><input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.trim())} className={field} /></label>
       <p className="self-end pb-2 normal-case font-semibold text-slate-500">Deposit becomes half of this.</p>
-      <label className="col-span-2">Reason<input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="e.g. Quoted by phone" className={field} /></label>
+      <label className="col-span-2">Reason<Req /><input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="e.g. Quoted by phone" className={field} /></label>
       <div className="col-span-2 flex gap-2">
         <button type="button" disabled={busy || !ok} onClick={() => onSubmit(Number(price), reason.trim())} className={primary}>Save price</button>
         <button type="button" disabled={busy} onClick={onClose} className={ghost}>Back</button>
@@ -212,7 +213,7 @@ export default function BookingDrawer({ reference, session, onClose, onChanged, 
                         {canRefund && <option value="REFUND">Refund</option>}
                       </select>
                     </label>
-                    <label>Amount (₱)<input inputMode="numeric" value={pay.amount} onChange={set('amount')} required className={field} /></label>
+                    <label>Amount (₱)<Req /><input inputMode="numeric" value={pay.amount} onChange={set('amount')} required className={field} /></label>
                     <label>Method
                       <select value={pay.method} onChange={set('method')} className={field}>{METHODS.map((m) => <option key={m}>{m}</option>)}</select>
                     </label>

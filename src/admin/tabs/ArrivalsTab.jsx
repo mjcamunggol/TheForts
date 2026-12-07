@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import Req from '../../components/Req.jsx';
 import { CheckCircle2, ChevronDown, ChevronRight, Minus, Plus, QrCode, RefreshCw, ShoppingBag, Users, X } from 'lucide-react';
 import { api } from '../../api/client.js';
 import { errorText, newKey } from '../lib/portal.js';
@@ -180,7 +181,7 @@ export default function ArrivalsTab({ session, onSignedOut, onCheckIn }) {
                       <form aria-label="Record gate payment" onSubmit={(e) => savePayment(e, b, due)} className="bg-white border-2 border-[#0B3553] rounded-2xl p-3 space-y-3">
                         <p className="font-extrabold text-[#0B3553]">Record gate payment</p>
                         <label className="block font-bold text-[#0B3553]">
-                          {`Amount (part payment is fine, up to ${formatPHP(due)})`}
+                          {`Amount (part payment is fine, up to ${formatPHP(due)})`}<Req />
                           <input type="text" inputMode="numeric" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value.trim() })} className={`${field} mt-1 font-extrabold`} />
                         </label>
                         <div role="group" aria-label="Paid by" className="flex gap-1.5">

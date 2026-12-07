@@ -124,7 +124,7 @@ export default function PromosTab({ session, onSignedOut, flash }) {
                 aria-label="Promo code"
                 type="text"
                 required
-                placeholder="CODE (e.g. SUMMER500)"
+                placeholder="CODE (e.g. SUMMER500) *"
                 value={codeForm.code}
                 onChange={(e) => setCodeForm({ ...codeForm, code: e.target.value })}
                 className="px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono uppercase font-bold"
@@ -142,7 +142,7 @@ export default function PromosTab({ session, onSignedOut, flash }) {
                 aria-label="Discount amount"
                 type="number"
                 required
-                placeholder="Amount (500 or 10)"
+                placeholder="Amount (500 or 10) *"
                 value={codeForm.discountValue}
                 onChange={(e) => setCodeForm({ ...codeForm, discountValue: e.target.value })}
                 className="px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold"
@@ -278,7 +278,7 @@ export default function PromosTab({ session, onSignedOut, flash }) {
                 aria-label="Promo headline"
                 type="text"
                 required
-                placeholder="Promo Headline (e.g. Weekday Barkada Saver)"
+                placeholder="Promo Headline (e.g. Weekday Barkada Saver) *"
                 value={cardForm.title}
                 onChange={(e) => setCardForm({ ...cardForm, title: e.target.value })}
                 className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold"
@@ -305,7 +305,7 @@ export default function PromosTab({ session, onSignedOut, flash }) {
                 aria-label="Promo details shown on the website"
                 rows={2}
                 required
-                placeholder="Short promo details shown on website..."
+                placeholder="Short promo details shown on website... *"
                 value={cardForm.description}
                 onChange={(e) => setCardForm({ ...cardForm, description: e.target.value })}
                 className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"

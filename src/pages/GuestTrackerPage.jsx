@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import Req from '../components/Req.jsx';
 import {
   ArrowLeft,
   Check,
@@ -405,7 +406,7 @@ export default function GuestTrackerPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-[#0B3553] mb-1">
-                      Payment Channel
+                      Payment Channel<Req />
                     </label>
                     <select
                       value={paymentMethod}
@@ -418,7 +419,7 @@ export default function GuestTrackerPage() {
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-[#0B3553] mb-1">
-                      GCash / Bank Reference # *
+                      GCash / Bank Reference #<Req />
                     </label>
                     <input
                       type="text"
@@ -503,7 +504,7 @@ export default function GuestTrackerPage() {
                       onChange={(e) => setAgreedRules(e.target.checked)}
                       className="mt-0.5 accent-[#0B3553]"
                     />
-                    <span>I have read and agree to The Forts Riverside House Rules &amp; Pool Safety Terms on behalf of our group.</span>
+                    <span>I have read and agree to The Forts Riverside House Rules &amp; Pool Safety Terms on behalf of our group.<Req /></span>
                   </label>
 
                   <div className="flex flex-col sm:flex-row gap-2">
@@ -512,7 +513,7 @@ export default function GuestTrackerPage() {
                       required
                       value={signerName}
                       onChange={(e) => setSignerName(e.target.value)}
-                      placeholder="Type Full Name to Sign"
+                      placeholder="Type Full Name to Sign *"
                       className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm"
                     />
                     <button
