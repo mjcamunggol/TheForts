@@ -173,6 +173,8 @@ export default function App() {
 
   // Nothing is picked on load: the defaults above only drive pricing once the guest makes each choice.
   const [scheduleChosen, setScheduleChosen] = useState(false);
+  const [eventPicked, setEventPicked] = useState(false);
+  const [openPicker, setOpenPicker] = useState(null); // 'visit' | 'choice': reopens a collapsed list
   const [occasionChosen, setOccasionChosen] = useState(false);
   const [guestsChosen, setGuestsChosen] = useState(false);
 
@@ -548,6 +550,9 @@ export default function App() {
   const checkInDateKey = selectedDates[0] || '';
   // Step 1 is done once there is a visit, a date and (for resort stays) a schedule; Hold opens only on step 2 with every step done.
   const stayPicked = selectedDates.length > 0 && (selectedBookingType === 'events' || scheduleChosen);
+  // Once picked, the visit and the schedule (or event type) collapse to just that card; Change reopens the list.
+  const visitCollapsed = occasionChosen && openPicker !== 'visit';
+  const choiceCollapsed = (selectedBookingType === 'resort' ? scheduleChosen : eventPicked) && openPicker !== 'choice';
   const readyToHold = stayPicked && occasionChosen && wizardStep === 2 && priceBreakdown.available;
   const freeOnPickedDate = selectedBookingType === 'resort' && checkInDateKey ? dayAvailability(takenBlocks, checkInDateKey).modes : null;
   const checkOutDateKey = useMemo(() => {
@@ -1107,24 +1112,29 @@ export default function App() {
               {/* --- STEP 1: VISIT, SCHEDULE, GUESTS & DATES (one screen; the calendar is always visible) --- */}
               {wizardStep === 1 && (
                 <div className="space-y-6 animate-step-enter">
-                  <div>
-                    <h3 className="text-xl sm:text-2xl font-brand-serif font-bold text-[#0B3553]">
-                      What kind of visit are you planning?
-                    </h3>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                      Choose between an exclusive family/barkada resort stay or a large event celebration.
-                    </p>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h3 className="text-xl sm:text-2xl font-brand-serif font-bold text-[#0B3553]">
+                        What kind of visit are you planning?
+                      </h3>
+                      {!visitCollapsed && (
+                        <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                          Choose between an exclusive family/barkada resort stay or a large event celebration.
+                        </p>
+                      )}
+                    </div>
+                    {visitCollapsed && <button type="button" onClick={() => setOpenPicker('visit')} className="text-xs font-bold text-[#1D5B8C] underline cursor-pointer shrink-0">Change</button>}
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {BOOKING_TYPES.map((type) => {
+                  <div className={`grid grid-cols-1 ${visitCollapsed ? '' : 'sm:grid-cols-2'} gap-4`}>
+                    {BOOKING_TYPES.filter((t) => !visitCollapsed || t.id === selectedBookingType).map((type) => {
                       const Icon = type.icon;
                       const isSelected = occasionChosen && selectedBookingType === type.id;
                       return (
                         <button
                           key={type.id}
                           type="button"
-                          onClick={() => handleSwitchBookingType(type.id)}
+                          onClick={() => (visitCollapsed ? setOpenPicker('visit') : (handleSwitchBookingType(type.id), setOpenPicker(null)))}
                           className={`text-left p-5 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between ${
                             isSelected
                               ? 'bg-[#0B3553] text-white border-[#0B3553] shadow-md'
@@ -1147,13 +1157,13 @@ export default function App() {
                               </span>
                             </div>
                             <h4 className="text-lg font-brand-serif font-bold">{type.title}</h4>
-                            <p
+                            {!visitCollapsed && <p
                               className={`text-xs mt-1 leading-relaxed ${
                                 isSelected ? 'text-slate-200' : 'text-slate-600'
                               }`}
                             >
                               {type.shortDesc}
-                            </p>
+                            </p>}
                           </div>
                         </button>
                       );
@@ -1163,11 +1173,14 @@ export default function App() {
                   {occasionChosen && (
                     <>
                       <div>
-                        <h4 className="text-sm sm:text-base font-bold text-[#0B3553] mb-2.5">
-                          {selectedBookingType === 'resort' ? 'Choose your schedule' : 'Choose your celebration'}
-                        </h4>
+                        <div className="flex items-center justify-between gap-3 mb-2.5">
+                          <h4 className="text-sm sm:text-base font-bold text-[#0B3553]">
+                            {choiceCollapsed ? 'Your' : 'Choose your'} {selectedBookingType === 'resort' ? 'schedule' : 'celebration'}
+                          </h4>
+                          {choiceCollapsed && <button type="button" onClick={() => setOpenPicker('choice')} className="text-xs font-bold text-[#1D5B8C] underline cursor-pointer shrink-0">Change</button>}
+                        </div>
                       {selectedBookingType === 'resort' ? (
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div className={`grid grid-cols-1 ${choiceCollapsed ? '' : 'sm:grid-cols-3'} gap-2.5`}>
                           {[
                             {
                               id: 'overnight',
@@ -1187,7 +1200,7 @@ export default function App() {
                               sub: '8:00 PM – 5:00 AM',
                               icon: Moon
                             }
-                          ].map((m) => {
+                          ].filter((m) => !choiceCollapsed || m.id === resortScheduleMode).map((m) => {
                             const Icon = m.icon;
                             const active = scheduleChosen && resortScheduleMode === m.id;
                             const taken = freeOnPickedDate && !freeOnPickedDate.includes(m.id);
@@ -1196,7 +1209,7 @@ export default function App() {
                                 key={m.id}
                                 type="button"
                                 disabled={taken}
-                                onClick={() => handleSwitchScheduleMode(m.id)}
+                                onClick={() => (choiceCollapsed ? setOpenPicker('choice') : (handleSwitchScheduleMode(m.id), setOpenPicker(null)))}
                                 className={`p-3.5 rounded-2xl border text-left transition-all ${
                                   taken
                                     ? 'bg-slate-50 text-slate-400 border-slate-200 cursor-not-allowed'
@@ -1221,16 +1234,16 @@ export default function App() {
                           })}
                         </div>
                       ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div className={`grid grid-cols-1 ${choiceCollapsed ? '' : 'sm:grid-cols-3'} gap-2.5`}>
                           {activePackages
-                            .filter((p) => p.category === 'events')
+                            .filter((p) => p.category === 'events' && (!choiceCollapsed || p.id === selectedPackage.id))
                             .map((evPkg) => {
                               const active = selectedPackage.id === evPkg.id;
                               return (
                                 <button
                                   key={evPkg.id}
                                   type="button"
-                                  onClick={() => setSelectedEventPkgId(evPkg.id)}
+                                  onClick={() => (choiceCollapsed ? setOpenPicker('choice') : (setSelectedEventPkgId(evPkg.id), setEventPicked(true), setOpenPicker(null)))}
                                   className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
                                     active
                                       ? 'bg-[#0B3553] text-white border-[#0B3553]'
