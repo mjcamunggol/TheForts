@@ -2,7 +2,9 @@ import { DEFAULT_PH_HOLIDAYS } from '../data/bookingData.js';
 
 export const formatPHP = (amount) => {
   if (amount === null || amount === undefined) return '—';
-  return `₱${amount.toLocaleString('en-PH')}`;
+  // Expense centavos: show 2 decimals only when there are some (₱59.20), whole pesos stay ₱1,000.
+  const cents = Math.round(amount * 100) % 100 !== 0;
+  return `₱${(cents ? amount : Math.round(amount)).toLocaleString('en-PH', cents ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {})}`;
 };
 
 export const toDateKey = (year, month, day) => {

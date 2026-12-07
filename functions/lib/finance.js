@@ -31,7 +31,7 @@ export async function financeReport(db, { from, to }) {
         WHERE b.status = 'CONFIRMED' AND b.check_in_date BETWEEN ? AND ? GROUP BY month, b.package_id ORDER BY p.sort_order, p.id`
     ).bind(lo, hi),
     db.prepare(
-      'SELECT substr(expense_date, 1, 7) AS month, category, COUNT(*) AS n, SUM(amount) AS total FROM expenses WHERE expense_date BETWEEN ? AND ? GROUP BY month, category ORDER BY total DESC, category'
+      'SELECT substr(expense_date, 1, 7) AS month, category, COUNT(*) AS n, ROUND(SUM(amount), 2) AS total FROM expenses WHERE expense_date BETWEEN ? AND ? GROUP BY month, category ORDER BY total DESC, category'
     ).bind(lo, hi),
     db.prepare('SELECT month, revenue, expenses FROM past_months WHERE month BETWEEN ? AND ?').bind(lo.slice(0, 7), hi.slice(0, 7)),
     db.prepare(
@@ -54,7 +54,7 @@ export async function financeReport(db, { from, to }) {
   for (const x of ex.results) {
     const t = exM.get(x.month) ?? { n: 0, total: 0, categories: [] };
     t.n += x.n;
-    t.total += x.total;
+    t.total = Math.round((t.total + x.total) * 100) / 100; // expense centavos: keep sums exact to the centavo
     t.categories.push({ category: x.category, count: x.n, total: x.total });
     exM.set(x.month, t);
   }

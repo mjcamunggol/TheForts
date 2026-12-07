@@ -9,6 +9,15 @@ export const expenseOut = (r) => ({
   id: r.id, expenseDate: r.expense_date, category: r.category, description: r.description, amount: r.amount, isRecurring: !!r.is_recurring,
 });
 
+// Expense amounts are pesos with up to 2 decimals (centavos), e.g. 59.2; booking money stays whole pesos.
+function pesos(x) {
+  const c = typeof x === 'number' ? Math.round(x * 100) : NaN;
+  if (!Number.isFinite(x) || Math.abs(c - x * 100) > 1e-6 || c < 1 || c > 1_000_000_000) {
+    throw invalid('amount', 'must be from 0.01 to 10,000,000 with at most 2 decimals');
+  }
+  return c / 100;
+}
+
 // Validates a full body (POST) or the given keys merged over `base` (PATCH). Returns the complete next expense.
 export function parseExpense(body, base = {}) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) throw invalid('body', 'must be an object');
@@ -20,7 +29,7 @@ export function parseExpense(body, base = {}) {
     expenseDate,
     category: v.oneOf(b.category, 'category', EXPENSE_CATEGORIES),
     description: blank(b.description) ? null : v.string(b.description, 'description', { max: 200 }),
-    amount: v.int(b.amount, 'amount', { min: 1, max: 10_000_000 }),
+    amount: pesos(b.amount),
     isRecurring: b.isRecurring === undefined ? false : v.bool(b.isRecurring, 'isRecurring'),
   };
 }

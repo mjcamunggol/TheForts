@@ -564,6 +564,9 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                     <input
                       aria-label="Expense amount in pesos"
                       type="number"
+                      step="0.01"
+                      min="0.01"
+                      inputMode="decimal"
                       required
                       placeholder="Amount ₱ *"
                       value={expenseForm.amount}

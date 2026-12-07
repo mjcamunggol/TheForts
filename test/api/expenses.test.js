@@ -42,7 +42,7 @@ test('POST validates', async () => {
   const s = await setup();
   const cases = [
     ['category', { category: 'Utilities / Meralco' }],
-    ['amount', { amount: 0 }], ['amount', { amount: -5 }], ['amount', { amount: 1.5 }], ['amount', { amount: 10000001 }],
+    ['amount', { amount: 0 }], ['amount', { amount: -5 }], ['amount', { amount: 1.555 }], ['amount', { amount: 0.001 }], ['amount', { amount: '59.20' }], ['amount', { amount: 10000001 }],
     ['expenseDate', { expenseDate: '2026-13-40' }],
     ['expenseDate', { expenseDate: '2026-12-07' }],
     ['description', { description: 'x'.repeat(201) }],
@@ -123,4 +123,13 @@ test('GET filters by category within a date range', async () => {
   assert.deepEqual(body.items.map((e) => [e.category, e.amount]), [['Water', 100]]);
   assert.equal(body.total, 1);
   assert.equal((await GET(s, '?category=' + 'x'.repeat(61))).status, 422);
+});
+
+test('amounts take centavos (2 decimals)', async () => {
+  const s = await setup();
+  const res = await POST(s, ok({ amount: 59.2 }));
+  assert.equal(res.status, 201);
+  const { item } = await res.json();
+  assert.equal(item.amount, 59.2);
+  assert.equal((await (await PATCH(s, item.id, { amount: 0.01 })).json()).item.amount, 0.01);
 });

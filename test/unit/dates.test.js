@@ -41,3 +41,10 @@ test('manilaHour is the Manila clock hour', () => {
   assert.equal(manilaHour(new Date('2026-12-04T15:59:00Z')), 23);
   assert.equal(manilaHour(new Date('2026-12-04T16:00:00Z')), 0);
 });
+
+test('formatPHP shows centavos only when there are some', async () => {
+  const { formatPHP } = await import('../../src/utils/dateUtils.js');
+  assert.equal(formatPHP(1000), '₱1,000');
+  assert.equal(formatPHP(59.2), '₱59.20');
+  assert.equal(formatPHP(28706.400000000023), '₱28,706.40');
+});

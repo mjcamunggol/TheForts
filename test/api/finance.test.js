@@ -162,3 +162,11 @@ test('queryCount: at most 8 D1 statements including middleware', async (t) => {
   assert.equal(res.status, 200);
   assert.ok(counter.n <= 8, `${counter.n} statements\n${counter.sql.join('\n')}`);
 });
+
+test('expense centavos add up exactly', async () => {
+  const s = await setup();
+  await expense(s.db, '2026-11-05', 0.1, 'Water');
+  await expense(s.db, '2026-11-05', 0.2, 'Other');
+  const [m] = (await (await GET(s, '?from=2026-11&to=2026-11')).json()).months;
+  assert.equal(m.expenses, 0.3);
+});
