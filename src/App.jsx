@@ -166,7 +166,7 @@ export default function App() {
   // ==========================================================================
   // CONVERSATIONAL, FRIENDLY 3-STEP BOOKING WIZARD STATE
   // ==========================================================================
-  const [wizardStep, setWizardStep] = useState(1); // 1: Schedule & Dates -> 2: Occasion & Guests -> 3: Room, Extras & Promo
+  const [wizardStep, setWizardStep] = useState(1); // 1: Visit, Dates & Guests -> 2: Room, Extras & Promo
   const [selectedBookingType, setSelectedBookingType] = useState('resort'); // Only 'resort' | 'events'
   const [resortScheduleMode, setResortScheduleMode] = useState('overnight'); // 'overnight' | 'day' | 'night'
   const [selectedEventPkgId, setSelectedEventPkgId] = useState('event-birthday');
@@ -546,9 +546,9 @@ export default function App() {
   ]);
 
   const checkInDateKey = selectedDates[0] || '';
-  // Step 1 is done once there is a date and (for resort stays) a schedule; Hold opens only on step 3 with every step done.
+  // Step 1 is done once there is a visit, a date and (for resort stays) a schedule; Hold opens only on step 2 with every step done.
   const stayPicked = selectedDates.length > 0 && (selectedBookingType === 'events' || scheduleChosen);
-  const readyToHold = stayPicked && occasionChosen && wizardStep === 3 && priceBreakdown.available;
+  const readyToHold = stayPicked && occasionChosen && wizardStep === 2 && priceBreakdown.available;
   const freeOnPickedDate = selectedBookingType === 'resort' && checkInDateKey ? dayAvailability(takenBlocks, checkInDateKey).modes : null;
   const checkOutDateKey = useMemo(() => {
     if (!selectedDates.length) return '';
@@ -619,7 +619,7 @@ export default function App() {
     else if (promoCard.target_package_id === 'night-tour') setResortScheduleMode('night');
     else setResortScheduleMode('overnight');
 
-    setWizardStep(3);
+    setWizardStep(2);
     if (promoCard.promo_code && promoSystemEnabled) {
       setPromoCodeInput(promoCard.promo_code);
       setPendingPromoCode(promoCard.promo_code);
@@ -1037,41 +1037,32 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl mb-8">
             <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#8A6D3B]">
-              Simple 3-Step Reservation
+              Simple 2-Step Reservation
             </span>
             <h2 className="text-3xl sm:text-5xl font-brand-serif font-bold text-[#0B3553] mt-1">
               Plan Your Riverside Stay
             </h2>
             <p className="mt-2 text-slate-600 text-sm sm:text-base">
-              Check which dates are free first, then tell us how many guests are coming—we’ll
+              Tell us what kind of visit you’re planning, see which dates are free, and add your guest count—we’ll
               automatically match the right package and rooms for your group.
             </p>
           </div>
 
           {/* CLEAN INTERACTIVE PROGRESS PILLS */}
-          <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-8">
+          <div className="grid grid-cols-2 gap-2 sm:gap-4 mb-8">
             {[
               {
                 num: 1,
-                title: '1. Schedule & Dates',
-                summary: checkInDateKey
-                  ? `${formatReadableDate(checkInDateKey)}${
-                      stayPicked && selectedPackage.isOvernightMultiDay
-                        ? ` (${priceBreakdown.nightsCount}n)`
-                        : ''
-                    }`
-                  : 'Pick travel dates'
+                title: '1. Visit, Dates & Guests',
+                summary: !occasionChosen
+                  ? 'Pick your visit & dates'
+                  : `${checkInDateKey ? `${formatReadableDate(checkInDateKey)}${
+                      stayPicked && selectedPackage.isOvernightMultiDay ? ` (${priceBreakdown.nightsCount}n)` : ''
+                    } • ` : ''}${guestCount} Pax`
               },
               {
                 num: 2,
-                title: '2. Occasion & Guests',
-                summary: occasionChosen
-                  ? `${selectedBookingType === 'events' ? 'Events Venue' : 'Private Resort'} • ${guestCount} Pax`
-                  : 'Who is coming'
-              },
-              {
-                num: 3,
-                title: '3. Room & Extras',
+                title: '2. Room & Extras',
                 summary: !stayPicked || !occasionChosen
                   ? 'Rooms, add-ons & promo'
                   : selectedPackage.isEvent
@@ -1113,8 +1104,8 @@ export default function App() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* LEFT 7 COLUMNS: CALM ONE-FOCUS-AT-A-TIME STEP CARD */}
             <div className="lg:col-span-7 bg-[#FAF8F5] rounded-3xl border border-[#E6DBC8] p-6 sm:p-8 shadow-2xs">
-              {/* --- STEP 2: OCCASION (2 TYPES ONLY) & GUEST COUNT --- */}
-              {wizardStep === 2 && (
+              {/* --- STEP 1: VISIT, SCHEDULE, GUESTS & DATES (one screen; the calendar is always visible) --- */}
+              {wizardStep === 1 && (
                 <div className="space-y-6 animate-step-enter">
                   <div>
                     <h3 className="text-xl sm:text-2xl font-brand-serif font-bold text-[#0B3553]">
@@ -1169,219 +1160,170 @@ export default function App() {
                     })}
                   </div>
 
-                  {/* FRIENDLY GUEST COUNTER WITH QUICK PRESET CHIPS */}
-                  <div className="bg-white rounded-2xl border border-[#E6DBC8] p-5 space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-4">
+                  {occasionChosen && (
+                    <>
                       <div>
-                        <label className="text-sm sm:text-base font-bold text-[#0B3553] flex items-center gap-2">
-                          <Users className="w-4 h-4 text-[#1D5B8C]" />
-                          How many guests are coming?
-                        </label>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          {selectedBookingType === 'events'
-                            ? 'Events start at 31 guests up to 100+ guests.'
-                            : `Auto-matched package: ${selectedPackage.name}`}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setGuestsChosen(true);
-                            setGuestCount((c) => Math.max(selectedBookingType === 'events' ? 31 : 1, c - 1));
-                          }}
-                          className="w-10 h-10 rounded-xl bg-[#FAF8F5] border border-[#E6DBC8] flex items-center justify-center text-[#0B3553] hover:bg-[#F5EFE6] cursor-pointer"
-                          aria-label="Decrease guests"
-                        >
-                          <Minus className="w-4 h-4" />
-                        </button>
-                        <span className="min-w-[72px] text-center text-lg font-extrabold text-[#0B3553]">
-                          {guestCount} Pax
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setGuestsChosen(true);
-                            setGuestCount((c) => Math.min(selectedPackage.maxPax + MAX_ADDITIONAL_HEADS, c + 1));
-                          }}
-                          className="w-10 h-10 rounded-xl bg-[#0B3553] text-white flex items-center justify-center hover:bg-[#16486B] cursor-pointer"
-                          aria-label="Increase guests"
-                        >
-                          <Plus className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {selectedBookingType === 'resort' && (
-                      <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
-                        {[
-                          { label: '4–8 Family', pax: 8 },
-                          { label: '10–15 Barkada', pax: 15 },
-                          { label: '16–20 Group', pax: 20 },
-                          { label: '21–30 Whole Resort', pax: 30 }
-                        ].map((preset) => (
-                          <button
-                            key={preset.label}
-                            type="button"
-                            onClick={() => {
-                              setGuestCount(preset.pax);
-                              setGuestsChosen(true);
-                            }}
-                            className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
-                              guestsChosen && guestCount === preset.pax
-                                ? 'bg-[#0B3553] text-white border-[#0B3553]'
-                                : 'bg-[#FAF8F5] text-[#0B3553] border-[#E6DBC8] hover:bg-[#F5EFE6]'
-                            }`}
-                          >
-                            {preset.label}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {checkInDateKey && !priceBreakdown.available && (
-                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-wrap items-center gap-2">
-                      <AlertCircle className="w-4 h-4 shrink-0" />
-                      <span className="flex-1 min-w-[180px]">
-                        {formatReadableDate(checkInDateKey)} is not free for{' '}
-                        {selectedBookingType === 'events' ? 'an event' : 'this schedule'}. Please choose another date.
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setWizardStep(1)}
-                        className="font-bold text-[#1D5B8C] underline cursor-pointer"
-                      >
-                        Choose another date
-                      </button>
-                    </div>
-                  )}
-
-                  <div className="flex items-center justify-between gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setWizardStep(1)}
-                      className="px-4 py-3 rounded-xl bg-white border border-[#E6DBC8] text-xs sm:text-sm font-bold text-[#0B3553] flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <ArrowLeft className="w-4 h-4" />
-                      Back
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!occasionChosen}
-                      onClick={() => setWizardStep(3)}
-                      className={`px-6 py-3.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 ${
-                        occasionChosen ? 'bg-[#0B3553] hover:bg-[#16486B] text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                      }`}
-                    >
-                      {occasionChosen ? 'Continue to Room & Extras' : 'Choose Your Occasion'}
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* --- STEP 1: SCHEDULE PILLS & CLEAN 2-MONTH CALENDAR --- */}
-              {wizardStep === 1 && (
-                <div className="space-y-6 animate-step-enter">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-xl sm:text-2xl font-brand-serif font-bold text-[#0B3553]">
-                        Choose Your Schedule &amp; Dates
-                      </h3>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        {selectedBookingType === 'resort'
-                          ? 'Pick Overnight, Day Tour, or Night Tour, then tap your check-in date below.'
-                          : 'Select your celebration type and target event date.'}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* SIMPLE SCHEDULE MODE SELECTOR */}
-                  {selectedBookingType === 'resort' ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      {[
-                        {
-                          id: 'overnight',
-                          label: '22-Hr Overnight',
-                          sub: '2:00 PM – 12:00 NN',
-                          icon: BedDouble
-                        },
-                        {
-                          id: 'day',
-                          label: 'Day Tour (9 Hrs)',
-                          sub: '8:00 AM – 5:00 PM',
-                          icon: Sun
-                        },
-                        {
-                          id: 'night',
-                          label: 'Night Tour (9 Hrs)',
-                          sub: '8:00 PM – 5:00 AM',
-                          icon: Moon
-                        }
-                      ].map((m) => {
-                        const Icon = m.icon;
-                        const active = scheduleChosen && resortScheduleMode === m.id;
-                        const taken = freeOnPickedDate && !freeOnPickedDate.includes(m.id);
-                        return (
-                          <button
-                            key={m.id}
-                            type="button"
-                            disabled={taken}
-                            onClick={() => handleSwitchScheduleMode(m.id)}
-                            className={`p-3.5 rounded-2xl border text-left transition-all ${
-                              taken
-                                ? 'bg-slate-50 text-slate-400 border-slate-200 cursor-not-allowed'
-                                : active
-                                ? 'bg-[#0B3553] text-white border-[#0B3553] shadow-sm cursor-pointer'
-                                : 'bg-white text-slate-700 border-[#E6DBC8] hover:border-[#0B3553] cursor-pointer'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2 font-bold text-xs sm:text-sm">
-                              <Icon className="w-4 h-4 shrink-0 text-[#C8AD7F]" />
-                              <span>{m.label}</span>
-                            </div>
-                            <p
-                              className={`text-[11px] mt-1 ${
-                                active ? 'text-[#E6DBC8]' : 'text-slate-500'
-                              }`}
-                            >
-                              {taken ? 'Booked on this date' : m.sub}
-                            </p>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      {activePackages
-                        .filter((p) => p.category === 'events')
-                        .map((evPkg) => {
-                          const active = selectedPackage.id === evPkg.id;
-                          return (
-                            <button
-                              key={evPkg.id}
-                              type="button"
-                              onClick={() => setSelectedEventPkgId(evPkg.id)}
-                              className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
-                                active
-                                  ? 'bg-[#0B3553] text-white border-[#0B3553]'
-                                  : 'bg-white text-slate-700 border-[#E6DBC8]'
-                              }`}
-                            >
-                              <p className="font-bold text-xs sm:text-sm">{evPkg.shortName}</p>
-                              <p
-                                className={`text-[11px] mt-0.5 ${
-                                  active ? 'text-[#E6DBC8]' : 'text-slate-500'
+                        <h4 className="text-sm sm:text-base font-bold text-[#0B3553] mb-2.5">
+                          {selectedBookingType === 'resort' ? 'Choose your schedule' : 'Choose your celebration'}
+                        </h4>
+                      {selectedBookingType === 'resort' ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          {[
+                            {
+                              id: 'overnight',
+                              label: '22-Hr Overnight',
+                              sub: '2:00 PM – 12:00 NN',
+                              icon: BedDouble
+                            },
+                            {
+                              id: 'day',
+                              label: 'Day Tour (9 Hrs)',
+                              sub: '8:00 AM – 5:00 PM',
+                              icon: Sun
+                            },
+                            {
+                              id: 'night',
+                              label: 'Night Tour (9 Hrs)',
+                              sub: '8:00 PM – 5:00 AM',
+                              icon: Moon
+                            }
+                          ].map((m) => {
+                            const Icon = m.icon;
+                            const active = scheduleChosen && resortScheduleMode === m.id;
+                            const taken = freeOnPickedDate && !freeOnPickedDate.includes(m.id);
+                            return (
+                              <button
+                                key={m.id}
+                                type="button"
+                                disabled={taken}
+                                onClick={() => handleSwitchScheduleMode(m.id)}
+                                className={`p-3.5 rounded-2xl border text-left transition-all ${
+                                  taken
+                                    ? 'bg-slate-50 text-slate-400 border-slate-200 cursor-not-allowed'
+                                    : active
+                                    ? 'bg-[#0B3553] text-white border-[#0B3553] shadow-sm cursor-pointer'
+                                    : 'bg-white text-slate-700 border-[#E6DBC8] hover:border-[#0B3553] cursor-pointer'
                                 }`}
                               >
-                                {evPkg.paxLabel}
-                              </p>
+                                <div className="flex items-center gap-2 font-bold text-xs sm:text-sm">
+                                  <Icon className="w-4 h-4 shrink-0 text-[#C8AD7F]" />
+                                  <span>{m.label}</span>
+                                </div>
+                                <p
+                                  className={`text-[11px] mt-1 ${
+                                    active ? 'text-[#E6DBC8]' : 'text-slate-500'
+                                  }`}
+                                >
+                                  {taken ? 'Booked on this date' : m.sub}
+                                </p>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          {activePackages
+                            .filter((p) => p.category === 'events')
+                            .map((evPkg) => {
+                              const active = selectedPackage.id === evPkg.id;
+                              return (
+                                <button
+                                  key={evPkg.id}
+                                  type="button"
+                                  onClick={() => setSelectedEventPkgId(evPkg.id)}
+                                  className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                                    active
+                                      ? 'bg-[#0B3553] text-white border-[#0B3553]'
+                                      : 'bg-white text-slate-700 border-[#E6DBC8]'
+                                  }`}
+                                >
+                                  <p className="font-bold text-xs sm:text-sm">{evPkg.shortName}</p>
+                                  <p
+                                    className={`text-[11px] mt-0.5 ${
+                                      active ? 'text-[#E6DBC8]' : 'text-slate-500'
+                                    }`}
+                                  >
+                                    {evPkg.paxLabel}
+                                  </p>
+                                </button>
+                              );
+                            })}
+                        </div>
+                      )}
+                      </div>
+
+                      {/* FRIENDLY GUEST COUNTER WITH QUICK PRESET CHIPS */}
+                      <div className="bg-white rounded-2xl border border-[#E6DBC8] p-5 space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-4">
+                          <div>
+                            <label className="text-sm sm:text-base font-bold text-[#0B3553] flex items-center gap-2">
+                              <Users className="w-4 h-4 text-[#1D5B8C]" />
+                              How many guests are coming?
+                            </label>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              {selectedBookingType === 'events'
+                                ? 'Events start at 31 guests up to 100+ guests.'
+                                : `Auto-matched package: ${selectedPackage.name}`}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setGuestsChosen(true);
+                                setGuestCount((c) => Math.max(selectedBookingType === 'events' ? 31 : 1, c - 1));
+                              }}
+                              className="w-10 h-10 rounded-xl bg-[#FAF8F5] border border-[#E6DBC8] flex items-center justify-center text-[#0B3553] hover:bg-[#F5EFE6] cursor-pointer"
+                              aria-label="Decrease guests"
+                            >
+                              <Minus className="w-4 h-4" />
                             </button>
-                          );
-                        })}
-                    </div>
+                            <span className="min-w-[72px] text-center text-lg font-extrabold text-[#0B3553]">
+                              {guestCount} Pax
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setGuestsChosen(true);
+                                setGuestCount((c) => Math.min(selectedPackage.maxPax + MAX_ADDITIONAL_HEADS, c + 1));
+                              }}
+                              className="w-10 h-10 rounded-xl bg-[#0B3553] text-white flex items-center justify-center hover:bg-[#16486B] cursor-pointer"
+                              aria-label="Increase guests"
+                            >
+                              <Plus className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {selectedBookingType === 'resort' && (
+                          <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+                            {[
+                              { label: '4–8 Family', pax: 8 },
+                              { label: '10–15 Barkada', pax: 15 },
+                              { label: '16–20 Group', pax: 20 },
+                              { label: '21–30 Whole Resort', pax: 30 }
+                            ].map((preset) => (
+                              <button
+                                key={preset.label}
+                                type="button"
+                                onClick={() => {
+                                  setGuestCount(preset.pax);
+                                  setGuestsChosen(true);
+                                }}
+                                className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                                  guestsChosen && guestCount === preset.pax
+                                    ? 'bg-[#0B3553] text-white border-[#0B3553]'
+                                    : 'bg-[#FAF8F5] text-[#0B3553] border-[#E6DBC8] hover:bg-[#F5EFE6]'
+                                }`}
+                              >
+                                {preset.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </>
                   )}
 
                   {/* CALENDAR CARD */}
@@ -1482,16 +1424,26 @@ export default function App() {
                     </div>
                   </div>
 
+                  {checkInDateKey && !priceBreakdown.available && (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-wrap items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span className="flex-1 min-w-[180px]">
+                        {formatReadableDate(checkInDateKey)} is not free for{' '}
+                        {selectedBookingType === 'events' ? 'an event' : 'this schedule'}. Please choose another date.
+                      </span>
+                    </div>
+                  )}
+
                   <div className="flex justify-end">
                     <button
                       type="button"
-                      disabled={!stayPicked}
+                      disabled={!(stayPicked && occasionChosen)}
                       onClick={() => setWizardStep(2)}
                       className={`px-6 py-3.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 ${
-                        stayPicked ? 'bg-[#0B3553] hover:bg-[#16486B] text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                        stayPicked && occasionChosen ? 'bg-[#0B3553] hover:bg-[#16486B] text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
                       }`}
                     >
-                      {stayPicked ? 'Continue to Occasion & Guests' : 'Pick a Date & Schedule'}
+                      {!occasionChosen ? 'Choose Your Visit' : !stayPicked ? 'Pick a Date & Schedule' : 'Continue to Room & Extras'}
                       <ArrowRight className="w-4 h-4" />
                     </button>
                   </div>
@@ -1499,7 +1451,7 @@ export default function App() {
               )}
 
               {/* --- STEP 3: ROOM SELECTION/UPGRADE (+1K/NIGHT, NO DOWNGRADE) & EXTRAS --- */}
-              {wizardStep === 3 && (
+              {wizardStep === 2 && (
                 <div className="space-y-6 animate-step-enter">
                   {selectedPackage.isEvent ? (
                     <div className="bg-white rounded-2xl border border-[#E6DBC8] p-5 space-y-3">
@@ -1694,7 +1646,7 @@ export default function App() {
                   <div className="flex justify-start">
                     <button
                       type="button"
-                      onClick={() => setWizardStep(2)}
+                      onClick={() => setWizardStep(1)}
                       className="px-4 py-2.5 rounded-xl bg-white border border-[#E6DBC8] text-xs font-bold text-[#0B3553] flex items-center gap-1.5 cursor-pointer"
                     >
                       <ArrowLeft className="w-4 h-4" />
@@ -1845,7 +1797,7 @@ export default function App() {
                     : !priceBreakdown.available
                     ? 'Pick Available Dates First'
                     : !readyToHold
-                    ? 'Finish Steps 1–3 First'
+                    ? 'Finish Steps 1–2 First'
                     : selectedPackage.isEvent
                     ? 'Request Event Quotation'
                     : 'Hold Dates for 24 Hours'}
