@@ -69,8 +69,9 @@ test('package details add up across months; hand-entered bookings are counted ap
   );
 });
 
-test('bars', () => {
-  assert.deepEqual(bars([hand('2025-07', { revenue: 9 })]), [{ month: '2025-07', label: 'Jul', yearLabel: '2025', revenue: 9, hand: true }]);
+test('bars carry the four card figures per month; net uses POS only (extra rooms are inside revenue)', () => {
+  assert.deepEqual(bars([hand('2025-07', { revenue: 9, expenses: 4 })]), [{ month: '2025-07', label: 'Jul', yearLabel: '2025', revenue: 9, addons: null, expenses: 4, net: 5, hand: true }]);
+  assert.deepEqual(bars([sys('2025-08', { revenue: 1000, upgrades: 300, pos: 50, expenses: 1200 })]), [{ month: '2025-08', label: 'Aug', yearLabel: '2025', revenue: 1000, addons: 350, expenses: 1200, net: -150, hand: false }]);
 });
 
 test('reportHeading is safe before load and covers every view', async () => {

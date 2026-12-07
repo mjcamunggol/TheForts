@@ -68,6 +68,9 @@ export const bars = (months) => months.map((m) => ({
   label: SHORT[Number(m.month.slice(5, 7)) - 1],
   yearLabel: m.month.slice(0, 4),
   revenue: m.revenue,
+  addons: m.upgrades === null || m.upgrades === undefined ? null : m.upgrades + (m.pos ?? 0), // same as the add-ons card
+  expenses: m.expenses ?? 0,
+  net: m.revenue + (m.pos ?? 0) - (m.expenses ?? 0), // same as the net profit card: extra rooms are already in revenue
   hand: m.source === 'hand',
 }));
 

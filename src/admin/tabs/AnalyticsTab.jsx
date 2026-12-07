@@ -54,6 +54,15 @@ async function csvPage(cursor) {
   }
 }
 
+// One color per figure: each stat card shows its color as the key for the matching bar in the monthly chart.
+const SERIES = [
+  { key: 'revenue', name: 'Revenue', color: '#0B3553' },
+  { key: 'addons', name: 'Extra rooms & POS add-ons', color: '#3B8FD0' },
+  { key: 'expenses', name: 'Expenses', color: '#BE123C' },
+  { key: 'net', name: 'Net profit', color: '#B08D4F' },
+];
+const Key = ({ color }) => <span aria-hidden="true" className="inline-block w-2.5 h-2.5 rounded-[3px] mr-1.5 align-[-1px]" style={{ background: color }} />;
+
 export default function AnalyticsTab({ session, onSignedOut, flash }) {
   const can = (p) => session.permissions.includes(p);
   const canExpense = can('expenses.manage') && can('expenses.view');
@@ -117,7 +126,11 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
   const mixed = handList.length > 0 && !sum.allHand;
   const handName = handList.length ? spanName(handList) : '';
   const sysName = mixed ? spanName(shown.filter((m) => m.source !== 'hand').map((m) => m.month)) : '';
-  const maxBar = Math.max(1, ...barList.map((b) => b.revenue));
+  // One scale for all four bars; net profit can dip below zero, so the baseline moves up when it does.
+  const top = Math.max(1, ...barList.flatMap((b) => SERIES.map((x) => b[x.key] ?? 0)));
+  const low = Math.min(0, ...barList.map((b) => b.net));
+  const span = top - low;
+  const zero = (-low / span) * 100;
   const long = barList.length > 12;
   const heading = reportHeading(view, selected?.month, barList.map((b) => b.month));
   const period = periodName(view, selected?.month); // the breakdowns follow the clicked month, else the picked year or range
@@ -319,7 +332,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
             {/* KPI Summary Grid */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="bg-white rounded-2xl border border-[#E6DBC8] p-5">
-                <span className="text-xs font-semibold text-slate-500">Gross Confirmed Revenue</span>
+                <span className="text-xs font-semibold text-slate-500"><Key color={SERIES[0].color} />Gross Confirmed Revenue</span>
                 <p className="text-2xl font-brand-serif font-extrabold text-[#0B3553] mt-1">
                   {formatPHP(sum.revenue)}
                 </p>
@@ -330,9 +343,9 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
 
               <div className="bg-white rounded-2xl border border-[#E6DBC8] p-5">
                 <span className="text-xs font-semibold text-slate-500">
-                  Extra Rooms &amp; POS Add-Ons
+                  <Key color={SERIES[1].color} />Extra Rooms &amp; POS Add-Ons
                 </span>
-                <p className="text-2xl font-brand-serif font-extrabold text-[#1D5B8C] mt-1">
+                <p className="text-2xl font-brand-serif font-extrabold text-[#3B8FD0] mt-1">
                   {sum.upgradesAndPos === null ? '—' : formatPHP(sum.upgradesAndPos)}
                 </p>
                 <span className="text-[11px] text-slate-500">
@@ -344,7 +357,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
 
               <div className="bg-white rounded-2xl border border-[#E6DBC8] p-5">
                 <span className="text-xs font-semibold text-slate-500">
-                  Logged Resort Expenses
+                  <Key color={SERIES[2].color} />Logged Resort Expenses
                 </span>
                 <p className="text-2xl font-brand-serif font-extrabold text-rose-700 mt-1">
                   {formatPHP(sum.expenses)}
@@ -355,7 +368,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
               </div>
 
               <div className="bg-[#0B3553] text-white rounded-2xl border-2 border-[#C8AD7F] p-5">
-                <span className="text-xs font-semibold text-[#E6DBC8]">True Net Profit</span>
+                <span className="text-xs font-semibold text-[#E6DBC8]"><Key color={SERIES[3].color} />True Net Profit</span>
                 <p className="text-2xl font-brand-serif font-extrabold text-white mt-1">
                   {formatPHP(sum.net)}
                 </p>
@@ -372,12 +385,12 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
               </h3>
               <div
                 style={{ gridTemplateColumns: `repeat(${Math.max(1, barList.length)}, minmax(0, 1fr))` }}
-                className="grid gap-2 items-end h-44 pt-6 border-b border-slate-100 pb-2"
+                className="grid gap-0.5 sm:gap-2 h-56 pt-2 border-b border-slate-100 pb-2"
               >
                 {barList.map((bar) => {
-                  const pct = Math.max(4, Math.round((bar.revenue / maxBar) * 100));
                   const on = bar.month === selMonth;
-                  const tip = `${fullMonth(bar.month)}: ${formatPHP(bar.revenue)}${bar.hand ? ' (entered by hand)' : ''} · click to see this month`;
+                  const figures = SERIES.map((x) => `${x.name} ${bar[x.key] === null ? 'not recorded' : formatPHP(bar[x.key])}`).join(' · ');
+                  const tip = `${fullMonth(bar.month)}${bar.hand ? ' (entered by hand)' : ''}: ${figures} · click to see this month`;
                   return (
                     <button
                       type="button"
@@ -386,18 +399,26 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                       aria-label={tip}
                       title={tip}
                       onClick={() => setSelMonth(on ? null : bar.month)}
-                      className={`flex flex-col items-center gap-1.5 h-full justify-end p-0 border-0 bg-transparent cursor-pointer ${selMonth && !on ? 'opacity-35' : ''}`}
+                      className={`flex flex-col items-stretch gap-1.5 h-full min-w-0 p-0 border-0 rounded-lg cursor-pointer ${on ? 'bg-[#FAF8F5]' : 'bg-transparent'} ${selMonth && !on ? 'opacity-35' : ''}`}
                     >
-                      <span className="text-[10px] font-bold text-slate-500 hidden sm:block">
-                        {bar.revenue > 0 ? `₱${Math.round(bar.revenue / 1000)}k` : ''}
-                      </span>
-                      <div
-                        style={{ height: `${pct}%` }}
-                        className={`w-full max-w-[34px] rounded-t-lg transition-all ${
-                          on ? 'bg-[#C8AD7F]' : bar.revenue > 0 ? 'bg-[#0B3553]' : 'bg-slate-100'
-                        }`}
-                      />
-                      <span className="text-[11px] font-bold text-slate-600">
+                      <div className="relative flex-1 flex justify-center gap-px sm:gap-[2px] sm:px-0.5">
+                        {low < 0 && <div aria-hidden="true" className="absolute inset-x-0 border-t border-slate-300" style={{ bottom: `${zero}%` }} />}
+                        {SERIES.map((x) => {
+                          const val = bar[x.key] ?? 0;
+                          const h = (Math.abs(val) / span) * 100;
+                          return (
+                            <div key={x.key} className="relative h-full flex-1 max-w-[14px]">
+                              {val !== 0 && (
+                                <div
+                                  className={`absolute inset-x-0 ${val > 0 ? 'rounded-t-[4px]' : 'rounded-b-[4px]'}`}
+                                  style={{ background: x.color, height: `max(2px, ${h}%)`, ...(val > 0 ? { bottom: `${zero}%` } : { top: `${100 - zero}%` }) }}
+                                />
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <span className="text-[10px] sm:text-[11px] font-bold text-slate-600 text-center">
                         {bar.label}{long && ` '${bar.yearLabel.slice(2)}`}
                       </span>
                     </button>
@@ -417,7 +438,7 @@ export default function AnalyticsTab({ session, onSignedOut, flash }) {
                 </div>
               )}
               {!selected && barList.length > 0 && (
-                <p className="mt-2.5 text-[11px] text-slate-500">Click a bar to see that month’s report.</p>
+                <p className="mt-2.5 text-[11px] text-slate-500">Bar colors match the cards above. Point at a month for its figures; click it to see that month’s report.</p>
               )}
             </div>
 
