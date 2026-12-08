@@ -5,6 +5,27 @@ import { api } from '../api/client.js';
 import { getLocalFallbackAnswer } from '../utils/chatbotUtils.js';
 import { fillPrices } from '../../functions/lib/priceText.js';
 
+const URL_SPLIT_RE = /(https?:\/\/[^\s<>()]+?)(?=[.,;!?]?(?:\s|[<>()]|$))/g;
+
+function renderLinkedText(text, isUser) {
+  if (typeof text !== 'string') return text;
+  return text.split(URL_SPLIT_RE).map((part, i) =>
+    /^https?:\/\//.test(part) ? (
+      <a
+        key={i}
+        href={part}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`underline break-all font-semibold ${isUser ? 'text-[#F5EFE6]' : 'text-[#1D5B8C] hover:text-[#0B3553]'}`}
+      >
+        {part}
+      </a>
+    ) : (
+      part
+    )
+  );
+}
+
 export default function FortsAIChatbot({ prices } = {}) {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
@@ -106,7 +127,7 @@ export default function FortsAIChatbot({ prices } = {}) {
                       : 'bg-white text-slate-800 border border-[#E6DBC8] rounded-bl-xs shadow-2xs'
                   }`}
                 >
-                  {shown(msg)}
+                  {renderLinkedText(shown(msg), msg.role === 'user')}
                 </div>
               </div>
             ))}

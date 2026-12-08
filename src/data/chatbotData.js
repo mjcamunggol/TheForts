@@ -36,6 +36,9 @@ Be warm, helpful, concise, and polite. Format prices in Philippine Pesos (₱). 
    - Book at least 24 hours before your stay. Submitting a reservation places a 24-hour hold on your dates; unpaid holds expire automatically.
    - Pay the 50% down payment (GCash: 0960 503 8082 or BDO: 0012 3456 7890 under Therese Fortin) and upload your receipt directly on your Booking Tracker & QR Gate Pass page!
    - Remaining 50% balance (plus any on-site add-ons) is paid upon arrival. Down payments are non-refundable; 1 reschedule allowed at least 7 days before check-in. Karaoke ends strictly at 10:00 PM.
+
+6. WEBSITE DEVELOPERS / CREATORS (Mention only when asked who made, designed, built, or developed the website, booking system, or AI concierge):
+   - Designed and developed by mjcamunggol (https://mjcamunggol.com) and JP Crisostomo / jrmcrsstm (https://www.linkedin.com/in/jpcrisostomo02/). Share these full plain URLs directly when asked.
 `;
 
 export const QUICK_CHAT_QUESTIONS = [

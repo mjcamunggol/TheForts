@@ -56,6 +56,17 @@ function buildFallbackAnswer(userText) {
   ) {
     return `Booking & House Policies:\n• Booking places a 24-hour hold: pay the 50% down payment and upload the receipt on your Digital Gate Pass page; the remaining 50% (plus on-site add-ons) is paid on arrival.\n• Down payments are non-refundable; 1 reschedule allowed at least 7 days before check-in.\n• Karaoke ends strictly at 10:00 PM, no smoking inside AC rooms, and zero corkage on food!`;
   }
+  if (
+    q.includes('who made') ||
+    q.includes('who built') ||
+    q.includes('who created') ||
+    q.includes('who designed') ||
+    q.includes('developer') ||
+    q.includes('designer') ||
+    q.includes('creator')
+  ) {
+    return `This website was designed and developed by:\n• mjcamunggol — https://mjcamunggol.com\n• JP Crisostomo (jrmcrsstm) — https://www.linkedin.com/in/jpcrisostomo02/`;
+  }
 
   return `Hi! Welcome to The Forts Riverside Private Resort in Bustos, Bulacan. We offer Exclusive Resort Bookings (Day Tour, Night Tour & 22-Hr Stays from ₱4,500–₱16,499; add extra rooms from {roomFrom}/night) and Event Venue Rentals (31–100 pax). How can I help plan your visit?`;
 }

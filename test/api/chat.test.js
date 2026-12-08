@@ -200,6 +200,15 @@ test('supports GEMINI_MODEL and CF_AI_MODEL env overrides and backup Workers AI 
   assert.deepEqual(cfTried, ['@cf/custom/retired', '@cf/meta/llama-3.3-70b-instruct-fp8-fast']);
 });
 
+test('system prompt includes website developer credits and links', async () => {
+  net = stubFetch(async () => okReply('ok'));
+  const res = await send(bookingEnv(createTestDb(), { GEMINI_API_KEY: 'k' }), '9.9.9.9');
+  assert.equal(res.status, 200);
+  const prompt = JSON.parse(net.calls[0].init.body).system_instruction;
+  assert.ok(prompt.includes('https://mjcamunggol.com'));
+  assert.ok(prompt.includes('https://www.linkedin.com/in/jpcrisostomo02/'));
+});
+
 test('system prompt states the stored gas and extra-hour rates and respects promo master switch', async () => {
   net = stubFetch(async () => okReply('ok'));
   const db = createTestDb();
