@@ -256,7 +256,7 @@ export default function GuestTrackerPage() {
         {booking && (
           <div className="space-y-6 animate-step-enter">
             {/* QR GATE PASS + STATUS CARD */}
-            <div className="bg-white rounded-3xl border border-[#E6DBC8] overflow-hidden shadow-xs">
+            <div id="tracker-modal" className="bg-white rounded-3xl border border-[#E6DBC8] overflow-hidden shadow-xs">
               <div className="p-6 bg-[#0B3553] text-white flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="text-[11px] uppercase tracking-widest text-[#C8AD7F] font-bold">
@@ -276,6 +276,22 @@ export default function GuestTrackerPage() {
                   }`}
                 >
                   {booking.status}
+                </span>
+                <span
+                  id="tracker-status-badge"
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold uppercase ${
+                    booking.has_receipt && booking.waiver_signed_at
+                      ? 'bg-emerald-400 text-[#0B3553]'
+                      : booking.has_receipt
+                      ? 'bg-amber-300 text-[#0B3553]'
+                      : 'bg-white/15 text-white border border-white/25'
+                  }`}
+                >
+                  {booking.has_receipt && booking.waiver_signed_at
+                    ? 'Gate Pass Ready'
+                    : booking.has_receipt
+                    ? 'Receipt Attached'
+                    : 'Awaiting 50% Deposit'}
                 </span>
               </div>
 
@@ -358,6 +374,13 @@ export default function GuestTrackerPage() {
                 </div>
               </div>
             </div>
+
+            {booking.has_receipt && booking.waiver_signed_at && (
+              <div id="gate-pass-ready-banner" className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-bold flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 shrink-0" />
+                Your deposit receipt and digital waiver are complete. Gate Pass Ready.
+              </div>
+            )}
 
             {/* ZERO-FEE PAYMENT RECEIPT UPLOADER */}
             {booking.status === 'Reserved' && booking.category !== 'events' && (

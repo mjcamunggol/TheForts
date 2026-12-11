@@ -9,12 +9,11 @@ All changed and newly added files for **The Forts Riverside Private Resort** hav
 - **`/portal`** *(Hidden • Password-Protected)* — Owner Website Builder (Live CMS), Promo Code Master & Individual ON/OFF Switches, Reservations Manager & Monthly/Yearly Financial Analytics (CSV + Printable PDF)
 
 ## v2 backend (local)
-Copy `.dev.vars.example` to `.dev.vars` (gitignored) and set `GATEPASS_KEY`. With `ENVIRONMENT=local` and no `GMAIL_*` credentials, emails are only logged as `[mailer:local]`.
+Copy `.dev.vars.example` to `.dev.vars` (gitignored) and set `GATEPASS_KEY`. The local dev command starts both Vite and the Pages Functions runtime, overrides Workers AI so no Cloudflare API token is needed, and sets `ENVIRONMENT=local`. Chat uses `GEMINI_API_KEY` when set and otherwise falls back to built-in answers. Without `GMAIL_*` credentials, emails are only logged as `[mailer:local]`.
 ```bash
 npm ci
 npx wrangler d1 migrations apply theforts-db --local
-npm run build
-npx wrangler pages dev dist            # http://localhost:8788
+npm run dev                            # http://localhost:5173
 node scripts/smoke-booking.mjs         # in a second terminal; leaves a PENDING booking in the local DB
 ```
 **Which local D1 does `pages dev` serve?** Verified on wrangler 4.170: with `preview_database_id = "REPLACE_IN_PLAN_2"` set, plain `wrangler d1 migrations apply theforts-db --local` and plain `wrangler pages dev dist` both use the same local DB (`.wrangler/state`), so the commands above work as written, no `--d1 DB=...` override needed. If Task 15 changes `preview_database_id`, re-verify. To use a throwaway DB, add the same `--persist-to .wrangler/smoke-state` to the migrate and `pages dev` commands.
