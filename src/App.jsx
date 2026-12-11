@@ -1453,7 +1453,10 @@ export default function App() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
             {/* LEFT 7 COLUMNS: STEP CANVAS */}
             <div className="lg:col-span-7 space-y-6">
-              <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+              <div
+                id="booking-stepper"
+                className="flex flex-wrap items-center gap-3 text-xs font-semibold scroll-mt-24 sm:scroll-mt-20"
+              >
                 {[1, 2].map((step) => (
                   <Fragment key={step}>
                     {step === 2 && <span className="font-mono text-[#9E7D4E]">→</span>}
@@ -1916,7 +1919,14 @@ export default function App() {
                         <button
                           type="button"
                           disabled={!(stayPicked && occasionChosen)}
-                          onClick={() => setWizardStep(2)}
+                          onClick={() => {
+                            setWizardStep(2);
+                            window.requestAnimationFrame(() =>
+                              document
+                                .getElementById('booking-stepper')
+                                ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                            );
+                          }}
                           className={`inline-flex items-center gap-2 px-6 py-3 rounded-full text-xs font-semibold transition-all shadow-sm ${
                             stayPicked && occasionChosen
                               ? 'bg-[#102E46] text-[#FAF7F2] hover:bg-[#153B59] cursor-pointer'
