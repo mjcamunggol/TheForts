@@ -1,10 +1,15 @@
-import { test } from 'node:test';
+import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { onRequestGet as bookingsCsv } from '../../functions/api/exports/bookings.csv.js';
 import { onRequestGet as backup } from '../../functions/api/exports/backup.json.js';
 import { createTestDb } from '../helpers/d1.js';
 import { call, seedUser, sessionFor, cookieOf, staffCookie } from '../helpers/api.js';
-import { bookingEnv, seedBooking } from '../helpers/booking.js';
+import { bookingEnv, seedBooking, fixedClock } from '../helpers/booking.js';
+
+// seedBooking books 2026-12-10; freeze "today" before it so the fixture never falls out of the booking window.
+let restore;
+beforeEach(() => { restore = fixedClock('2026-12-04T02:00:00.000Z'); });
+afterEach(() => restore());
 
 async function setup() {
   const db = createTestDb();

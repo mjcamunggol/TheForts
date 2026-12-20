@@ -46,7 +46,7 @@ test('upstream error text is not leaked', async () => {
 test('thrown error text is not leaked', async () => {
   net = stubFetch(async () => { throw new Error('secret boom'); });
   const res = await send(bookingEnv(createTestDb(), { GEMINI_API_KEY: 'k' }));
-  assert.equal(res.status, 500);
+  assert.equal(res.status, 502);
   assert.ok(!JSON.stringify(await res.json()).includes('secret boom'));
 });
 
@@ -225,4 +225,64 @@ test('system prompt states the stored gas and extra-hour rates and respects prom
   for (const s of ['LPG / Cooking Fee: ₱450 per night', 'Extended Stay: ₱600 per hour']) assert.ok(prompt.includes(s), s);
   assert.ok(!prompt.includes('CURRENTLY ACTIVE PROMO CODES'), 'promos omitted when master switch is off');
   assert.ok(!/\{(roomFrom|gasFee|extendedRate)\}/.test(prompt));
+});
+
+test('any non-auth Gemini failure steps to the next model (500, strict 400, empty reply)', async () => {
+  const tried = [];
+  net = stubFetch(async (_url, init) => {
+    const body = JSON.parse(init.body);
+    tried.push({ model: body.model, thinking: Boolean(body.generation_config) });
+    if (body.model === 'gemini-4-hydrogen') return Response.json({ error: { code: 'internal' } }, { status: 500 });
+    if (body.model === 'gemini-3.5-flash-lite' && body.generation_config) {
+      return Response.json({ error: { code: 'invalid_argument', message: 'thinking_level not supported' } }, { status: 400 });
+    }
+    if (body.model === 'gemini-3.5-flash-lite') return okReply('   ');
+    return okReply('next model reply');
+  });
+  const res = await send(bookingEnv(createTestDb(), { GEMINI_API_KEY: 'k' }), '9.9.9.1');
+  assert.deepEqual(await res.json(), { status: 'success', reply: 'next model reply' });
+  assert.deepEqual(tried, [
+    { model: 'gemini-4-hydrogen', thinking: true },
+    { model: 'gemini-3.5-flash-lite', thinking: true },
+    { model: 'gemini-3.5-flash-lite', thinking: false },
+    { model: 'gemini-flash-latest', thinking: false },
+  ]);
+});
+
+test('a rejected conversation chain is retried with the full history', async () => {
+  const bodies = [];
+  net = stubFetch(async (_url, init) => {
+    const body = JSON.parse(init.body);
+    bodies.push(body);
+    if (body.previous_interaction_id) return Response.json({ error: { code: 'invalid_argument' } }, { status: 400 });
+    return okReply('fresh reply', 'int_new');
+  });
+  const res = await call(chat, {
+    path: '/api/public/chat',
+    body: {
+      messages: [{ role: 'user', text: 'hi' }, { role: 'assistant', text: 'hello' }, { role: 'user', text: 'rates?' }],
+      previousInteractionId: 'int_old',
+    },
+    env: bookingEnv(createTestDb(), { GEMINI_API_KEY: 'k', GEMINI_MODEL: 'gemini-future-2' }),
+    ip: '9.9.9.2',
+  });
+  assert.deepEqual(await res.json(), { status: 'success', reply: 'fresh reply', interactionId: 'int_new' });
+  const retry = bodies.find((b) => !b.previous_interaction_id);
+  assert.equal(retry.model, 'gemini-future-2');
+  assert.equal(retry.input.length, 3);
+});
+
+test('a bad key skips the other Gemini models and uses Workers AI', async () => {
+  net = stubFetch(async () => Response.json({ error: { status: 'PERMISSION_DENIED' } }, { status: 403 }));
+  const AI = { run: async () => ({ result: { response: 'workers reply' } }) };
+  const res = await send(bookingEnv(createTestDb(), { GEMINI_API_KEY: 'k', AI }), '9.9.9.3');
+  assert.deepEqual(await res.json(), { status: 'success', reply: 'workers reply' });
+  assert.equal(net.calls.length, 1);
+});
+
+test('GEMINI_API_REVISION overrides the pinned API revision header', async () => {
+  net = stubFetch(async () => okReply('ok'));
+  await send(bookingEnv(createTestDb(), { GEMINI_API_KEY: 'k', GEMINI_API_REVISION: '2027-01-01' }), '9.9.9.4');
+  const headers = net.calls[0].init.headers;
+  assert.equal(headers['Api-Revision'], '2027-01-01');
 });

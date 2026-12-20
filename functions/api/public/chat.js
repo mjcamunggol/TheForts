@@ -19,10 +19,42 @@ const DEFAULT_CF_AI_MODELS = [
   '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
   '@cf/meta/llama-3.1-8b-instruct-fp8',
 ];
-// 404 = model retired; 429/503 = quota or temporary demand spike -> step to next model automatically.
-const RETRYABLE_STATUSES = new Set([404, 429, 503]);
+// Any failure moves on to the next model (retired 404, renamed or newly strict 400, quota 429, 5xx, timeout),
+// except a bad key (401/403) or a region block: every Gemini model would fail the same way, so those go
+// straight to the Workers AI fallback. New models therefore need no code change, only GEMINI_MODEL if wanted.
+const STOP_GEMINI_STATUSES = new Set([401, 403]);
+const DEFAULT_API_REVISION = '2026-05-20';
+const ATTEMPT_TIMEOUT_MS = 7000; // one slow model must not stall the whole chain
+const GEMINI_BUDGET_MS = 12000; // after this, skip the remaining Gemini models and use Workers AI
 const PINNED_LOW_THINKING = new Set(['gemini-4-hydrogen', 'gemini-3.5-flash-lite']);
 const INTERACTION_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+
+const isRegionBlock = (data) => {
+  const err = Array.isArray(data) ? data[0]?.error : data?.error;
+  return /location|region|country/i.test(`${err?.message || ''} ${err?.status || ''}`);
+};
+
+// Interactions API steps first; older generateContent-style shapes kept so a response format change
+// degrades to the next model instead of a blank reply.
+const replyText = (data) => {
+  const fromSteps = (Array.isArray(data?.steps) ? data.steps : [])
+    .filter((step) => step?.type === 'model_output')
+    .flatMap((step) => (Array.isArray(step.content) ? step.content : []))
+    .filter((part) => part?.type === 'text' && typeof part.text === 'string')
+    .map((part) => part.text)
+    .join('');
+  if (fromSteps.trim()) return fromSteps;
+  const fromOutputs = (Array.isArray(data?.outputs) ? data.outputs : [])
+    .filter((o) => typeof o?.text === 'string')
+    .map((o) => o.text)
+    .join('');
+  if (fromOutputs.trim()) return fromOutputs;
+  const parts = data?.candidates?.[0]?.content?.parts;
+  return (Array.isArray(parts) ? parts : [])
+    .filter((part) => typeof part?.text === 'string' && !part.thought)
+    .map((part) => part.text)
+    .join('');
+};
 
 const uniqueModels = (override, defaults) => [
   ...new Set([
@@ -116,48 +148,69 @@ export async function onRequestPost({ request, env }) {
 
     if (apiKey) {
       const geminiModels = uniqueModels(env.GEMINI_MODEL, DEFAULT_GEMINI_MODELS);
-      let res;
-      let data = null;
-      for (const model of geminiModels) {
-        const body = {
+      const revision = (env.GEMINI_API_REVISION || '').trim() || DEFAULT_API_REVISION;
+      const started = Date.now();
+      let lastStatus = 0;
+      let lastData = null;
+
+      const attempt = async (body) => {
+        try {
+          const res = await fetch(INTERACTIONS_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey, 'Api-Revision': revision },
+            body: JSON.stringify(body),
+            signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
+          });
+          const data = await res.json().catch(() => null);
+          return { res, data };
+        } catch (err) {
+          // Timeout: try the next model. Network failure: Gemini is unreachable, go to Workers AI.
+          const timedOut = err?.name === 'TimeoutError' || err?.name === 'AbortError';
+          return { res: null, data: null, unreachable: !timedOut };
+        }
+      };
+
+      gemini: for (const model of geminiModels) {
+        if (Date.now() - started > GEMINI_BUDGET_MS) break;
+        const base = {
           model,
           system_instruction: systemInstruction,
-          ...(PINNED_LOW_THINKING.has(model) ? { generation_config: { thinking_level: 'low' } } : {}),
           input: useChain ? [steps.at(-1)] : steps,
           ...(useChain ? { previous_interaction_id: prevId } : {}),
         };
-        res = await fetch(INTERACTIONS_URL, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': apiKey,
-            'Api-Revision': '2026-05-20',
-          },
-          body: JSON.stringify(body),
-        });
-        data = await res.json().catch(() => null);
-        if (res.ok || !RETRYABLE_STATUSES.has(res.status)) break;
+        // Variants for one model: as configured, then without the thinking setting (a newer model may
+        // reject it), then without the conversation chain (an id from another model may not carry over).
+        const variants = [
+          PINNED_LOW_THINKING.has(model) ? { ...base, generation_config: { thinking_level: 'low' } } : base,
+        ];
+        if (PINNED_LOW_THINKING.has(model)) variants.push(base);
+        if (useChain) variants.push({ model, system_instruction: systemInstruction, input: steps });
+
+        for (const body of variants) {
+          const { res, data, unreachable } = await attempt(body);
+          if (unreachable) break gemini;
+          lastStatus = res?.status || 0;
+          lastData = data;
+          if (res?.ok) {
+            const reply = replyText(data);
+            if (reply.trim()) {
+              return Response.json({
+                status: 'success',
+                reply,
+                ...(typeof data?.id === 'string' && data.id ? { interactionId: data.id } : {}),
+              });
+            }
+            continue; // empty answer (only thoughts): try the next variant or model
+          }
+          if (STOP_GEMINI_STATUSES.has(lastStatus) || isRegionBlock(data)) break gemini;
+          if (lastStatus !== 400) break; // only a 400 is worth retrying the same model differently
+        }
       }
 
-      if (res.ok) {
-        const reply = (Array.isArray(data?.steps) ? data.steps : [])
-          .filter((step) => step?.type === 'model_output')
-          .flatMap((step) => (Array.isArray(step.content) ? step.content : []))
-          .filter((part) => part?.type === 'text' && typeof part.text === 'string')
-          .map((part) => part.text)
-          .join('');
-
-        return Response.json({
-          status: 'success',
-          reply,
-          ...(typeof data?.id === 'string' && data.id ? { interactionId: data.id } : {}),
-        });
-      }
-
-      const errInfo = Array.isArray(data) ? data[0]?.error : data?.error;
+      const errInfo = Array.isArray(lastData) ? lastData[0]?.error : lastData?.error;
       console.error(
         '[chat] Gemini API error:',
-        res.status,
+        lastStatus || 'NO_RESPONSE',
         errInfo?.status || errInfo?.code || 'UPSTREAM_ERROR',
         errInfo?.details?.[0]?.reason || ''
       );
@@ -180,7 +233,9 @@ export async function onRequestPost({ request, env }) {
           const rawText =
             typeof aiRes?.response === 'string'
               ? aiRes.response
-              : aiRes?.choices?.[0]?.message?.content || '';
+              : typeof aiRes?.result?.response === 'string'
+              ? aiRes.result.response
+              : aiRes?.choices?.[0]?.message?.content || aiRes?.output_text || '';
           const cfReply = String(rawText).trim();
           if (cfReply) {
             return Response.json({ status: 'success', reply: cfReply });

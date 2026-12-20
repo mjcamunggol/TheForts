@@ -67,7 +67,7 @@ export default function FortsAIChatbot({ prices } = {}) {
 
     try {
       try {
-        const { ok, data: proxyJson } = await api('/public/chat', { method: 'POST', timeoutMs: 9000, body: {
+        const { ok, data: proxyJson } = await api('/public/chat', { method: 'POST', timeoutMs: 20000, body: {
           messages: updatedMessages.map((m) => ({ ...m, text: shown(m) })),
           ...(interactionId ? { previousInteractionId: interactionId } : {})
         } });

@@ -60,7 +60,7 @@ export function readSheetRecords(text, file) {
   const records = data.map((r) => ({
     file,
     line: r.line,
-    cells: Object.fromEntries(SHEET_COLUMNS.map((c, i) => [c, index[i] >= 0 ? String(r[index[i]] ?? '').trim() : ''])),
+    cells: Object.fromEntries(SHEET_COLUMNS.map((c, i) => [c, index[i] >= 0 ? String(r[index[i]] ?? '').replace(/\r\n?/g, '\n').trim() : ''])),
   }));
   return { records, warnings };
 }
