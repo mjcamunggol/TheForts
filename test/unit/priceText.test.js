@@ -33,7 +33,7 @@ test("filled copy equals today's text", () => {
   assert.ok(!JSON.stringify(DEFAULT_ANNOUNCEMENT_BANNER).includes('₱'), 'banner default uses the token');
   has(JSON.stringify(FAQS_DATA), 'Extra Single Mattress (+₱150/night), Extra Double Mattress (+₱200/night)');
   has(JSON.stringify(STAYCATION_POLICIES_PDF), '₱100/head (Day Tour) or ₱150/head per night');
-  has(RESORT_SYSTEM_PROMPT, 'Day Tour excess is ₱100/head; Night Tour & 22-Hr Overnight excess is ₱150/head per night');
+  has(RESORT_SYSTEM_PROMPT, 'Day Tour excess is ₱100/head; Night Tour & Overnight Stay excess is ₱150/head per night');
   has(RESORT_SYSTEM_PROMPT, 'Extra Single Mattress: ₱150 per night | Extra Double Mattress: ₱200 per night');
   has(getLocalFallbackAnswer('mattress'), 'Extra Guest: ₱100/head (Day Tour) | ₱150/head/night');
   has(getLocalFallbackAnswer('mattress'), 'Extra Single Mattress: ₱150/night | Extra Double Mattress: ₱200/night');
@@ -66,10 +66,10 @@ test("filled upgrade, gas and extra-hour copy equals today's text", () => {
   has(JSON.stringify(AMENITIES_GALLERY), 'Optional LPG (+₱400/night)');
   has(JSON.stringify(AMENITIES_GALLERY), 'Optional LPG Add-On (+₱400/night)');
   has(JSON.stringify(AMENITIES_GALLERY), 'optional +₱400/night LPG cooking use');
-  has(JSON.stringify(PACKAGES_DATA), 'Includes 1 Family Room w/ Private CR (Add more rooms from ₱1,000/night)');
+  has(JSON.stringify(PACKAGES_DATA), 'Includes The Vista (2 double beds, private CR). Add more rooms from ₱1,000/night');
   has(RESORT_SYSTEM_PROMPT, 'priced per room per night (from ₱1,000/night)');
   has(RESORT_SYSTEM_PROMPT, '8 Hours (9AM–5PM), 12 Hours (9AM–9PM), 22 Hours (9AM–7AM next day)');
-  has(RESORT_SYSTEM_PROMPT, 'Promo Codes in Step 2 (Room & Extras)');
+  has(RESORT_SYSTEM_PROMPT, 'under "Have a promo code?" in the Rate Breakdown');
   has(RESORT_SYSTEM_PROMPT, 'Includes The Vista');
   assert.ok(!/tier up|no overnight sleeping|6 Hours/i.test(RESORT_SYSTEM_PROMPT), 'no stale prompt text');
   has(RESORT_SYSTEM_PROMPT, 'LPG / Cooking Fee: ₱400 per night');
@@ -77,7 +77,7 @@ test("filled upgrade, gas and extra-hour copy equals today's text", () => {
   has(getLocalFallbackAnswer('room upgrade'), 'priced per room per night (from ₱1,000/night)');
   has(getLocalFallbackAnswer('mattress'), 'Extra Room: from ₱1,000/night');
   has(getLocalFallbackAnswer('event'), '22 Hours (9:00 AM – 7:00 AM next day)');
-  has(getLocalFallbackAnswer('promo'), 'Step 2');
+  has(getLocalFallbackAnswer('promo'), 'Have a promo code?');
   has(getLocalFallbackAnswer('mattress'), 'Kitchen LPG Cooking: ₱400/night');
   has(getLocalFallbackAnswer('hello'), 'extra rooms from ₱1,000/night');
   for (const q of ['room', 'promo', 'rate', 'mattress', 'event', 'policy', 'hello']) assert.ok(!/tier up|6 Hours|Step 3/i.test(getLocalFallbackAnswer(q)), q);

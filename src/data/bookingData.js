@@ -46,7 +46,7 @@ export const BOOKING_TYPES = [
     id: 'resort',
     title: 'Exclusive Resort Booking',
     shortLabel: 'Resort',
-    subtitle: '22-Hr Overnight, Day Tour & Night Tour • 1–30 Guests',
+    subtitle: 'Overnight Stay, Day Tour & Night Tour • 1–30 Guests',
     badge: 'Exclusive Use',
     icon: Waves,
     shortDesc:
@@ -95,12 +95,12 @@ export const ROOM_TIERS = [
   {
     id: 'tier-3-hideout-family',
     tierLevel: 3,
-    name: 'Tier 3 • Hideout + Family Room',
-    shortName: 'Hideout + Family Room',
+    name: 'Tier 3 • The Hideout + The Cozy Den',
+    shortName: 'The Hideout + The Cozy Den',
     minPax: 4,
     maxPax: 8,
     paxLabel: 'Up to 8 Pax',
-    bedsSummary: 'Small Barkada Room + 1 Family Room',
+    bedsSummary: 'The Hideout + The Cozy Den',
     roomIds: ['room-hideout', 'room-cozy-den']
   },
   {
@@ -117,12 +117,12 @@ export const ROOM_TIERS = [
   {
     id: 'tier-5-barkada-family',
     tierLevel: 5,
-    name: 'Tier 5 • Barkada + Family Room',
-    shortName: 'Barkada + Family Room',
+    name: 'Tier 5 • The River Loft + The Vista',
+    shortName: 'The River Loft + The Vista',
     minPax: 16,
     maxPax: 20,
     paxLabel: '16–20 Pax',
-    bedsSummary: 'The River Loft + 1 Family Room',
+    bedsSummary: 'The River Loft + The Vista',
     roomIds: ['room-river-loft', 'room-vista']
   },
   {
@@ -133,7 +133,7 @@ export const ROOM_TIERS = [
     minPax: 21,
     maxPax: 30,
     paxLabel: '21–30 Pax',
-    bedsSummary: '2 Family Rooms + Barkada Room + Small Barkada Room',
+    bedsSummary: 'The Cozy Den, The Vista, The Hideout & The River Loft',
     roomIds: ['room-cozy-den', 'room-vista', 'room-hideout', 'room-river-loft']
   }
 ];
@@ -167,8 +167,8 @@ export const PACKAGES_DATA = [
     gasFeeOption: 400,
     maxExtendedHours: 2,
     extendedHourRate: 500,
-    badge: '1 Room Included • Upgradeable',
-    includedRooms: 'Includes 1 Air-Conditioned Room (Add more rooms from {roomFrom}/night)',
+    badge: 'The Vista included',
+    includedRooms: 'Includes The Vista (2 double beds, private CR). Add more rooms from {roomFrom}/night',
     description:
       'Exclusive daytime access (8:00 AM – 5:00 PM) to the swimming pool, riverside balcony, pavilion, and included resting room.'
   },
@@ -199,21 +199,21 @@ export const PACKAGES_DATA = [
     gasFeeOption: 400,
     maxExtendedHours: 2,
     extendedHourRate: 500,
-    badge: 'Family Room Included • Upgradeable',
-    includedRooms: 'Includes 1 Family Room w/ Private CR (Add more rooms from {roomFrom}/night)',
+    badge: 'The Vista included',
+    includedRooms: 'Includes The Vista (2 double beds, private CR). Add more rooms from {roomFrom}/night',
     description:
-      'Exclusive evening resort access from 8:00 PM to 5:00 AM for up to 30 guests, including 1 Family Room with private CR.'
+      'Exclusive evening resort access from 8:00 PM to 5:00 AM for up to 30 guests, including The Vista room with private CR.'
   },
   {
     id: 'overnight-family',
     category: 'resort',
     bookingType: 'resort',
     timeSlot: 'overnight',
-    subGroup: 'Overnight Exclusive (22 Hrs)',
-    name: '22-Hour Stay (Up to 8 Guests)',
-    shortName: '22-Hr (Up to 8 Pax)',
-    timeLabel: '2PM–12NN (22 Hrs)',
-    duration: '22 Hours per Night (2:00 PM – 12:00 NN)',
+    subGroup: 'Overnight Stay (up to 2 nights)',
+    name: 'Overnight Stay (Up to 8 Guests)',
+    shortName: 'Overnight (Up to 8 Pax)',
+    timeLabel: '2PM–12NN · up to 2 nights',
+    duration: 'Check-in 2:00 PM · Check-out 12:00 NN · up to 2 nights',
     checkInTime: '2:00 PM',
     checkOutTime: '12:00 NN',
     isOvernightMultiDay: true,
@@ -231,21 +231,21 @@ export const PACKAGES_DATA = [
     gasFeeOption: 400,
     maxExtendedHours: 2,
     extendedHourRate: 500,
-    badge: '2 Rooms Included',
-    includedRooms: 'Includes Small Barkada Room + 1 Family Room + Exclusive Resort Grounds',
+    badge: 'The Hideout + The Cozy Den',
+    includedRooms: 'Includes The Hideout + The Cozy Den and the whole resort grounds',
     description:
-      '22-hour exclusive resort stay for up to 8 guests, inclusive of the Small Barkada Room and 1 Family Room.'
+      'Exclusive overnight resort stay for up to 8 guests, with The Hideout and The Cozy Den included.'
   },
   {
     id: 'overnight-barkada',
     category: 'resort',
     bookingType: 'resort',
     timeSlot: 'overnight',
-    subGroup: 'Overnight Exclusive (22 Hrs)',
-    name: '22-Hour Stay (9–15 Guests)',
-    shortName: '22-Hr (9–15 Pax)',
-    timeLabel: '2PM–12NN (22 Hrs)',
-    duration: '22 Hours per Night (2:00 PM – 12:00 NN)',
+    subGroup: 'Overnight Stay (up to 2 nights)',
+    name: 'Overnight Stay (9–15 Guests)',
+    shortName: 'Overnight (9–15 Pax)',
+    timeLabel: '2PM–12NN · up to 2 nights',
+    duration: 'Check-in 2:00 PM · Check-out 12:00 NN · up to 2 nights',
     checkInTime: '2:00 PM',
     checkOutTime: '12:00 NN',
     isOvernightMultiDay: true,
@@ -263,21 +263,21 @@ export const PACKAGES_DATA = [
     gasFeeOption: 400,
     maxExtendedHours: 2,
     extendedHourRate: 500,
-    badge: 'Barkada Room Included',
-    includedRooms: 'Includes The River Loft (Barkada Room, 10–15 pax, Private CR) + Exclusive Grounds',
+    badge: 'The River Loft included',
+    includedRooms: 'Includes The River Loft (sleeps 10–15, private CR) and the whole resort grounds',
     description:
-      '22-hour exclusive resort stay for 9–15 guests, inclusive of the spacious Barkada Room with private bathroom.'
+      'Exclusive overnight resort stay for 9–15 guests, with The River Loft (private bathroom) included.'
   },
   {
     id: 'overnight-midgroup',
     category: 'resort',
     bookingType: 'resort',
     timeSlot: 'overnight',
-    subGroup: 'Overnight Exclusive (22 Hrs)',
-    name: '22-Hour Stay (16–20 Guests)',
-    shortName: '22-Hr (16–20 Pax)',
-    timeLabel: '2PM–12NN (22 Hrs)',
-    duration: '22 Hours per Night (2:00 PM – 12:00 NN)',
+    subGroup: 'Overnight Stay (up to 2 nights)',
+    name: 'Overnight Stay (16–20 Guests)',
+    shortName: 'Overnight (16–20 Pax)',
+    timeLabel: '2PM–12NN · up to 2 nights',
+    duration: 'Check-in 2:00 PM · Check-out 12:00 NN · up to 2 nights',
     checkInTime: '2:00 PM',
     checkOutTime: '12:00 NN',
     isOvernightMultiDay: true,
@@ -295,21 +295,21 @@ export const PACKAGES_DATA = [
     gasFeeOption: 400,
     maxExtendedHours: 2,
     extendedHourRate: 500,
-    badge: 'Barkada + Family Room',
-    includedRooms: 'Includes Barkada Room + 1 Family Room + Exclusive Resort Grounds',
+    badge: 'The River Loft + The Vista',
+    includedRooms: 'Includes The River Loft + The Vista and the whole resort grounds',
     description:
-      '22-hour exclusive resort stay for 16–20 guests, complete with both the Barkada Room and 1 Family Room.'
+      'Exclusive overnight resort stay for 16–20 guests, with The River Loft and The Vista included.'
   },
   {
     id: 'overnight-wholeresort',
     category: 'resort',
     bookingType: 'resort',
     timeSlot: 'overnight',
-    subGroup: 'Overnight Exclusive (22 Hrs)',
+    subGroup: 'Overnight Stay (up to 2 nights)',
     name: 'Whole Resort Package (21–30 Guests)',
     shortName: 'Whole Resort (21–30)',
-    timeLabel: '2PM–12NN (22 Hrs)',
-    duration: '22 Hours per Night (2:00 PM – 12:00 NN)',
+    timeLabel: '2PM–12NN · up to 2 nights',
+    duration: 'Check-in 2:00 PM · Check-out 12:00 NN · up to 2 nights',
     checkInTime: '2:00 PM',
     checkOutTime: '12:00 NN',
     isOvernightMultiDay: true,
@@ -327,8 +327,8 @@ export const PACKAGES_DATA = [
     gasFeeOption: 400,
     maxExtendedHours: 2,
     extendedHourRate: 500,
-    badge: 'ALL 4 Resort Rooms',
-    includedRooms: 'Includes ALL 4 Rooms (2 Family Rooms, 1 Barkada Room, 1 Small Barkada Room)',
+    badge: 'All 4 rooms',
+    includedRooms: 'Includes all 4 rooms: The Cozy Den, The Vista, The Hideout & The River Loft',
     description:
       'The ultimate private resort takeover for 21–30 guests! Includes ALL 4 air-conditioned rooms plus complete exclusive access.'
   },
@@ -436,13 +436,13 @@ export const ROOMS_DATA = [
     minPax: 1,
     maxPax: 4,
     name: 'THE COZY DEN',
-    subtitle: 'Cozy Room • Tier 1',
+    subtitle: '4 floor mattresses · Private CR',
     capacity: 'Up to 4 Guests',
-    tagline: 'Comfortable air-conditioned sanctuary with 4 single floor mattresses & private CR',
+    tagline: 'Air-conditioned room with 4 single floor mattresses & private CR',
     beds: ['4 Single Floor Mattresses'],
     cr: 'Private Bathroom',
     hasPrivateCR: true,
-    extraMattressNote: 'Included on 22-Hour Stays for 4–8 guests (with The Hideout)',
+    extraMattressNote: 'Included on Overnight Stays for 4–8 guests (with The Hideout)',
     features: [
       'Air-conditioned room',
       '4 single floor mattresses',
@@ -461,9 +461,9 @@ export const ROOMS_DATA = [
     minPax: 1,
     maxPax: 5,
     name: 'THE VISTA',
-    subtitle: 'Overlooking Family Room • Tier 2',
+    subtitle: '2 double beds + sofa · Overlooking · Private CR',
     capacity: 'Up to 5 Guests',
-    tagline: 'Scenic overlooking sanctuary with 2 double beds, sofa, and private bathroom',
+    tagline: 'Overlooking room with 2 double beds, sofa, and private bathroom',
     beds: ['2 Double Beds', 'Sofa'],
     cr: 'Private Bathroom',
     hasPrivateCR: true,
@@ -486,13 +486,13 @@ export const ROOMS_DATA = [
     minPax: 4,
     maxPax: 8,
     name: 'THE HIDEOUT',
-    subtitle: 'Small Barkada Room • Tier 3 (Paired w/ Family Room)',
-    capacity: '4–8 Guests (w/ Family Room)',
+    subtitle: 'Bunk beds + double bed · Shared CR',
+    capacity: '4–8 Guests (with The Cozy Den)',
     tagline: 'Group-ready room with bunk beds and a double bed for families & small barkadas',
     beds: ['2 Single Bunk Beds', '1 Double Bed'],
     cr: 'Shared Bathroom',
     hasPrivateCR: false,
-    extraMattressNote: 'Paired with 1 Family Room on 22-Hour Stays (up to 8 guests)',
+    extraMattressNote: 'Paired with The Cozy Den on Overnight Stays (up to 8 guests)',
     features: [
       'Air-conditioned room',
       '2 single bunk beds & 1 double bed',
@@ -511,7 +511,7 @@ export const ROOMS_DATA = [
     minPax: 9,
     maxPax: 15,
     name: 'THE RIVER LOFT',
-    subtitle: 'Barkada Room • Tier 4',
+    subtitle: 'Bunk beds for the barkada · Private CR',
     capacity: '10–15 Guests',
     tagline: 'Spacious barkada headquarters with 2 double bunk beds, 3 single bunk beds & private CR',
     beds: ['2 Double Bunk Beds', '3 Single Bunk Beds'],
@@ -522,7 +522,7 @@ export const ROOMS_DATA = [
       'Air-conditioned room',
       '2 double bunk beds & 3 single bunk beds',
       'Private bathroom',
-      'Base room for 9–15 pax stays (upgradeable to +Family Room or All 4 Rooms)'
+      'Base room for 9–15 guest stays (add The Vista, or book all 4 rooms)'
     ],
     localSrc: SITE_IMAGES.riverLoftRoom,
     image: FALLBACK_IMAGES.riverLoftRoom

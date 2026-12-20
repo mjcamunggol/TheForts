@@ -4,13 +4,20 @@ import { Lock } from 'lucide-react';
 import { api } from '../../api/client.js';
 import { groupPermissions, toggleGroup, errorText } from '../lib/portal.js';
 
-const card = 'bg-white rounded-3xl border border-[#E6DBC8] overflow-hidden shadow-2xs';
-const field = 'mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-normal';
-const primary = 'px-4 py-2.5 rounded-xl bg-[#0B3553] text-white text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-50';
-const small = 'px-2.5 py-1.5 rounded-lg font-bold cursor-pointer disabled:opacity-50';
-const danger = `${small} bg-rose-50 text-rose-700 border border-rose-200`;
-const plain = `${small} bg-slate-100 text-slate-700`;
-const pill = (on) => `inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${on ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}`;
+const card = 'forts-surface rounded-3xl overflow-hidden';
+const field =
+  'mt-1 w-full px-3.5 py-2 rounded-xl bg-white border border-[#E6DDD0] text-sm font-normal text-[#102E46] focus:outline-none focus:border-[#102E46]';
+const primary =
+  'px-5 py-2.5 rounded-full bg-[#102E46] hover:bg-[#153B59] text-[#FAF7F2] text-xs font-semibold cursor-pointer disabled:opacity-50';
+const small = 'px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer disabled:opacity-50';
+const danger = `${small} bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200`;
+const plain = `${small} bg-[#FAF7F2] hover:border-[#102E46] text-[#102E46] border border-[#E6DDD0]`;
+const pill = (on) =>
+  `inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+    on
+      ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+      : 'bg-[#E6DDD0]/80 text-[#102E46]/70'
+  }`;
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString() : 'Never');
 const EMPTY_ROLE = { id: null, name: '', requires2fa: false, permissions: [], isSystem: false };
 
@@ -24,13 +31,16 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
-  const [panel, setPanel] = useState(null); // {kind:'add'|'edit'|'reset'|'history', ...}
-  const [draft, setDraft] = useState(null); // null: no role picked, the editor stays collapsed
+  const [panel, setPanel] = useState(null);
+  const [draft, setDraft] = useState(null);
 
-  const fail = useCallback((res) => {
-    if (res.status === 401) onSignedOut(true);
-    else setError(errorText(res));
-  }, [onSignedOut]);
+  const fail = useCallback(
+    (res) => {
+      if (res.status === 401) onSignedOut(true);
+      else setError(errorText(res));
+    },
+    [onSignedOut]
+  );
 
   useEffect(() => {
     let live = true;
@@ -48,17 +58,21 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
       else if (u) setRoles(u.data.roles);
       if (p) setCatalog(p.data.items);
     })();
-    return () => { live = false; };
+    return () => {
+      live = false;
+    };
   }, [canUsers, canRoles, reload, fail]);
 
-  // Runs one data-changing request; returns true on success. Ignored while another is in flight.
   const act = async (path, method, body, done) => {
     if (busy) return false;
     setBusy(true);
     setError('');
     const res = await api(path, { method, body });
     setBusy(false);
-    if (!res.ok) { fail(res); return false; }
+    if (!res.ok) {
+      fail(res);
+      return false;
+    }
     if (done) flash(done);
     setReload((n) => n + 1);
     return res.data || true;
@@ -66,7 +80,6 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
 
   const roleById = (id) => roles.find((r) => r.id === id);
   const locked = (u) => (roleById(u.role.id)?.isSystem ?? false) && !session.role.isSystem;
-  // Only Admin-role users may see/assign the system role.
   const assignable = roles.filter((r) => !r.isSystem || session.role.isSystem);
 
   const submitPanel = async (e) => {
@@ -74,36 +87,68 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
     const f = panel;
     let ok;
     if (f.kind === 'add') {
-      ok = await act('/users', 'POST', { username: f.username, displayName: f.displayName, email: f.email, roleId: Number(f.roleId), password: f.password, requireChange: true }, 'Staff account created.');
+      ok = await act(
+        '/users',
+        'POST',
+        {
+          username: f.username,
+          displayName: f.displayName,
+          email: f.email,
+          roleId: Number(f.roleId),
+          password: f.password,
+          requireChange: true
+        },
+        'Staff account created.'
+      );
     } else if (f.kind === 'edit') {
-      ok = await act(`/users/${f.id}`, 'PATCH', { displayName: f.displayName, email: f.email, ...(f.roleId && f.roleId !== f.origRoleId ? { roleId: Number(f.roleId) } : {}) }, 'Account updated.');
+      ok = await act(
+        `/users/${f.id}`,
+        'PATCH',
+        {
+          displayName: f.displayName,
+          email: f.email,
+          ...(f.roleId && f.roleId !== f.origRoleId ? { roleId: Number(f.roleId) } : {})
+        },
+        'Account updated.'
+      );
     } else {
-      ok = await act(`/users/${f.id}/reset-password`, 'POST', { password: f.password, requireChange: f.requireChange }, 'Password reset. They were signed out everywhere.');
+      ok = await act(
+        `/users/${f.id}/reset-password`,
+        'POST',
+        { password: f.password, requireChange: f.requireChange },
+        'Password reset. They were signed out everywhere.'
+      );
     }
-    if (ok) setPanel(null); // closing drops the typed password from state
+    if (ok) setPanel(null);
   };
 
   const openHistory = async (u, page = 1) => {
-    if (busy) return;
+    if (busy) return undefined;
     setBusy(true);
     const res = await api(`/users/${u.id}/logins?page=${page}`);
     setBusy(false);
     if (!res.ok) return fail(res);
     setError('');
     setPanel({ kind: 'history', user: u, ...res.data });
+    return undefined;
   };
 
   const pickRole = (r) => setDraft(r ? { ...r } : EMPTY_ROLE);
-  const toggleKey = (key) => setDraft((d) => ({
-    ...d, permissions: d.permissions.includes(key) ? d.permissions.filter((k) => k !== key) : [...d.permissions, key]
-  }));
+  const toggleKey = (key) =>
+    setDraft((d) => ({
+      ...d,
+      permissions: d.permissions.includes(key)
+        ? d.permissions.filter((k) => k !== key)
+        : [...d.permissions, key]
+    }));
   const saveRole = async () => {
-    // Your own role can only be renamed (the server enforces this too).
-    const body = ownRole ? { name: draft.name } : { name: draft.name, requires2fa: draft.requires2fa, permissions: draft.permissions };
+    const body = ownRole
+      ? { name: draft.name }
+      : { name: draft.name, requires2fa: draft.requires2fa, permissions: draft.permissions };
     if (draft.id) await act(`/roles/${draft.id}`, 'PATCH', body, 'Role saved.');
     else {
       const made = await act('/roles', 'POST', body, 'Role created.');
-      if (made) setDraft((d) => ({ ...d, id: made.id, userCount: 0 })); // stay open on the new role
+      if (made) setDraft((d) => ({ ...d, id: made.id, userCount: 0 }));
     }
   };
   const deleteRole = async () => {
@@ -117,73 +162,185 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
 
   return (
     <div className="space-y-6">
-      {error && <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm font-bold">{error}</div>}
+      {error && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm font-semibold">
+          {error}
+        </div>
+      )}
 
       {canUsers && (
         <div className={card}>
-          <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div className="p-5 sm:p-6 border-b border-[#E6DDD0]/80 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-xl font-brand-serif font-bold text-[#0B3553]">Staff accounts</h2>
-              <p className="text-xs text-slate-500">You set each person's username and password. They can change the password after signing in.</p>
+              <h2 className="text-2xl font-brand-serif font-medium text-[#102E46]">
+                Staff Accounts
+              </h2>
+              <p className="text-xs text-[#102E46]/65">
+                Assign usernames and starting passwords. Staff can update their password after
+                signing in.
+              </p>
             </div>
             {canRoles && (
-              <button type="button" disabled={busy} className={primary}
-                onClick={() => setPanel({ kind: 'add', username: '', displayName: '', email: '', roleId: '', password: '' })}>+ Add staff</button>
+              <button
+                type="button"
+                disabled={busy}
+                className={primary}
+                onClick={() =>
+                  setPanel({
+                    kind: 'add',
+                    username: '',
+                    displayName: '',
+                    email: '',
+                    roleId: '',
+                    password: ''
+                  })
+                }
+              >
+                + Add staff
+              </button>
             )}
           </div>
 
           {panel && (
-            <form onSubmit={submitPanel} className="p-5 sm:p-6 border-b border-slate-100 bg-[#FAF8F5] grid sm:grid-cols-2 gap-3 text-xs font-bold text-slate-600">
+            <form
+              onSubmit={submitPanel}
+              className="p-5 sm:p-6 border-b border-[#E6DDD0]/80 bg-[#FAF7F2] grid sm:grid-cols-2 gap-3 text-xs font-semibold text-[#102E46] animate-step-enter"
+            >
               {panel.kind === 'history' ? (
                 <div className="sm:col-span-2">
-                  <p className="text-sm text-[#0B3553] mb-2">Sign-in history for {panel.user.username} ({panel.total} events)</p>
-                  <ul className="font-normal space-y-1">
-                    {panel.items.map((h, i) => <li key={i}>{fmt(h.createdAt)} · {h.event}{h.ip ? ` · ${h.ip}` : ''}</li>)}
+                  <p className="text-sm font-semibold text-[#102E46] mb-2">
+                    Sign-in history for {panel.user.username} ({panel.total} events)
+                  </p>
+                  <ul className="font-normal font-mono text-xs text-[#102E46]/75 space-y-1">
+                    {panel.items.map((h, i) => (
+                      <li key={i}>
+                        {fmt(h.createdAt)} · {h.event}
+                        {h.ip ? ` · ${h.ip}` : ''}
+                      </li>
+                    ))}
                     {!panel.items.length && <li>No events yet.</li>}
                   </ul>
                   <div className="mt-3 flex gap-2">
-                    <button type="button" disabled={busy || panel.page <= 1} className={plain} onClick={() => openHistory(panel.user, panel.page - 1)}>Newer</button>
-                    <button type="button" disabled={busy || panel.page * panel.pageSize >= panel.total} className={plain} onClick={() => openHistory(panel.user, panel.page + 1)}>Older</button>
-                    <button type="button" className={plain} onClick={() => setPanel(null)}>Close</button>
+                    <button
+                      type="button"
+                      disabled={busy || panel.page <= 1}
+                      className={plain}
+                      onClick={() => openHistory(panel.user, panel.page - 1)}
+                    >
+                      Newer
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy || panel.page * panel.pageSize >= panel.total}
+                      className={plain}
+                      onClick={() => openHistory(panel.user, panel.page + 1)}
+                    >
+                      Older
+                    </button>
+                    <button type="button" className={plain} onClick={() => setPanel(null)}>
+                      Close
+                    </button>
                   </div>
                 </div>
               ) : (
                 <>
-                  <p className="sm:col-span-2 text-sm text-[#0B3553]">
-                    {panel.kind === 'add' ? 'Add staff' : panel.kind === 'edit' ? `Edit ${panel.username}` : `Reset password for ${panel.username}`}
+                  <p className="sm:col-span-2 text-base font-brand-serif font-medium text-[#102E46]">
+                    {panel.kind === 'add'
+                      ? 'Add staff account'
+                      : panel.kind === 'edit'
+                      ? `Edit ${panel.username}`
+                      : `Reset password for ${panel.username}`}
                   </p>
                   {panel.kind === 'add' && (
-                    <label>Username<Req /><input required className={field} value={panel.username} onChange={(e) => setP({ username: e.target.value })} /></label>
+                    <label>
+                      Username
+                      <Req />
+                      <input
+                        required
+                        className={field}
+                        value={panel.username}
+                        onChange={(e) => setP({ username: e.target.value })}
+                      />
+                    </label>
                   )}
                   {panel.kind !== 'reset' && (
                     <>
-                      <label>Display name<Req /><input required className={field} value={panel.displayName} onChange={(e) => setP({ displayName: e.target.value })} /></label>
-                      <label>Email<input type="email" className={field} value={panel.email} onChange={(e) => setP({ email: e.target.value })} /></label>
+                      <label>
+                        Display name
+                        <Req />
+                        <input
+                          required
+                          className={field}
+                          value={panel.displayName}
+                          onChange={(e) => setP({ displayName: e.target.value })}
+                        />
+                      </label>
+                      <label>
+                        Email
+                        <input
+                          type="email"
+                          className={field}
+                          value={panel.email}
+                          onChange={(e) => setP({ email: e.target.value })}
+                        />
+                      </label>
                       {canUsers && (
-                        <label>Role<Req />
-                          <select required className={field} value={panel.roleId} onChange={(e) => setP({ roleId: e.target.value })}>
+                        <label>
+                          Role
+                          <Req />
+                          <select
+                            required
+                            className={field}
+                            value={panel.roleId}
+                            onChange={(e) => setP({ roleId: e.target.value })}
+                          >
                             <option value="">Choose a role</option>
-                            {assignable.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                            {assignable.map((r) => (
+                              <option key={r.id} value={r.id}>
+                                {r.name}
+                              </option>
+                            ))}
                           </select>
                         </label>
                       )}
                     </>
                   )}
                   {panel.kind !== 'edit' && (
-                    <label>{panel.kind === 'add' ? 'Starting password' : 'New password'}<Req />
-                      <input required type="password" autoComplete="new-password" minLength={10} className={field} value={panel.password} onChange={(e) => setP({ password: e.target.value })} />
-                      <span className="font-normal text-slate-500">At least 10 characters, not containing the username.</span>
+                    <label>
+                      {panel.kind === 'add' ? 'Starting password' : 'New password'}
+                      <Req />
+                      <input
+                        required
+                        type="password"
+                        autoComplete="new-password"
+                        minLength={10}
+                        className={field}
+                        value={panel.password}
+                        onChange={(e) => setP({ password: e.target.value })}
+                      />
+                      <span className="font-normal text-[11px] text-[#102E46]/60 block mt-1">
+                        At least 10 characters, not containing the username.
+                      </span>
                     </label>
                   )}
                   {panel.kind === 'reset' && (
-                    <label className="flex items-center gap-2 self-end">
-                      <input type="checkbox" checked={panel.requireChange} onChange={(e) => setP({ requireChange: e.target.checked })} />
-                      Must change it at next sign-in
+                    <label className="flex items-center gap-2 self-end cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={panel.requireChange}
+                        onChange={(e) => setP({ requireChange: e.target.checked })}
+                        className="accent-[#102E46]"
+                      />
+                      <span>Must change it at next sign-in</span>
                     </label>
                   )}
-                  <div className="sm:col-span-2 flex gap-2">
-                    <button type="submit" disabled={busy} className={primary}>Save</button>
-                    <button type="button" className={plain} onClick={() => setPanel(null)}>Cancel</button>
+                  <div className="sm:col-span-2 flex gap-2 pt-1">
+                    <button type="submit" disabled={busy} className={primary}>
+                      Save
+                    </button>
+                    <button type="button" className={plain} onClick={() => setPanel(null)}>
+                      Cancel
+                    </button>
                   </div>
                 </>
               )}
@@ -192,39 +349,118 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#F5EFE6] text-[#0B3553] uppercase font-extrabold">
+              <thead className="bg-[#F4EFE6] text-[#102E46] border-b border-[#E6DDD0] font-semibold">
                 <tr>
-                  <th className="py-3 px-4">Name</th><th className="py-3 px-4">Username</th><th className="py-3 px-4">Email</th>
-                  <th className="py-3 px-4">Role</th><th className="py-3 px-4">Last sign-in</th><th className="py-3 px-4">Status</th><th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-3 px-4">Name</th>
+                  <th className="py-3 px-4">Username</th>
+                  <th className="py-3 px-4">Email</th>
+                  <th className="py-3 px-4">Role</th>
+                  <th className="py-3 px-4">Last sign-in</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E6DDD0]/60">
                 {users.map((u) => {
                   const sys = roleById(u.role.id)?.isSystem;
                   return (
-                    <tr key={u.id} className="hover:bg-[#FAF8F5]">
-                      <td className="py-3.5 px-4 font-bold text-slate-800">{u.displayName}</td>
-                      <td className="py-3.5 px-4 font-mono">{u.username}</td>
-                      <td className="py-3.5 px-4 text-slate-500">{u.email || '—'}</td>
-                      <td className="py-3.5 px-4 font-semibold text-[#0B3553]">{sys ? 'Resort owner' : u.role.name}</td>
-                      <td className="py-3.5 px-4">{fmt(u.lastLoginAt)}</td>
-                      <td className="py-3.5 px-4"><span className={pill(u.isActive)}>{u.isActive ? 'Active' : 'Turned off'}</span></td>
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-1">
+                    <tr key={u.id} className="hover:bg-[#FAF7F2]/80">
+                      <td className="py-3.5 px-4 font-semibold text-[#102E46]">{u.displayName}</td>
+                      <td className="py-3.5 px-4 font-mono text-[#102E46]/80">{u.username}</td>
+                      <td className="py-3.5 px-4 text-[#102E46]/60">{u.email || '—'}</td>
+                      <td className="py-3.5 px-4 font-medium text-[#9E7D4E]">
+                        {sys ? 'Resort owner' : u.role.name}
+                      </td>
+                      <td className="py-3.5 px-4 font-mono text-[11px] text-[#102E46]/65">
+                        {fmt(u.lastLoginAt)}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span className={pill(u.isActive)}>
+                          {u.isActive ? 'Active' : 'Turned off'}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5">
                         {locked(u) ? (
-                          <span className="inline-flex items-center gap-1 text-slate-500 font-semibold"><Lock className="w-3.5 h-3.5" />Locked account</span>
+                          <span className="inline-flex items-center gap-1 text-[#102E46]/55 font-medium">
+                            <Lock className="w-3.5 h-3.5 text-[#9E7D4E]" />
+                            <span>Locked account</span>
+                          </span>
                         ) : (
                           <>
-                            <button type="button" disabled={busy} className={plain}
-                              onClick={() => setPanel({ kind: 'edit', id: u.id, username: u.username, displayName: u.displayName, email: u.email || '', roleId: String(u.role.id), origRoleId: String(u.role.id) })}>Edit</button>
-                            <button type="button" disabled={busy} className={plain}
-                              onClick={() => setPanel({ kind: 'reset', id: u.id, username: u.username, password: '', requireChange: true })}>Reset password</button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              className={plain}
+                              onClick={() =>
+                                setPanel({
+                                  kind: 'edit',
+                                  id: u.id,
+                                  username: u.username,
+                                  displayName: u.displayName,
+                                  email: u.email || '',
+                                  roleId: String(u.role.id),
+                                  origRoleId: String(u.role.id)
+                                })
+                              }
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              className={plain}
+                              onClick={() =>
+                                setPanel({
+                                  kind: 'reset',
+                                  id: u.id,
+                                  username: u.username,
+                                  password: '',
+                                  requireChange: true
+                                })
+                              }
+                            >
+                              Reset password
+                            </button>
                             {u.id !== session.user.id && (
-                              <button type="button" disabled={busy} className={u.isActive ? danger : plain}
-                                onClick={() => act(`/users/${u.id}`, 'PATCH', { isActive: !u.isActive }, u.isActive ? 'Account turned off.' : 'Account turned on.')}>{u.isActive ? 'Turn off' : 'Turn on'}</button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                className={u.isActive ? danger : plain}
+                                onClick={() =>
+                                  act(
+                                    `/users/${u.id}`,
+                                    'PATCH',
+                                    { isActive: !u.isActive },
+                                    u.isActive ? 'Account turned off.' : 'Account turned on.'
+                                  )
+                                }
+                              >
+                                {u.isActive ? 'Turn off' : 'Turn on'}
+                              </button>
                             )}
-                            <button type="button" disabled={busy} className={plain}
-                              onClick={() => act(`/users/${u.id}/revoke-sessions`, 'POST', undefined, 'Signed out everywhere.')}>Sign out everywhere</button>
-                            <button type="button" disabled={busy} className={plain} onClick={() => openHistory(u)}>History</button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              className={plain}
+                              onClick={() =>
+                                act(
+                                  `/users/${u.id}/revoke-sessions`,
+                                  'POST',
+                                  undefined,
+                                  'Signed out everywhere.'
+                                )
+                              }
+                            >
+                              Sign out everywhere
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              className={plain}
+                              onClick={() => openHistory(u)}
+                            >
+                              History
+                            </button>
                           </>
                         )}
                       </td>
@@ -239,68 +475,161 @@ export default function UsersRolesTab({ session, onSignedOut, flash }) {
 
       {canRoles && (
         <div className={card}>
-          <div className="p-5 sm:p-6 border-b border-slate-100">
-            <h2 className="text-xl font-brand-serif font-bold text-[#0B3553]">Roles</h2>
+          <div className="p-5 sm:p-6 border-b border-[#E6DDD0]/80">
+            <h2 className="text-2xl font-brand-serif font-medium text-[#102E46]">Roles</h2>
             <div className="mt-3 flex flex-wrap gap-2">
               {roles.map((r) => (
-                <button key={r.id} type="button" onClick={() => pickRole(r)}
-                  className={`px-3 py-2 rounded-xl text-xs font-bold cursor-pointer flex items-center gap-1.5 ${draft?.id === r.id ? 'bg-[#0B3553] text-white' : 'bg-slate-100 text-slate-700'}`}>
-                  {r.isSystem && <Lock className="w-3 h-3" />}{r.name}
-                  <span className="font-normal opacity-70">{r.isSystem ? "can't be changed" : `${r.userCount} user${r.userCount === 1 ? '' : 's'}`}</span>
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => pickRole(r)}
+                  className={`px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer flex items-center gap-1.5 border ${
+                    draft?.id === r.id
+                      ? 'bg-[#102E46] border-[#102E46] text-[#FAF7F2]'
+                      : 'bg-[#FAF7F2] hover:border-[#102E46] border-[#E6DDD0] text-[#102E46]'
+                  }`}
+                >
+                  {r.isSystem && <Lock className="w-3 h-3 text-[#C2A06B]" />}
+                  <span>{r.name}</span>
+                  <span className="font-normal opacity-70">
+                    {r.isSystem
+                      ? "can't be changed"
+                      : `${r.userCount} user${r.userCount === 1 ? '' : 's'}`}
+                  </span>
                 </button>
               ))}
-              <button type="button" onClick={() => pickRole(null)} className={`${primary} !py-2`}>+ New role</button>
+              <button
+                type="button"
+                onClick={() => pickRole(null)}
+                className={`${primary} !py-2`}
+              >
+                + New role
+              </button>
             </div>
-            {!draft && <p className="mt-3 text-xs text-slate-500">Pick a role to see its permissions, or add a new one.</p>}
+            {!draft && (
+              <p className="mt-3 text-xs text-[#102E46]/60">
+                Select a role to view or adjust its permissions, or create a new role.
+              </p>
+            )}
           </div>
 
           {draft && (
-          <div className="p-5 sm:p-6 space-y-4">
-            <label className="block text-xs font-bold text-slate-600">Role name<Req />
-              <input disabled={lockedRole} className={field} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-            </label>
-            <label className="flex items-center gap-2 text-xs font-bold text-slate-600">
-              <input type="checkbox" disabled={permsLocked} checked={lockedRole || draft.requires2fa} onChange={(e) => setDraft({ ...draft, requires2fa: e.target.checked })} />
-              Ask for an email code at sign-in (2FA)
-            </label>
-            {lockedRole && <p className="text-xs text-slate-500">Admin is locked: it can do everything and always uses 2FA.</p>}
-            {ownRole && <p className="text-xs text-slate-500">This is your own role: you can rename it, but another admin must change its 2FA and permissions.</p>}
+            <div className="p-5 sm:p-6 space-y-4 animate-step-enter">
+              <label className="block text-xs font-semibold text-[#102E46]">
+                Role name
+                <Req />
+                <input
+                  disabled={lockedRole}
+                  className={field}
+                  value={draft.name}
+                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                />
+              </label>
+              <label className="flex items-center gap-2 text-xs font-semibold text-[#102E46] cursor-pointer">
+                <input
+                  type="checkbox"
+                  disabled={permsLocked}
+                  checked={lockedRole || draft.requires2fa}
+                  onChange={(e) => setDraft({ ...draft, requires2fa: e.target.checked })}
+                  className="accent-[#102E46]"
+                />
+                <span>Ask for an email code at sign-in (2FA)</span>
+              </label>
+              {lockedRole && (
+                <p className="text-xs text-[#102E46]/60">
+                  Admin is locked: it has full permissions and always uses 2FA.
+                </p>
+              )}
+              {ownRole && (
+                <p className="text-xs text-[#102E46]/60">
+                  This is your own role: you can rename it, while another admin manages its 2FA and
+                  permissions.
+                </p>
+              )}
 
-            <div className="grid md:grid-cols-2 gap-4">
-              {groupPermissions(catalog).map((g) => (
-                <fieldset key={g.tab} className="rounded-2xl border border-slate-100 p-3">
-                  <legend className="px-1 text-[11px] uppercase font-extrabold text-[#0B3553]">
-                    <label className="flex items-center gap-1.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        disabled={permsLocked}
-                        checked={g.items.every((p) => draft.permissions.includes(p.key))}
-                        ref={(el) => { if (el) el.indeterminate = g.items.some((p) => draft.permissions.includes(p.key)) && !g.items.every((p) => draft.permissions.includes(p.key)); }}
-                        onChange={() => setDraft((d) => ({ ...d, permissions: toggleGroup(d.permissions, g.items.map((p) => p.key)) }))}
-                        aria-label={`All ${g.tab} permissions`}
-                      />
-                      {g.tab}
-                    </label>
-                  </legend>
-                  {g.items.map((p) => (
-                    <label key={p.key} className="flex items-start gap-2 py-1 text-xs">
-                      <input type="checkbox" className="mt-0.5" disabled={permsLocked} checked={draft.permissions.includes(p.key)} onChange={() => toggleKey(p.key)} />
-                      <span><span className="font-bold text-slate-800">{p.label}</span><span className="block text-slate-500">{p.description}</span></span>
-                    </label>
-                  ))}
-                </fieldset>
-              ))}
-            </div>
-
-            {!lockedRole && (
-              <div className="flex flex-wrap items-center gap-2">
-                <button type="button" disabled={busy || !draft.name.trim()} className={primary} onClick={saveRole}>{draft.id ? 'Save role' : 'Create role'}</button>
-                {draft.id && !ownRole && <button type="button" disabled={busy} className={danger} onClick={deleteRole}>Delete role</button>}
-                <span className="text-xs text-slate-500">Changes apply the next time each person loads the dashboard. Tabs follow these boxes.</span>
+              <div className="grid md:grid-cols-2 gap-4">
+                {groupPermissions(catalog).map((g) => (
+                  <fieldset
+                    key={g.tab}
+                    className="rounded-2xl border border-[#E6DDD0] bg-[#FAF7F2]/60 p-3.5"
+                  >
+                    <legend className="px-1.5 font-mono text-xs font-semibold text-[#9E7D4E]">
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          disabled={permsLocked}
+                          checked={g.items.every((p) => draft.permissions.includes(p.key))}
+                          ref={(el) => {
+                            if (el) {
+                              el.indeterminate =
+                                g.items.some((p) => draft.permissions.includes(p.key)) &&
+                                !g.items.every((p) => draft.permissions.includes(p.key));
+                            }
+                          }}
+                          onChange={() =>
+                            setDraft((d) => ({
+                              ...d,
+                              permissions: toggleGroup(
+                                d.permissions,
+                                g.items.map((p) => p.key)
+                              )
+                            }))
+                          }
+                          aria-label={`All ${g.tab} permissions`}
+                          className="accent-[#102E46]"
+                        />
+                        <span>{g.tab}</span>
+                      </label>
+                    </legend>
+                    {g.items.map((p) => (
+                      <label
+                        key={p.key}
+                        className="flex items-start gap-2.5 py-1.5 text-xs cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 accent-[#102E46]"
+                          disabled={permsLocked}
+                          checked={draft.permissions.includes(p.key)}
+                          onChange={() => toggleKey(p.key)}
+                        />
+                        <span>
+                          <span className="font-semibold text-[#102E46]">{p.label}</span>
+                          <span className="block text-[#102E46]/60">{p.description}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </fieldset>
+                ))}
               </div>
-            )}
-            {error && <p className="text-xs font-bold text-rose-700">{error}</p>}
-          </div>
+
+              {!lockedRole && (
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    disabled={busy || !draft.name.trim()}
+                    className={primary}
+                    onClick={saveRole}
+                  >
+                    {draft.id ? 'Save role' : 'Create role'}
+                  </button>
+                  {draft.id && !ownRole && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className={danger}
+                      onClick={deleteRole}
+                    >
+                      Delete role
+                    </button>
+                  )}
+                  <span className="text-xs text-[#102E46]/60">
+                    Changes apply the next time each staff member loads the dashboard.
+                  </span>
+                </div>
+              )}
+              {error && <p className="text-xs font-semibold text-rose-700">{error}</p>}
+            </div>
           )}
         </div>
       )}

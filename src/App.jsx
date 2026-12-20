@@ -1,5 +1,4 @@
 import {
-  Fragment,
   useState,
   useEffect,
   useLayoutEffect,
@@ -7,26 +6,36 @@ import {
   useCallback,
   useRef
 } from 'react';
-import './App.css';
 import Req from './components/Req.jsx';
 import { gsap } from 'gsap';
 import {
   AlertCircle,
+  ArrowLeft,
   ArrowRight,
+  ArrowUpRight,
   BedDouble,
+  Building2,
+  CalendarDays,
   Check,
+  Clock,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
+  Copy,
+  Flame,
+  Loader2,
   MapPin,
   Menu,
   Minus,
   PartyPopper,
   Plus,
   QrCode,
+  SlidersHorizontal,
+  Smartphone,
+  Tag,
   X
 } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import {
   BOOKING_TYPES,
   DEFAULT_PH_HOLIDAYS,
@@ -41,6 +50,7 @@ import {
   DEFAULT_ANNOUNCEMENT_BANNER,
   DEFAULT_PAYMENT_ACCOUNTS,
   FAQS_DATA,
+  hasBdoAccount,
   PAYMENT_CANCELLATION_PDF,
   REVIEWS_DATA,
   STAYCATION_POLICIES_PDF
@@ -51,7 +61,6 @@ import {
   diffDaysBetweenKeys,
   formatPHP,
   formatReadableDate,
-  formatSlashDate,
   getDayRateInfo
 } from './utils/dateUtils.js';
 import { api } from './api/client.js';
@@ -74,9 +83,43 @@ import FortsAIChatbot from './components/FortsAIChatbot.jsx';
 import { SmartResortImage } from './components/SiteImages.jsx';
 import RoomAddonSelector from './components/RoomAddonSelector.jsx';
 import OptionToggleButton from './components/OptionToggleButton.jsx';
-import TextType from './components/TextType.jsx';
+import PromosSection from './components/PromosSection.jsx';
 
-const SCHEDULE_NAMES = { overnight: '22-Hr Overnight', day: 'Day Tour', night: 'Night Tour' };
+// "0960 503 8082" -> "+63 960 503 8082" for display and "+639605038082" for tel: links.
+const displayPhone = (raw = '') => {
+  const digits = String(raw).replace(/\D/g, '').replace(/^63/, '').replace(/^0/, '');
+  return digits.length === 10
+    ? `+63 ${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`
+    : String(raw);
+};
+const telHref = (raw = '') => {
+  const digits = String(raw).replace(/\D/g, '').replace(/^63/, '').replace(/^0/, '');
+  return digits ? `+63${digits}` : '';
+};
+
+const QUOTE_KEYS = ['type', 'mode', 'event', 'guests', 'dates', 'rooms'];
+const readQuoteParams = () => {
+  if (typeof window === 'undefined') return {};
+  const q = new URLSearchParams(window.location.search);
+  const list = (key) => (q.get(key) || '').split(',').map((v) => v.trim()).filter(Boolean);
+  const guests = Number.parseInt(q.get('guests') || '', 10);
+  const dates = list('dates').filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(0, 3);
+  return {
+    type: ['resort', 'events'].includes(q.get('type')) ? q.get('type') : null,
+    mode: ['overnight', 'day', 'night'].includes(q.get('mode')) ? q.get('mode') : null,
+    event: q.get('event') || null,
+    guests: Number.isFinite(guests) && guests > 0 && guests <= 100 ? guests : null,
+    dates: dates.length ? dates : null,
+    rooms: list('rooms').length ? list('rooms').slice(0, 8) : null
+  };
+};
+
+const SCHEDULE_NAMES = { overnight: 'Overnight Stay', day: 'Day Tour', night: 'Night Tour' };
+
+const formatRoomTitle = (name = '') =>
+  /^[A-Z0-9\s•&-]+$/.test(name)
+    ? name.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase())
+    : name;
 
 const HERO_AMBIANCES = {
   morning: {
@@ -96,14 +139,28 @@ export default function App() {
   const [activeLightboxAmenity, setActiveLightboxAmenity] = useState(null);
   const [openFaqIndex, setOpenFaqIndex] = useState(0);
   const [activePolicyTab, setActivePolicyTab] = useState('rules');
+  const [uxToast, setUxToast] = useState('');
+  const toastTimerRef = useRef(null);
 
-  // UI & Motion States (Adaptive Glass Nav, Scroll Progress, Hero Transition, Parallax, Villa Tour)
+  const flashToast = useCallback((msg) => {
+    if (!msg) return;
+    setUxToast(msg);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setUxToast(''), 3200);
+  }, []);
+
+  useEffect(() => () => clearTimeout(toastTimerRef.current), []);
+
+  // UI & Motion States
   const [navScrolled, setNavScrolled] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [activeSection, setActiveSection] = useState('home');
   const [heroNightProgress, setHeroNightProgress] = useState(0);
   const [heroParallax, setHeroParallax] = useState({ x: 0, y: 0 });
   const [activeTourIndex, setActiveTourIndex] = useState(0);
+  // Auto-advance stops while the visitor hovers/focuses the tour, or when they press Pause.
+  const [tourPaused, setTourPaused] = useState(false);
+  const [tourHover, setTourHover] = useState(false);
   const [rateFocus, setRateFocus] = useState('weekday');
   const causticCanvasRef = useRef(null);
   const heroNightProgressRef = useRef(0);
@@ -113,12 +170,15 @@ export default function App() {
 
   // Live Hydrated CMS + Bookings State from Cloudflare D1
   const [takenBlocks, setTakenBlocks] = useState(() => new Set());
-  const [bootstrapError, setBootstrapError] = useState('');
+  // 'loading' until the first bootstrap answers; 'error' means availability is unknown.
+  const [availabilityStatus, setAvailabilityStatus] = useState('loading');
   const [cmsConfig, setCmsConfig] = useState(null);
+  const [promosTab, setPromosTab] = useState([]);
   const [promoSystemEnabled, setPromoSystemEnabled] = useState(true);
 
   const activeBanner = cmsConfig?.banner || DEFAULT_ANNOUNCEMENT_BANNER;
   const activePaymentAccounts = cmsConfig?.payment_accounts || DEFAULT_PAYMENT_ACCOUNTS;
+  const showBdo = hasBdoAccount(activePaymentAccounts);
   const activeRoomTiers = cmsConfig?.room_tiers?.length ? cmsConfig.room_tiers : ROOM_TIERS;
   const rawPrices = pricesFrom(cmsConfig || {});
   const sitePrices = Object.fromEntries(
@@ -143,6 +203,13 @@ export default function App() {
     () => cmsConfig?.holidays || DEFAULT_PH_HOLIDAYS,
     [cmsConfig]
   );
+  const hasActivePromos = useMemo(
+    () =>
+      (promosTab || []).some(
+        (p) => p.is_active === undefined || Number(p.is_active) === 1 || p.is_active === true
+      ),
+    [promosTab]
+  );
 
   const activePackages = useMemo(() => {
     if (!cmsConfig?.packages?.length) return PACKAGES_DATA;
@@ -152,26 +219,34 @@ export default function App() {
     });
   }, [cmsConfig]);
 
-  const applyBootstrapPayload = useCallback(({ ok, data, error }) => {
+  const applyBootstrapPayload = useCallback(({ ok, data }) => {
     if (!ok || !data) {
-      setBootstrapError(error?.message || '');
+      setAvailabilityStatus('error');
       return;
     }
-    setBootstrapError('');
+    setAvailabilityStatus('ready');
     setTakenBlocks(new Set(data.takenBlocks || []));
     if (data.siteConfig && Object.keys(data.siteConfig).length > 0) {
       setCmsConfig(data.siteConfig);
+    }
+    if (Array.isArray(data.promosTab)) {
+      setPromosTab(data.promosTab);
     }
     setPromoSystemEnabled(data.promoSystemEnabled !== false);
   }, []);
 
   const refreshBootstrap = useCallback(async () => {
-    applyBootstrapPayload(await api('/public/bootstrap'));
+    applyBootstrapPayload(await api('/public/bootstrap', { timeoutMs: 12000 }));
   }, [applyBootstrapPayload]);
+
+  const retryAvailability = useCallback(async () => {
+    setAvailabilityStatus('loading');
+    await refreshBootstrap();
+  }, [refreshBootstrap]);
 
   useEffect(() => {
     let cancelled = false;
-    api('/public/bootstrap').then((res) => {
+    api('/public/bootstrap', { timeoutMs: 12000 }).then((res) => {
       if (!cancelled) applyBootstrapPayload(res);
     });
     return () => {
@@ -184,7 +259,7 @@ export default function App() {
     const onScroll = () => {
       const doc = document.documentElement;
       const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
-      setScrollProgress(Math.min(100, Math.max(0, (window.scrollY / maxScroll) * 100)));
+      setScrollProgress(Math.min(1, Math.max(0, window.scrollY / maxScroll)));
 
       const hero = document.getElementById('home');
       const heroThreshold = hero ? hero.offsetHeight * 0.72 : 560;
@@ -202,6 +277,7 @@ export default function App() {
         'booking-calendar',
         'rooms',
         'packages',
+        'promos',
         'amenities',
         'policies',
         'reviews',
@@ -224,12 +300,21 @@ export default function App() {
     };
   }, []);
 
-  // Scroll-Reveal Intersection Observer
+  // Scroll-Reveal Intersection Observer (re-observes newly mounted dynamic cards)
+  // One observer for the page's lifetime; a MutationObserver hands it any .reveal node that
+  // mounts later (CMS data, tab switches), so content can never stay stuck at opacity 0.
   useEffect(() => {
-    const nodes = document.querySelectorAll('.reveal, .forts-reveal');
-    if (!('IntersectionObserver' in window)) {
-      nodes.forEach((n) => n.classList.add('is-visible'));
-      return;
+    const selector = '.reveal:not(.is-visible), .forts-reveal:not(.is-visible)';
+    const showAll = () =>
+      document.querySelectorAll(selector).forEach((n) => n.classList.add('is-visible'));
+    if (
+      !('IntersectionObserver' in window) ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      showAll();
+      const mo = new MutationObserver(showAll);
+      mo.observe(document.body, { childList: true, subtree: true });
+      return () => mo.disconnect();
     }
     const io = new IntersectionObserver(
       (entries) => {
@@ -240,16 +325,35 @@ export default function App() {
           }
         });
       },
-      { threshold: 0.1, rootMargin: '0px 0px -32px 0px' }
+      { threshold: 0.08, rootMargin: '0px 0px -28px 0px' }
     );
-    nodes.forEach((n) => io.observe(n));
-    return () => io.disconnect();
+    const observeNew = () => document.querySelectorAll(selector).forEach((n) => io.observe(n));
+    observeNew();
+    const mo = new MutationObserver(observeNew);
+    // attributes: React rewriting a card's className drops is-visible; re-observe it.
+    mo.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class']
+    });
+    return () => {
+      io.disconnect();
+      mo.disconnect();
+    };
   }, []);
 
-  // Keyboard Navigation for Villa Tour
+  // Keyboard Navigation for Villa Tour & Lightbox Escape
   useEffect(() => {
     const onKeyDown = (event) => {
+      if (event.key === 'Escape' && activeLightboxAmenity) {
+        setActiveLightboxAmenity(null);
+        return;
+      }
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      // Only steer the spaces carousel when focus is inside it, never page-wide.
+      const tour = document.getElementById('amenities');
+      if (!tour || !(event.target instanceof Node) || !tour.contains(event.target)) return;
       if (
         event.target instanceof HTMLInputElement ||
         event.target instanceof HTMLTextAreaElement ||
@@ -265,15 +369,17 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeAmenities.length]);
+  }, [activeAmenities.length, activeLightboxAmenity]);
 
   useEffect(() => {
     if (
       activeAmenities.length < 2 ||
       activeLightboxAmenity ||
+      tourPaused ||
+      tourHover ||
       window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
     ) {
-      return;
+      return undefined;
     }
 
     const timer = window.setTimeout(() => {
@@ -281,17 +387,17 @@ export default function App() {
     }, 10000);
 
     return () => window.clearTimeout(timer);
-  }, [activeAmenities.length, activeLightboxAmenity, activeTourIndex]);
+  }, [activeAmenities.length, activeLightboxAmenity, activeTourIndex, tourPaused, tourHover]);
 
   // Ambient Angat River Water Caustics Canvas in Hero
   useEffect(() => {
     const canvas = causticCanvasRef.current;
-    if (!canvas) return;
+    if (!canvas) return undefined;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-    if (reduced) return;
+    if (reduced) return undefined;
 
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    if (!ctx) return undefined;
 
     let rafId = 0;
     let width = 0;
@@ -313,8 +419,7 @@ export default function App() {
       const t = time * 0.00055;
       ctx.clearRect(0, 0, width, height);
       const ambiance = heroNightProgressRef.current >= 0.5 ? 'night' : 'morning';
-      const tint = HERO_AMBIANCES[ambiance].causticTint;
-      ctx.strokeStyle = tint;
+      ctx.strokeStyle = HERO_AMBIANCES[ambiance].causticTint;
       ctx.lineWidth = 1.3;
 
       for (let i = 0; i < 6; i++) {
@@ -341,18 +446,18 @@ export default function App() {
 
   useLayoutEffect(() => {
     const heroIntro = heroIntroRef.current;
-    if (!heroIntro || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!heroIntro || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
 
     const context = gsap.context(() => {
       gsap.fromTo(
         '.hero-intro-item',
-        { autoAlpha: 0, y: 8 },
+        { autoAlpha: 0, y: 10 },
         {
           autoAlpha: 1,
           y: 0,
           duration: 0.48,
-          delay: 0.12,
-          stagger: 0.09,
+          delay: 0.1,
+          stagger: 0.08,
           ease: 'power2.out'
         }
       );
@@ -365,7 +470,7 @@ export default function App() {
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = (e.clientX - rect.left) / rect.width - 0.5;
     const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    setHeroParallax({ x: nx * -14, y: ny * -14 });
+    setHeroParallax({ x: nx * -12, y: ny * -12 });
   };
 
   const nightHeroSrc = SITE_IMAGES.heroBackground
@@ -375,20 +480,31 @@ export default function App() {
   // ==========================================================================
   // CONVERSATIONAL 2-STEP BOOKING WIZARD STATE
   // ==========================================================================
+  // A quote can arrive by link (?type=&mode=&event=&guests=&dates=&rooms=) from a group chat.
+  const sharedQuote = useMemo(() => readQuoteParams(), []);
   const [wizardStep, setWizardStep] = useState(1);
-  const [selectedBookingType, setSelectedBookingType] = useState('resort');
-  const [resortScheduleMode, setResortScheduleMode] = useState('overnight');
-  const [selectedEventPkgId, setSelectedEventPkgId] = useState('event-birthday');
+  const [selectedBookingType, setSelectedBookingType] = useState(sharedQuote.type || 'resort');
+  const [resortScheduleMode, setResortScheduleMode] = useState(sharedQuote.mode || 'overnight');
+  const [selectedEventPkgId, setSelectedEventPkgId] = useState(sharedQuote.event || 'event-birthday');
+  const [heroBookingPanel, setHeroBookingPanel] = useState(null);
 
-  const [scheduleChosen, setScheduleChosen] = useState(false);
-  const [eventPicked, setEventPicked] = useState(false);
-  const [openPicker, setOpenPicker] = useState(null);
-  const [occasionChosen, setOccasionChosen] = useState(false);
-  const [guestsChosen, setGuestsChosen] = useState(false);
+  useEffect(() => {
+    if (!heroBookingPanel) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setHeroBookingPanel(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [heroBookingPanel]);
 
-  const [guestCount, setGuestCount] = useState(8);
-  const [addedRooms, setAddedRooms] = useState([]);
-  const [showOptionalExtras, setShowOptionalExtras] = useState(false);
+  const [scheduleChosen, setScheduleChosen] = useState(Boolean(sharedQuote.mode));
+  // Start with the date & schedule picker expanded so first-time visitors never hunt for "Change"
+  const [openPicker, setOpenPicker] = useState('quick-edit');
+  const [occasionChosen, setOccasionChosen] = useState(Boolean(sharedQuote.type));
+
+  const [guestCount, setGuestCount] = useState(sharedQuote.guests || 8);
+  const [addedRooms, setAddedRooms] = useState(sharedQuote.rooms || []);
+  const [stepTwoCustomizeTab, setStepTwoCustomizeTab] = useState('rooms');
 
   const [addonQty, setAddonQty] = useState({});
   const [extendedHours, setExtendedHours] = useState(0);
@@ -400,12 +516,14 @@ export default function App() {
   const [promoCodeInput, setPromoCodeInput] = useState('');
   const [appliedPromo, setAppliedPromo] = useState(null);
   const [promoFeedback, setPromoFeedback] = useState('');
+  const [isApplyingPromo, setIsApplyingPromo] = useState(false);
+  const [queuedPromoCode, setQueuedPromoCode] = useState('');
 
   // Calendar States
   const today = useMemo(() => new Date(), []);
   const [currentMonth, setCurrentMonth] = useState(today.getMonth());
   const [currentYear, setCurrentYear] = useState(today.getFullYear());
-  const [selectedDates, setSelectedDates] = useState([]);
+  const [selectedDates, setSelectedDates] = useState(sharedQuote.dates || []);
   const [dateLimitNotice, setDateLimitNotice] = useState('');
 
   // Modal & Guest Contact Form States
@@ -419,6 +537,7 @@ export default function App() {
   const [bookingSubmitResult, setBookingSubmitResult] = useState(null);
   const [copiedPayment, setCopiedPayment] = useState('');
   const [serverQuote, setServerQuote] = useState(null);
+  const [isLoadingQuote, setIsLoadingQuote] = useState(false);
   const idempotencyKeyRef = useRef(null);
   const submitStartedRef = useRef(false);
 
@@ -458,7 +577,7 @@ export default function App() {
   );
   const roomCatalog = useMemo(() => (cmsConfig?.rooms?.length ? cmsConfig.rooms : ROOMS_DATA), [cmsConfig]);
   const includedRoomNames = includedRoomIds
-    .map((id) => roomCatalog.find((r) => r.id === id)?.name || id)
+    .map((id) => formatRoomTitle(roomCatalog.find((r) => r.id === id)?.name || id))
     .join(' + ');
   const effectiveAddedRooms = useMemo(
     () =>
@@ -485,8 +604,18 @@ export default function App() {
       ),
     [offeredAddons, addonQty]
   );
-  const toggleRoom = (id) =>
-    setAddedRooms((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const selectedAddonCount =
+    Object.values(effectiveAddonQty).reduce((sum, qty) => sum + qty, 0) + extendedHours;
+
+  const toggleRoom = (id) => {
+    const room = roomCatalog.find((r) => r.id === id);
+    const label = formatRoomTitle(room?.name || id);
+    setAddedRooms((prev) => {
+      const removing = prev.includes(id);
+      flashToast(removing ? `Removed ${label}` : `Added ${label} to your stay`);
+      return removing ? prev.filter((x) => x !== id) : [...prev, id];
+    });
+  };
   const setAddon = (key, qty) => setAddonQty((prev) => ({ ...prev, [key]: Math.max(0, qty) }));
 
   const normalizeDatesForMode = (isMultiDay, dates) => {
@@ -504,6 +633,7 @@ export default function App() {
       setGuestCount((prev) => Math.max(31, prev));
       setSelectedDates((prev) => normalizeDatesForMode(false, prev));
     } else {
+      setScheduleChosen(true);
       setGuestCount((prev) => (prev > 30 ? 10 : Math.max(1, prev)));
       setSelectedDates((prev) => normalizeDatesForMode(resortScheduleMode === 'overnight', prev));
     }
@@ -511,6 +641,7 @@ export default function App() {
 
   const handleSwitchScheduleMode = (mode) => {
     setResortScheduleMode(mode);
+    setOccasionChosen(true);
     setScheduleChosen(true);
     setDateLimitNotice('');
     setSelectedDates((prev) => normalizeDatesForMode(mode === 'overnight', prev));
@@ -581,12 +712,37 @@ export default function App() {
     [secondMonthYear, selectedPackage, customHolidays, today, getDateBookingStatus]
   );
 
+  const setDatesAndApplyQueuedPromo = (nextDates) => {
+    setSelectedDates(nextDates);
+    if (queuedPromoCode && nextDates[0] && !selectedPackage.isEvent) {
+      applyPromoCodeByString(queuedPromoCode, nextDates[0], nextDates.length);
+    }
+  };
+
   const handleDayClick = (dayItem, asCheckout = false) => {
     if (!dayItem || dayItem.isPast) return;
     setDateLimitNotice('');
+    setOccasionChosen(true);
 
+    // One-click date picking: if the guest hasn't clicked a schedule pill yet, default cleanly to
+    // their active schedule (or the available slot if the day is partly booked).
     if (selectedBookingType === 'resort' && !scheduleChosen) {
-      setSelectedDates([dayItem.dateKey]);
+      const availModes = dayItem.avail?.modes || [];
+      const chosenMode =
+        !dayItem.isBlocked || availModes.includes(resortScheduleMode)
+          ? resortScheduleMode
+          : availModes[0];
+      if (!chosenMode) return;
+      setResortScheduleMode(chosenMode);
+      setScheduleChosen(true);
+      // Overnight: this is the check-in; a second tap within 2 days sets the check-out.
+      setDatesAndApplyQueuedPromo([dayItem.dateKey]);
+      if (chosenMode !== resortScheduleMode) {
+        const names = availModes.map((m) => SCHEDULE_NAMES[m]).join(' or ');
+        setDateLimitNotice(
+          `${formatReadableDate(dayItem.dateKey)} is partly booked: only ${names} is free, so we switched your schedule to ${SCHEDULE_NAMES[chosenMode]}.`
+        );
+      }
       return;
     }
 
@@ -596,9 +752,7 @@ export default function App() {
       const names = dayItem.avail.modes.map((m) => SCHEDULE_NAMES[m]).join(' or ');
       setResortScheduleMode(mode);
       setScheduleChosen(true);
-      setSelectedDates(
-        mode === 'overnight' ? [dayItem.dateKey, addDaysToKey(dayItem.dateKey, 1)] : [dayItem.dateKey]
-      );
+      setDatesAndApplyQueuedPromo([dayItem.dateKey]);
       setDateLimitNotice(
         `${formatReadableDate(dayItem.dateKey)} is partly booked: only ${names} is free, so we switched your schedule to ${SCHEDULE_NAMES[mode]}.`
       );
@@ -606,12 +760,12 @@ export default function App() {
     }
 
     if (!selectedPackage.isOvernightMultiDay) {
-      setSelectedDates([dayItem.dateKey]);
+      setDatesAndApplyQueuedPromo([dayItem.dateKey]);
       return;
     }
 
     if (selectedDates.length !== 1) {
-      setSelectedDates([dayItem.dateKey]);
+      setDatesAndApplyQueuedPromo([dayItem.dateKey]);
       return;
     }
 
@@ -619,7 +773,7 @@ export default function App() {
     const diff = diffDaysBetweenKeys(startKey, dayItem.dateKey);
 
     if (diff === 0) {
-      setSelectedDates([startKey, addDaysToKey(startKey, 1)]);
+      setDatesAndApplyQueuedPromo([startKey, addDaysToKey(startKey, 1)]);
       return;
     }
 
@@ -628,17 +782,30 @@ export default function App() {
       for (let i = 0; i <= diff; i++) {
         range.push(addDaysToKey(startKey, i));
       }
-      setSelectedDates(range);
+      setDatesAndApplyQueuedPromo(range);
       return;
     }
 
     if (diff > 2) {
       setDateLimitNotice('Maximum overnight stay is 3 Days & 2 Nights (capped automatically).');
-      setSelectedDates([startKey, addDaysToKey(startKey, 1), addDaysToKey(startKey, 2)]);
+      setDatesAndApplyQueuedPromo([startKey, addDaysToKey(startKey, 1), addDaysToKey(startKey, 2)]);
       return;
     }
 
-    setSelectedDates([dayItem.dateKey]);
+    setDatesAndApplyQueuedPromo([dayItem.dateKey]);
+  };
+
+  // Hero search bar: an overnight check-in keeps the calendar open for the check-out tap
+  // (up to 3 days / 2 nights); a check-out tap or a single-day visit moves on to group size.
+  const handleHeroDatePick = (dayItem) => {
+    const overnight =
+      selectedBookingType === 'resort' &&
+      (scheduleChosen ? selectedPackage.isOvernightMultiDay : resortScheduleMode === 'overnight');
+    // selectedDates is the state before this tap: one date means this tap is the check-out.
+    const diff =
+      selectedDates.length === 1 ? diffDaysBetweenKeys(selectedDates[0], dayItem.dateKey) : -1;
+    const isCheckoutTap = diff >= 0 && diff <= 2;
+    if (!overnight || isCheckoutTap) setHeroBookingPanel('who');
   };
 
   // ==========================================================================
@@ -694,7 +861,11 @@ export default function App() {
     const roomNights = Math.max(1, nightsCount);
     const roomLines = effectiveAddedRooms.map((id) => {
       const room = roomCatalog.find((r) => r.id === id);
-      return { id, name: room?.name || id, amount: (Number(room?.addonPrice) || 0) * roomNights };
+      return {
+        id,
+        name: formatRoomTitle(room?.name || id),
+        amount: (Number(room?.addonPrice) || 0) * roomNights
+      };
     });
     const roomsFee = roomLines.reduce((sum, r) => sum + r.amount, 0);
 
@@ -766,10 +937,43 @@ export default function App() {
 
   const checkInDateKey = selectedDates[0] || '';
   const stayPicked = selectedDates.length > 0 && (selectedBookingType === 'events' || scheduleChosen);
-  const visitCollapsed = occasionChosen && openPicker !== 'visit';
-  const choiceCollapsed =
-    (selectedBookingType === 'resort' ? scheduleChosen : eventPicked) && openPicker !== 'choice';
-  const bothCollapsed = visitCollapsed && choiceCollapsed;
+
+  // Keep the current quote in the address bar once a date is picked, so a refresh or a
+  // shared link restores it. Other params (e.g. ?preview) and the hash are left alone.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    QUOTE_KEYS.forEach((key) => url.searchParams.delete(key));
+    if (selectedDates.length) {
+      url.searchParams.set('type', selectedBookingType);
+      if (selectedBookingType === 'events') url.searchParams.set('event', selectedEventPkgId);
+      else url.searchParams.set('mode', resortScheduleMode);
+      url.searchParams.set('guests', String(guestCount));
+      url.searchParams.set('dates', selectedDates.join(','));
+      if (addedRooms.length) url.searchParams.set('rooms', addedRooms.join(','));
+    }
+    const next = `${url.pathname}${url.search}${url.hash}`;
+    if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+      window.history.replaceState(window.history.state, '', next);
+    }
+  }, [selectedBookingType, selectedEventPkgId, resortScheduleMode, guestCount, selectedDates, addedRooms]);
+
+  const shareQuote = async () => {
+    const url = window.location.href.split('#')[0];
+    const total = priceBreakdown.available ? ` · ${formatPHP(priceBreakdown.total)}` : '';
+    const text = `${selectedPackage.name}${
+      checkInDateKey ? ` on ${formatReadableDate(checkInDateKey)}` : ''
+    } for ${guestCount} at The Forts Riverside${total}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'The Forts Riverside quote', text, url });
+        return;
+      }
+      await navigator.clipboard.writeText(`${text}\n${url}`);
+      flashToast('Quote link copied. Paste it in your group chat.');
+    } catch (error) {
+      if (error?.name !== 'AbortError') flashToast('Could not copy the link. Copy it from the address bar.');
+    }
+  };
   const eventTimes = useMemo(
     () => eventPlan(eventTimePreference, customEventStart, customEventEnd, checkInDateKey),
     [eventTimePreference, customEventStart, customEventEnd, checkInDateKey]
@@ -783,12 +987,28 @@ export default function App() {
       !isSlotFree(takenBlocks, 'event', checkInDateKey, 1, eventTimes.checkOutDate, eventTimes.end)
   );
   const eventProblem = Boolean(selectedPackage.isEvent) && (!eventTimes.valid || eventClash);
-  const readyToHold =
-    stayPicked && occasionChosen && wizardStep === 2 && priceBreakdown.available && !eventProblem;
-  const freeOnPickedDate =
-    selectedBookingType === 'resort' && checkInDateKey
-      ? dayAvailability(takenBlocks, checkInDateKey).modes
-      : null;
+  const stepOneReady = stayPicked && occasionChosen && priceBreakdown.available && !eventProblem;
+
+  // Mobile: keep total + next step in thumb reach while the booking section is on screen.
+  const [bookingInView, setBookingInView] = useState(false);
+  useEffect(() => {
+    const node = document.getElementById('booking-calendar');
+    if (!node || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver(([entry]) => setBookingInView(entry.isIntersecting), {
+      rootMargin: '0px 0px -35% 0px'
+    });
+    io.observe(node);
+    return () => io.disconnect();
+  }, []);
+  const showMobileBar = bookingInView && !bookingModalOpen;
+  useEffect(() => {
+    const root = document.documentElement;
+    const isMobile = window.matchMedia?.('(max-width: 1023px)')?.matches;
+    root.style.setProperty('--forts-bottom-bar', showMobileBar && isMobile ? '84px' : '0px');
+    return () => root.style.setProperty('--forts-bottom-bar', '0px');
+  }, [showMobileBar]);
+  const readyToHold = stepOneReady && wizardStep === 2;
+
   const checkOutDateKey = useMemo(() => {
     if (!selectedDates.length) return '';
     if (!selectedPackage.isOvernightMultiDay) return selectedDates[0];
@@ -799,42 +1019,92 @@ export default function App() {
   // ==========================================================================
   // PROMO CODE VALIDATION & CLAIMING
   // ==========================================================================
-  const currentSelection = (promoCode) => ({
-    packageId: selectedPackage.id,
-    isEvent: Boolean(selectedPackage.isEvent),
-    checkInDate: checkInDateKey,
-    nights: selectedPackage.isOvernightMultiDay ? priceBreakdown.nightsCount : 1,
-    guestCount,
-    rooms: effectiveAddedRooms,
-    addons: effectiveAddonQty,
-    extendedHours,
-    eventExtras: eventTimes.extras,
-    promoCode
-  });
+  const currentSelection = useCallback(
+    (promoCode) => ({
+      packageId: selectedPackage.id,
+      isEvent: Boolean(selectedPackage.isEvent),
+      checkInDate: checkInDateKey,
+      nights: selectedPackage.isOvernightMultiDay ? priceBreakdown.nightsCount : 1,
+      guestCount,
+      rooms: effectiveAddedRooms,
+      addons: effectiveAddonQty,
+      extendedHours,
+      eventExtras: eventTimes.extras,
+      promoCode
+    }),
+    [
+      selectedPackage,
+      checkInDateKey,
+      priceBreakdown.nightsCount,
+      guestCount,
+      effectiveAddedRooms,
+      effectiveAddonQty,
+      extendedHours,
+      eventTimes.extras
+    ]
+  );
 
-  const applyPromoCodeByString = async (rawCode) => {
-    const clean = String(rawCode || '').trim().toUpperCase();
-    if (!clean) return;
-    setPromoFeedback('');
-    if (!checkInDateKey) {
-      setPromoCodeInput(clean);
-      setPromoFeedback('Pick your dates first, then tap Apply.');
-      return;
+  const applyPromoCodeByString = useCallback(
+    async (rawCode, overrideDateKey = checkInDateKey, overrideDatesLen = selectedDates.length) => {
+      const clean = String(rawCode || '').trim().toUpperCase();
+      if (!clean) return;
+      setPromoFeedback('');
+      if (!overrideDateKey) {
+        setPromoCodeInput(clean);
+        setQueuedPromoCode(clean);
+        setOpenPicker('quick-edit');
+        setPromoFeedback('Code saved — pick your check-in date and it will apply automatically.');
+        flashToast(`Promo ${clean} saved · pick your dates on the calendar`);
+        return;
+      }
+
+      const nightsForQuote = selectedPackage.isOvernightMultiDay
+        ? Math.max(1, Math.max(2, overrideDatesLen || 2) - 1)
+        : 1;
+      setIsApplyingPromo(true);
+      const { ok, data, error } = await api('/public/quote', {
+        method: 'POST',
+        body: bookingRequest({
+          ...currentSelection(clean),
+          checkInDate: overrideDateKey,
+          nights: nightsForQuote
+        })
+      });
+      setIsApplyingPromo(false);
+      setQueuedPromoCode('');
+
+      const promo = ok ? data.quote?.promo : null;
+      if (promo) {
+        setAppliedPromo({ code: promo.code, discountType: promo.type, discountValue: promo.value });
+        setPromoCodeInput(promo.code);
+        setPromoFeedback(`Promo ${promo.code} applied`);
+        flashToast(`Promo ${promo.code} applied to your rate breakdown`);
+      } else {
+        setAppliedPromo(null);
+        setPromoFeedback(error?.message || 'Invalid promo code for this stay.');
+      }
+    },
+    [checkInDateKey, selectedDates.length, selectedPackage.isOvernightMultiDay, currentSelection, flashToast]
+  );
+
+  const handleClaimPromoCard = (promo) => {
+    setSelectedBookingType('resort');
+    setOccasionChosen(true);
+    setScheduleChosen(true);
+    if (promo.target_package_id === 'day-tour') setResortScheduleMode('day');
+    else if (promo.target_package_id === 'night-tour') setResortScheduleMode('night');
+    else {
+      setResortScheduleMode('overnight');
+      const targetPkg = activePackages.find((p) => p.id === promo.target_package_id);
+      if (targetPkg?.minPax) setGuestCount((c) => Math.max(c, targetPkg.minPax));
     }
-
-    const { ok, data, error } = await api('/public/quote', {
-      method: 'POST',
-      body: bookingRequest(currentSelection(clean))
-    });
-
-    const promo = ok ? data.quote?.promo : null;
-    if (promo) {
-      setAppliedPromo({ code: promo.code, discountType: promo.type, discountValue: promo.value });
-      setPromoCodeInput(promo.code);
-      setPromoFeedback(`Promo "${promo.code}" applied!`);
+    setWizardStep(1);
+    if (!checkInDateKey) setOpenPicker('quick-edit');
+    document.getElementById('booking-calendar')?.scrollIntoView({ behavior: 'smooth' });
+    if (promoSystemEnabled && promo.promo_code) {
+      applyPromoCodeByString(promo.promo_code);
     } else {
-      setAppliedPromo(null);
-      setPromoFeedback(error?.message || 'Invalid promo code.');
+      flashToast(`Selected ${promo.title} · choose your dates below`);
     }
   };
 
@@ -852,6 +1122,12 @@ export default function App() {
 
     setAddedRooms((prev) => (prev.includes(room.id) ? prev : [...prev, room.id]));
     setWizardStep(1);
+    if (!checkInDateKey) setOpenPicker('quick-edit');
+    flashToast(
+      `Selected ${formatRoomTitle(room.name)} · ${
+        checkInDateKey ? 'review your stay below' : 'pick your check-in date'
+      }`
+    );
     document.getElementById('booking-calendar')?.scrollIntoView({ behavior: 'smooth' });
   };
 
@@ -864,21 +1140,64 @@ export default function App() {
     else if (pkg.id === 'night-tour') setResortScheduleMode('night');
     else {
       setResortScheduleMode('overnight');
-      setGuestCount((count) => Math.min(Math.max(count, 8), pkg.maxPax));
+      setGuestCount((count) => Math.min(Math.max(count, pkg.minPax || 8), pkg.maxPax));
     }
     setWizardStep(1);
+    if (!checkInDateKey) setOpenPicker('quick-edit');
+    flashToast(
+      `Selected ${pkg.shortName} · ${
+        checkInDateKey ? 'rate updated below' : 'pick your check-in date'
+      }`
+    );
     document.getElementById('booking-calendar')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const goToStepTwo = () => {
+    if (!stepOneReady) {
+      setOpenPicker('quick-edit');
+      flashToast(
+        !stayPicked
+          ? 'Pick your check-in date on the calendar first'
+          : eventProblem
+          ? 'Adjust your event hours so they do not conflict'
+          : 'Selected date is unavailable — pick another date'
+      );
+      return;
+    }
+    setWizardStep(2);
+    window.requestAnimationFrame(() =>
+      document.getElementById('booking-stepper')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    );
   };
 
   // ==========================================================================
   // FORM VALIDATION & SUBMISSION TO CLOUDFLARE D1
   // ==========================================================================
-  const isValidMobile = (num) => /^\d{11}$/.test(num);
+  const isValidMobile = (num) => /^09\d{9}$/.test(num);
+  // Accepts "+63 917 123 4567", "63917…", "0917-123-4567" or "917…" and stores 09XXXXXXXXX.
+  const normalizeMobile = (raw) => {
+    let digits = String(raw).replace(/\D/g, '');
+    if (digits.startsWith('63')) digits = `0${digits.slice(2)}`;
+    else if (digits.startsWith('9')) digits = `0${digits}`;
+    return digits.slice(0, 11);
+  };
   const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(email.trim());
+
+  const modalValidationHint = useMemo(() => {
+    if (!guestName.trim()) return 'Enter the lead guest full name to continue';
+    if (!isValidMobile(guestContact)) {
+      return guestContact.length === 11
+        ? 'Philippine mobile numbers start with 09 (or +63 9)'
+        : `Enter your mobile number, e.g. 0917 123 4567 (${guestContact.length}/11 digits)`;
+    }
+    if (!isValidEmail(guestEmail)) return 'Enter a valid email address for your Gate Pass link';
+    return '';
+  }, [guestName, guestContact, guestEmail]);
 
   const handleCopyPayment = (text, key) => {
     navigator.clipboard?.writeText(text);
     setCopiedPayment(key);
+    flashToast(`Copied ${key.toUpperCase()} account number`);
     setTimeout(() => setCopiedPayment(''), 2000);
   };
 
@@ -956,12 +1275,14 @@ export default function App() {
     submitStartedRef.current = false;
     setServerQuote(null);
     setBookingSubmitResult(null);
+    setIsLoadingQuote(true);
     setBookingModalOpen(true);
     const { ok, data, error } = await api('/public/quote', {
       method: 'POST',
       body: bookingRequest(currentSelection(appliedPromo?.code))
     });
     if (idempotencyKeyRef.current !== key || submitStartedRef.current) return;
+    setIsLoadingQuote(false);
     if (!ok) {
       setBookingSubmitResult({ status: 'error', message: error.message });
     } else if (data.available === false) {
@@ -979,9 +1300,58 @@ export default function App() {
     if (isSubmittingBooking) return;
     idempotencyKeyRef.current = null;
     setServerQuote(null);
+    setIsLoadingQuote(false);
     setBookingModalOpen(false);
     setBookingSubmitResult(null);
   };
+
+  // Hold dialog: move focus in, trap Tab, close on Escape, return focus to the trigger.
+  const bookingDialogRef = useRef(null);
+  const closeBookingModalRef = useRef(closeBookingModal);
+  useEffect(() => {
+    closeBookingModalRef.current = closeBookingModal;
+  });
+  useEffect(() => {
+    if (!bookingModalOpen) return undefined;
+    const trigger = document.activeElement;
+    const focusables = () =>
+      Array.from(
+        bookingDialogRef.current?.querySelectorAll(
+          'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
+        ) || []
+      );
+    const first = bookingDialogRef.current?.querySelector('input') || focusables()[0];
+    first?.focus({ preventScroll: true });
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeBookingModalRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = focusables();
+      if (!items.length) return;
+      const head = items[0];
+      const tail = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === head) {
+        event.preventDefault();
+        tail.focus();
+      } else if (!event.shiftKey && document.activeElement === tail) {
+        event.preventDefault();
+        head.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      // The mobile bar unmounts while the dialog is open, so fall back to the in-page hold button.
+      const target =
+        trigger instanceof HTMLElement && trigger.isConnected && trigger !== document.body
+          ? trigger
+          : document.getElementById('hold-dates-trigger');
+      target?.focus({ preventScroll: true });
+    };
+  }, [bookingModalOpen]);
 
   const monthNames = [
     'January',
@@ -998,9 +1368,63 @@ export default function App() {
     'December'
   ];
 
-  const renderCleanMonthGrid = (cells) => (
+  const navItems = [
+    { href: '#rooms', label: 'Rooms', id: 'rooms' },
+    { href: '#packages', label: 'Packages', id: 'packages' },
+    ...(hasActivePromos ? [{ href: '#promos', label: 'Promos', id: 'promos' }] : []),
+    { href: '#amenities', label: 'Spaces', id: 'amenities' },
+    { href: '#policies', label: 'House Rules', id: 'policies' },
+    { href: '#reviews', label: 'Reviews', id: 'reviews' },
+    { href: '#location', label: 'Directions', id: 'location' }
+  ];
+
+  // Shown above every calendar: honest availability state + what each kind of day costs.
+  const renderCalendarStatus = () => (
+    <div className="space-y-2">
+      {availabilityStatus === 'error' && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950"
+        >
+          <span className="flex items-start gap-2">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <span>
+              We couldn&rsquo;t load live availability, so booked dates aren&rsquo;t marked. Your
+              dates are checked again before any hold is placed.
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={retryAvailability}
+            className="rounded-full border border-amber-400 bg-white px-3 py-1.5 font-semibold text-amber-950 hover:bg-amber-100 cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+      {availabilityStatus === 'loading' && (
+        <p role="status" className="flex items-center gap-2 text-xs text-[#102E46]/75">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking live availability…
+        </p>
+      )}
+      {!selectedPackage.isEvent && selectedPackage.weekdayRate > 0 && (
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#102E46]/80 tabular-nums">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded-full border border-[#102E46]/30 bg-white" aria-hidden="true" />
+            Mon–Thu {formatPHP(selectedPackage.weekdayRate)}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded-full bg-[#EADFCB]" aria-hidden="true" />
+            Fri–Sun &amp; holidays {formatPHP(selectedPackage.weekendRate)}
+          </span>
+        </p>
+      )}
+    </div>
+  );
+
+  const renderCleanMonthGrid = (cells, onSelect) => (
     <div>
-      <div className="grid grid-cols-7 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400 pb-3">
+      <div className="grid grid-cols-7 text-center text-xs font-medium text-[#102E46]/75 pb-2.5" aria-hidden="true">
         <div>Mo</div>
         <div>Tu</div>
         <div>We</div>
@@ -1042,7 +1466,7 @@ export default function App() {
             <div key={dayItem.dateKey} className="relative h-10 flex items-center justify-center">
               {isSelected && !isSingleSelection && (
                 <div
-                  className={`absolute inset-y-0.5 bg-[#FAF7F2] transition-all ${
+                  className={`absolute inset-y-0.5 bg-[#F1EFEA] ${
                     isStart ? 'left-1/2 right-0' : isEnd ? 'left-0 right-1/2' : 'inset-x-0'
                   }`}
                 />
@@ -1051,7 +1475,10 @@ export default function App() {
               <button
                 type="button"
                 disabled={dayItem.isPast || (dayItem.isBlocked && !canSelectAsCheckout && !switchable)}
-                onClick={() => handleDayClick(dayItem, canSelectAsCheckout)}
+                onClick={() => {
+                  handleDayClick(dayItem, canSelectAsCheckout);
+                  onSelect?.(dayItem, canSelectAsCheckout);
+                }}
                 title={
                   partly && !dayItem.isPast
                     ? `Partly booked: ${dayItem.avail.modes
@@ -1063,19 +1490,27 @@ export default function App() {
                     ? `${dayItem.holidayName} (Holiday Rate)`
                     : undefined
                 }
-                className={`relative z-10 w-9 h-9 rounded-full flex items-center justify-center text-xs sm:text-sm transition-all select-none ${
+                className={`relative z-10 w-9 h-9 rounded-full flex items-center justify-center text-xs sm:text-sm select-none ${
                   dayItem.isPast
-                    ? 'text-slate-300 line-through cursor-not-allowed'
+                    ? 'text-[#102E46]/25 line-through cursor-not-allowed'
                     : switchable && !isStart && !isEnd && !canSelectAsCheckout
                     ? 'bg-amber-50 text-amber-800 font-semibold cursor-pointer hover:ring-1 hover:ring-amber-400'
                     : dayItem.isBlocked && !isStart && !isEnd && !canSelectAsCheckout
                     ? 'bg-rose-50/80 text-rose-300 line-through cursor-not-allowed'
                     : isStart || isEnd
-                    ? 'bg-[#102E46] text-white font-bold shadow-md ring-2 ring-[#C2A06B] cursor-pointer scale-105'
+                    ? 'bg-[#102E46] text-[#FAF7F2] font-semibold shadow-sm ring-2 ring-[#C2A06B] cursor-pointer'
                     : isMiddle
-                    ? 'bg-[#102E46]/12 text-[#102E46] font-bold cursor-pointer'
-                    : 'hover:bg-[#FAF7F2] hover:text-[#102E46] text-slate-700 font-semibold cursor-pointer'
+                    ? 'bg-[#102E46]/12 text-[#102E46] font-semibold cursor-pointer'
+                    : `${
+                        dayItem.isPeakDay && !selectedPackage.isEvent ? 'bg-[#EADFCB]/70' : ''
+                      } hover:bg-[#F1EFEA] hover:ring-1 hover:ring-[#102E46]/30 text-[#102E46] font-medium cursor-pointer`
                 }`}
+                aria-label={`${formatReadableDate(dayItem.dateKey)}${
+                  !selectedPackage.isEvent && dayItem.rate ? `, ${formatPHP(dayItem.rate)}` : ''
+                }${dayItem.holidayName ? `, ${dayItem.holidayName}` : ''}${
+                  dayItem.isBlocked && !canSelectAsCheckout && !switchable ? ', booked' : partly ? ', partly booked' : ''
+                }`}
+                aria-pressed={isSelected}
               >
                 {dayItem.day}
                 {partly && !dayItem.isPast && !isStart && !isEnd && (
@@ -1093,46 +1528,61 @@ export default function App() {
   );
 
   const currentTourItem = activeAmenities[activeTourIndex] || activeAmenities[0];
-  const maxSliderGuests = Math.min(selectedPackage.maxPax + MAX_ADDITIONAL_HEADS, 90);
-  const sliderFillPercent = Math.min(100, Math.max(0, ((guestCount - 1) / Math.max(1, maxSliderGuests - 1)) * 100));
+  const reviewAverage =
+    REVIEWS_DATA.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / Math.max(1, REVIEWS_DATA.length);
 
   return (
-    <div
-      className="min-h-screen bg-[#FAF7F2] text-slate-800 selection:bg-[#C2A06B]/30 selection:text-[#102E46]"
-      style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
-    >
-      {/* SCROLL PROGRESS HAIRLINE */}
+    <div className="min-h-screen bg-white text-[#102E46] selection:bg-[#C2A06B]/30 selection:text-[#102E46]">
+      <a href="#main" className="skip-link">
+        Skip to content
+      </a>
+
+      {/* GPU-ACCELERATED SCROLL PROGRESS HAIRLINE */}
       <div
         id="scroll-progress"
         aria-hidden="true"
-        className="fixed top-0 left-0 z-[70] h-[2.5px] transition-[width] duration-75 ease-linear"
+        className="fixed top-0 inset-x-0 z-[70] h-[2.5px] origin-left pointer-events-none"
         style={{
-          width: `${scrollProgress}%`,
+          transform: `scaleX(${scrollProgress})`,
           background: 'linear-gradient(90deg, #3C6E91 0%, #C2A06B 100%)'
         }}
       />
 
+      {/* FLOATING ACTION FEEDBACK TOAST */}
+      {uxToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-20 sm:top-20 inset-x-0 z-[65] flex justify-center px-4 pointer-events-none"
+        >
+          <div className="pointer-events-auto forts-glass-dark text-[#FAF7F2] px-4 py-2.5 rounded-full text-xs font-medium flex items-center gap-2 animate-step-enter">
+            <Check className="w-3.5 h-3.5 text-[#C2A06B] shrink-0" />
+            <span>{uxToast}</span>
+          </div>
+        </div>
+      )}
+
       {/* ADAPTIVE FLOATING LIQUID-GLASS NAVBAR */}
       <header
         id="main-nav"
-        className="fixed top-0 inset-x-0 z-40 px-0 sm:top-4 sm:px-6 transition-all duration-500 pointer-events-none"
+        className="fixed top-0 inset-x-0 z-40 px-0 sm:top-4 sm:px-6 pointer-events-none"
       >
         <div
-          className={`forts-mobile-nav pointer-events-auto max-w-6xl mx-auto rounded-none sm:rounded-full border-x-0 border-t-0 sm:border px-5 sm:px-6 py-5 sm:py-2.5 flex items-center justify-between transition-all duration-300 ${
+          className={`forts-mobile-nav pointer-events-auto max-w-6xl mx-auto rounded-none sm:rounded-full border-x-0 border-t-0 sm:border px-5 sm:px-6 py-4 sm:py-2.5 flex items-center justify-between transition-[background-color,border-color,box-shadow] duration-300 ${
             navScrolled ? 'forts-glass-light' : 'forts-glass-dark'
           }`}
         >
           <a href="#home" className="flex flex-col leading-none group shrink-0">
             <span
-              className={`font-brand-serif text-base sm:text-lg tracking-[0.18em] font-semibold transition-colors ${
-                navScrolled ? 'text-[#FAF7F2] sm:text-[#102E46]' : 'text-[#FAF7F2]'
+              className={`font-brand-serif text-base sm:text-lg tracking-[0.16em] font-semibold transition-colors ${
+                navScrolled ? 'text-[#102E46]' : 'text-[#FAF7F2]'
               }`}
             >
               THE FORTS RIVERSIDE
             </span>
             <span
-              className={`font-mono text-[9px] tracking-[0.26em] uppercase mt-0.5 transition-colors ${
-                navScrolled ? 'text-[#C2A06B] sm:text-[#9E7D4E]' : 'text-[#C2A06B]'
+              className={`tabular-nums text-xs tracking-[0.18em] mt-0.5 transition-colors ${
+                navScrolled ? 'text-[#7A5E36]' : 'text-[#C2A06B]'
               }`}
             >
               Private Resort
@@ -1140,24 +1590,19 @@ export default function App() {
           </a>
 
           <nav
-            className={`hidden lg:flex items-center gap-1 text-xs tracking-wide font-medium transition-colors ${
+            className={`hidden lg:flex items-center gap-1 text-xs font-medium transition-colors ${
               navScrolled ? 'text-[#102E46]' : 'text-[#FAF7F2]'
             }`}
           >
-            {[
-              { href: '#rooms', label: 'Rooms', id: 'rooms' },
-              { href: '#packages', label: 'Packages', id: 'packages' },
-              { href: '#amenities', label: 'Spaces', id: 'amenities' },
-              { href: '#policies', label: 'Policies', id: 'policies' },
-              { href: '#reviews', label: 'Reviews', id: 'reviews' },
-              { href: '#location', label: 'Location', id: 'location' }
-            ].map((item) => (
+            {navItems.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
-                className={`nav-link px-3 py-1.5 rounded-full border transition-all ${
+                className={`px-3 py-1.5 rounded-full border ${
                   activeSection === item.id
-                    ? 'border-[#C2A06B] opacity-100'
+                    ? navScrolled
+                      ? 'border-[#C2A06B] bg-[#102E46]/5 opacity-100'
+                      : 'border-[#C2A06B] bg-white/10 opacity-100'
                     : 'border-transparent opacity-80 hover:opacity-100'
                 }`}
               >
@@ -1169,21 +1614,21 @@ export default function App() {
           <div className="flex items-center gap-2">
             <a
               href="/track"
-              className={`hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium border transition-all ${
+              className={`hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium border ${
                 navScrolled
-                  ? 'border-[#E6DDD0] hover:border-[#C2A06B] text-[#102E46]'
+                  ? 'border-[#E3DFD7] bg-white/60 hover:border-[#C2A06B] text-[#102E46]'
                   : 'border-[#FAF7F2]/25 hover:border-[#C2A06B] text-[#FAF7F2]'
               }`}
             >
               <QrCode className="w-3.5 h-3.5 text-[#C2A06B]" />
-              Tracker
+              My booking
             </a>
             <a
               href="#booking-calendar"
-              className={`hidden sm:inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold transition-all shadow-sm ${
+              className={`hidden sm:inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold shadow-sm ${
                 navScrolled
                   ? 'bg-[#102E46] text-[#FAF7F2] hover:bg-[#153B59]'
-                  : 'bg-[#FAF7F2] text-[#102E46] hover:bg-[#C2A06B]'
+                  : 'bg-[#F6F5F2] text-[#102E46] hover:bg-[#C2A06B]'
               }`}
             >
               Reserve Now
@@ -1191,10 +1636,13 @@ export default function App() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className={`lg:hidden p-2 rounded-full border border-current/20 transition-colors ${
-                navScrolled ? 'text-[#FAF7F2] sm:text-[#102E46]' : 'text-[#FAF7F2]'
+              className={`lg:hidden p-2 rounded-full border ${
+                navScrolled
+                  ? 'border-[#E3DFD7] text-[#102E46] hover:bg-[#F1EFEA]'
+                  : 'border-[#FAF7F2]/25 text-[#FAF7F2] hover:bg-white/10'
               }`}
               aria-label="Toggle Menu"
+              aria-expanded={mobileMenuOpen}
             >
               {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
@@ -1202,133 +1650,56 @@ export default function App() {
         </div>
 
         {mobileMenuOpen && (
-          <div className="pointer-events-auto lg:hidden mt-2 max-w-6xl mx-auto rounded-3xl forts-glass-light text-[#102E46] p-4 shadow-xl animate-step-enter">
-            <div className="flex flex-col gap-1 text-sm font-medium">
-              {[
-                { href: '#booking-calendar', label: 'Plan Your Stay' },
-                { href: '#rooms', label: 'Our 4 Relaxing Rooms' },
-                { href: '#packages', label: 'Packages & Rates' },
-                { href: '#amenities', label: 'Amenities & Spaces' },
-                { href: '#policies', label: 'House Rules & Terms' },
-                { href: '#reviews', label: 'Guest Reviews' },
-                { href: '#location', label: 'Directions & Map' }
-              ].map((link) => (
+          <div className="pointer-events-auto lg:hidden mt-2 mx-3 sm:mx-auto max-w-6xl rounded-3xl forts-glass-panel text-[#102E46] p-4 animate-step-enter">
+            <nav aria-label="Site sections" className="flex flex-col gap-1 text-sm font-medium">
+              {navItems.map((link) => (
                 <a
                   key={link.href}
                   href={link.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="px-4 py-2.5 rounded-xl hover:bg-[#F4EFE6] transition-colors"
+                  className="px-4 py-3 rounded-xl hover:bg-[#F1EFEA]"
                 >
                   {link.label}
                 </a>
               ))}
               <a
+                href="#booking-calendar"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-4 py-3 rounded-xl bg-[#102E46] text-[#FAF7F2] mt-2 text-center font-semibold"
+              >
+                Reserve Now
+              </a>
+              <a
                 href="/track"
                 onClick={() => setMobileMenuOpen(false)}
-                className="px-4 py-2.5 rounded-xl bg-[#102E46] text-[#FAF7F2] mt-1 text-center font-semibold"
+                className="px-4 py-3 rounded-xl border border-[#E3DFD7] text-center font-semibold"
               >
-                Open Booking Tracker / Gate Pass
+                My booking
               </a>
-            </div>
+            </nav>
           </div>
         )}
       </header>
 
+      <main id="main">
       {/* ========================================================================
           SCROLL-DRIVEN DAY-TO-NIGHT HERO
       ======================================================================== */}
-      <section id="home" className="relative h-[200svh]">
+      <section id="home" className="relative h-[150svh] sm:h-[200svh]">
         <div
           onMouseMove={handleHeroPointerMove}
           onMouseLeave={() => setHeroParallax({ x: 0, y: 0 })}
           className="sticky top-0 h-screen flex flex-col justify-between overflow-hidden bg-[#102E46] text-[#FAF7F2] pt-24 sm:pt-28 pb-0"
         >
-        <div
-          id="hero-bg-layer"
-          className="absolute inset-0 transition-transform duration-300 ease-out will-change-transform"
-          style={{
-            transform: `translate3d(${heroParallax.x}px, ${heroParallax.y}px, 0) scale(1.06)`
-          }}
-        >
-          {/* Scrub between daytime and nighttime scenes as the hero scrolls. */}
           <div
-            aria-hidden="true"
-            className="absolute inset-0"
-            style={{ opacity: 1 - heroNightProgress }}
-          >
-            <SmartResortImage
-              uploadedSrc={photoUrl(cmsConfig?.site_photos, 'cover')}
-              localSrc={SITE_IMAGES.heroBackground}
-              fallbackSrc={FALLBACK_IMAGES.heroBackground}
-              alt=""
-              className="w-full h-full object-cover object-[78%_center] opacity-95 sm:object-center"
-            />
-          </div>
-          <div
-            aria-hidden="true"
-            className="absolute inset-0"
-            style={{ opacity: heroNightProgress }}
-          >
-            <SmartResortImage
-              localSrc={nightHeroSrc}
-              fallbackSrc={nightHeroSrc}
-              alt=""
-              className="w-full h-full object-cover object-[78%_center] opacity-95 sm:object-center"
-            />
-          </div>
-
-          {/* 2a. Mobile scrim: rich dark navy so text stays high-contrast when pool is cropped out */}
-          <div
-            className="md:hidden absolute inset-0 transition-all duration-700"
+            id="hero-bg-layer"
+            className="absolute inset-0 transition-transform duration-300 ease-out will-change-transform"
             style={{
-              background: `
-                linear-gradient(90deg, rgba(11, 34, 54, 0.88) 0%, rgba(16, 46, 70, 0.58) 58%, rgba(16, 46, 70, 0.2) 100%),
-                linear-gradient(180deg, rgba(11, 34, 54, 0.22) 0%, rgba(11, 34, 54, 0.12) 58%, rgba(11, 34, 54, 0.2) 100%)
-              `
-            }}
-          />
-
-          {/* 2b. Desktop directional scrim: darker on left for text, lifted softly around pool */}
-          <div
-            className="hidden md:block absolute inset-0 transition-all duration-700"
-            style={{
-              background: `
-                radial-gradient(ellipse 34% 30% at 78% 42%, rgba(16, 46, 70, 0.08) 0%, rgba(16, 46, 70, 0.32) 55%, rgba(16, 46, 70, 0.72) 100%),
-                linear-gradient(90deg, rgba(11, 34, 54, 0.88) 0%, rgba(16, 46, 70, 0.68) 44%, rgba(16, 46, 70, 0.22) 76%, rgba(16, 46, 70, 0.12) 100%)
-              `
-            }}
-          />
-
-          <div
-            aria-hidden="true"
-            className="absolute inset-0"
-            style={{
-              background: HERO_AMBIANCES.morning.gradient,
-              opacity: (1 - heroNightProgress) * 0.55
-            }}
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0"
-            style={{
-              background: HERO_AMBIANCES.night.gradient,
-              opacity: heroNightProgress * 0.55
-            }}
-          />
-
-          {/* 3. Feathered spotlight over the pool, crossfaded with the hero photos. */}
-          <div
-            aria-hidden="true"
-            className="hidden md:block absolute inset-0 z-10 pointer-events-none"
-            style={{
-              WebkitMaskImage:
-                'radial-gradient(ellipse 28% 35% at 83% 46%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.6) 52%, rgba(0,0,0,0) 100%)',
-              maskImage:
-                'radial-gradient(ellipse 28% 35% at 83% 46%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.6) 52%, rgba(0,0,0,0) 100%)',
-              filter: 'brightness(1.05) contrast(1.06) saturate(1.18)'
+              transform: `translate3d(${heroParallax.x}px, ${heroParallax.y}px, 0) scale(1.05)`
             }}
           >
             <div
+              aria-hidden="true"
               className="absolute inset-0"
               style={{ opacity: 1 - heroNightProgress }}
             >
@@ -1337,10 +1708,11 @@ export default function App() {
                 localSrc={SITE_IMAGES.heroBackground}
                 fallbackSrc={FALLBACK_IMAGES.heroBackground}
                 alt=""
-                className="w-full h-full object-cover opacity-90"
+                className="w-full h-full object-cover object-[78%_center] opacity-95 sm:object-center"
               />
             </div>
             <div
+              aria-hidden="true"
               className="absolute inset-0"
               style={{ opacity: heroNightProgress }}
             >
@@ -1348,631 +1720,935 @@ export default function App() {
                 localSrc={nightHeroSrc}
                 fallbackSrc={nightHeroSrc}
                 alt=""
-                className="w-full h-full object-cover opacity-90"
+                className="w-full h-full object-cover object-[78%_center] opacity-95 sm:object-center"
               />
             </div>
-          </div>
-        </div>
 
-        <canvas
-          id="river-canvas"
-          ref={causticCanvasRef}
-          aria-hidden="true"
-          className="absolute inset-0 w-full h-full pointer-events-none opacity-65"
-        />
+            <div
+              className="md:hidden absolute inset-0"
+              style={{
+                background: `
+                  linear-gradient(90deg, rgba(11, 34, 54, 0.88) 0%, rgba(16, 46, 70, 0.58) 58%, rgba(16, 46, 70, 0.2) 100%),
+                  linear-gradient(180deg, rgba(11, 34, 54, 0.22) 0%, rgba(11, 34, 54, 0.12) 58%, rgba(11, 34, 54, 0.2) 100%)
+                `
+              }}
+            />
 
-        <div
-          ref={heroIntroRef}
-          className="relative z-10 max-w-6xl mx-auto w-full px-5 sm:px-8 my-auto py-8 sm:py-12"
-        >
-          <div className="mb-7 hero-intro-item">
-            <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full forts-glass-dark text-[11px] font-mono tracking-[0.14em] text-[#FAF7F2]/90 uppercase">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#C2A06B]" />
-              Bustos, Bulacan
-            </div>
-          </div>
+            <div
+              className="hidden md:block absolute inset-0"
+              style={{
+                background: `
+                  radial-gradient(ellipse 34% 30% at 78% 42%, rgba(16, 46, 70, 0.08) 0%, rgba(16, 46, 70, 0.32) 55%, rgba(16, 46, 70, 0.72) 100%),
+                  linear-gradient(90deg, rgba(11, 34, 54, 0.88) 0%, rgba(16, 46, 70, 0.68) 44%, rgba(16, 46, 70, 0.22) 76%, rgba(16, 46, 70, 0.12) 100%)
+                `
+              }}
+            />
 
-          <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-end">
-            <div className="lg:col-span-7">
-              <h1 className="hero-intro-item font-brand-serif font-light text-[clamp(3.25rem,14vw,6.6rem)] sm:text-[clamp(2.35rem,6vw,5.4rem)] tracking-[-0.02em] leading-[1.03] text-[#FAF7F2]">
-                The Forts{' '}
-                <TextType
-                  text="Riverside"
-                  className="block italic text-[#C2A06B] sm:inline"
+            <div
+              aria-hidden="true"
+              className="absolute inset-0"
+              style={{
+                background: HERO_AMBIANCES.morning.gradient,
+                opacity: (1 - heroNightProgress) * 0.55
+              }}
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0"
+              style={{
+                background: HERO_AMBIANCES.night.gradient,
+                opacity: heroNightProgress * 0.55
+              }}
+            />
+
+            <div
+              aria-hidden="true"
+              className="hidden md:block absolute inset-0 z-10 pointer-events-none"
+              style={{
+                WebkitMaskImage:
+                  'radial-gradient(ellipse 28% 35% at 83% 46%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.6) 52%, rgba(0,0,0,0) 100%)',
+                maskImage:
+                  'radial-gradient(ellipse 28% 35% at 83% 46%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.6) 52%, rgba(0,0,0,0) 100%)',
+                filter: 'brightness(1.05) contrast(1.06) saturate(1.18)'
+              }}
+            >
+              <div className="absolute inset-0" style={{ opacity: 1 - heroNightProgress }}>
+                <SmartResortImage
+                  uploadedSrc={photoUrl(cmsConfig?.site_photos, 'cover')}
+                  localSrc={SITE_IMAGES.heroBackground}
+                  fallbackSrc={FALLBACK_IMAGES.heroBackground}
+                  alt=""
+                  className="w-full h-full object-cover opacity-90"
                 />
-              </h1>
-              <p className="hero-intro-item mt-6 text-sm sm:text-lg text-[#FAF7F2]/85 max-w-xl leading-relaxed font-light">
-                Reserve the <strong className="font-medium text-[#FAF7F2]">Whole Resort Exclusively</strong>{' '}
-                for your family and barkada, or celebrate{' '}
-                <strong className="font-medium text-[#FAF7F2]">Private Events</strong> riverside.
-              </p>
-
-              <div className="hero-intro-item mt-9 flex flex-wrap items-center gap-2 sm:gap-3.5">
-                <a
-                  href="#booking-calendar"
-                  className="inline-flex items-center gap-2.5 px-3 sm:px-6 py-3.5 rounded-full bg-[#FAF7F2] text-[#102E46] text-sm font-semibold whitespace-nowrap hover:bg-[#C2A06B] transition-all shadow-lg shadow-[#102E46]/30"
-                >
-                  See Availability
-                  <ArrowRight className="w-4 h-4" />
-                </a>
-                <a
-                  href="#rooms"
-                  className="inline-flex items-center gap-2 px-3 sm:px-6 py-3.5 rounded-full forts-glass-dark text-[#FAF7F2] text-sm font-medium whitespace-nowrap hover:bg-[#FAF7F2]/15 transition-all"
-                >
-                  Explore our Rooms
-                </a>
               </div>
-
-              <div className="hero-intro-item mt-7 inline-flex items-center gap-2 text-xs font-mono tracking-[0.12em] uppercase text-[#FAF7F2]/75">
-                <ChevronDown className="w-4 h-4 text-[#C2A06B]" />
-                Scroll down
+              <div className="absolute inset-0" style={{ opacity: heroNightProgress }}>
+                <SmartResortImage
+                  localSrc={nightHeroSrc}
+                  fallbackSrc={nightHeroSrc}
+                  alt=""
+                  className="w-full h-full object-cover opacity-90"
+                />
               </div>
             </div>
           </div>
-        </div>
 
-        {/* Subtle Horizontal Marquee Strip in Warm Sand (#F4EFE6) */}
-        <div className="relative z-10 border-t border-[#E6DDD0] bg-[#F4EFE6] text-[#102E46] py-3.5 overflow-hidden">
-          <div className="marquee-track flex items-center gap-10 text-xs font-mono tracking-[0.16em] uppercase whitespace-nowrap">
-            {[0, 1].map((copyIndex) => (
-              <div key={copyIndex} className="flex items-center gap-10">
-                <span>{fillPrices(activeBanner.highlight, sitePrices)}</span>
-                <span className="text-[#9E7D4E]">✦</span>
-                <span>{fillPrices(activeBanner.subtext1, sitePrices)}</span>
-                <span className="text-[#9E7D4E]">✦</span>
-                <span>{fillPrices(activeBanner.subtext2, sitePrices)}</span>
-                <span className="text-[#9E7D4E]">✦</span>
+          <canvas
+            id="river-canvas"
+            ref={causticCanvasRef}
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full pointer-events-none opacity-65"
+          />
+
+          <div
+            ref={heroIntroRef}
+            className="relative z-10 max-w-6xl mx-auto w-full px-5 sm:px-8 my-auto py-8 sm:py-12"
+          >
+            <div className="mb-6 hero-intro-item">
+              <p className="inline-flex items-center gap-2 text-sm font-medium text-[#FAF7F2]/90">
+                <MapPin className="w-4 h-4 text-[#C2A06B]" aria-hidden="true" />
+                Private resort on the Angat River · Bustos, Bulacan
+              </p>
+            </div>
+
+            <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-end">
+              <div className="lg:col-span-7">
+                <h1 className="hero-intro-item font-brand-serif text-[clamp(2.9rem,12vw,6rem)] sm:text-[clamp(2.6rem,5.8vw,5.4rem)] tracking-[-0.015em] leading-[1.02] text-[#FAF7F2]">
+                  The Forts <span className="block sm:inline">Riverside</span>
+                </h1>
+                <p className="hero-intro-item mt-5 text-sm sm:text-lg text-[#FAF7F2]/85 max-w-xl leading-relaxed font-normal">
+                  Reserve the <strong className="font-medium text-[#FAF7F2]">whole resort exclusively</strong>{' '}
+                  for your family and barkada, or host{' '}
+                  <strong className="font-medium text-[#FAF7F2]">private riverside events</strong> up to 100 guests.
+                </p>
               </div>
-            ))}
-          </div>
-        </div>
-        </div>
-      </section>
+            </div>
 
-      {/* ========================================================================
-          EDITORIAL 2-STEP LIVE RESERVATION CALCULATOR
-      ======================================================================== */}
-      <section
-        id="booking-calendar"
-        className="py-20 sm:py-28 bg-[#FAF7F2] text-[#102E46] px-5 sm:px-8"
-      >
-        <div className="max-w-6xl mx-auto">
-          <div className="max-w-2xl mb-12 reveal">
-            <span className="font-mono text-xs uppercase tracking-[0.2em] text-[#9E7D4E]">
-              Simple 2-Step Reservation
-            </span>
-            <h2 className="mt-3 font-brand-serif text-4xl sm:text-5xl font-medium tracking-[-0.015em] text-[#102E46] leading-[1.08]">
-              Plan Your Riverside Stay
-            </h2>
-            <p className="mt-4 text-[#102E46]/75 text-sm sm:text-base leading-relaxed">
-              Tell us what kind of visit you’re planning, see which dates are free, and add your
-              guest count—we’ll automatically match the right package and rooms for your group.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-            {/* LEFT 7 COLUMNS: STEP CANVAS */}
-            <div className="lg:col-span-7 space-y-6">
+            {/* HERO BOOKING BAR */}
+            <div className="hero-intro-item relative z-30 mt-8 max-w-5xl">
               <div
-                id="booking-stepper"
-                className="flex flex-wrap items-center gap-3 text-xs font-semibold scroll-mt-24 sm:scroll-mt-20"
+                className={`forts-glass-pill w-full rounded-[1.75rem] lg:rounded-full text-[#102E46] flex flex-col lg:flex-row items-stretch lg:items-center ${
+                  heroBookingPanel ? 'is-active' : ''
+                }`}
               >
-                {[1, 2].map((step) => (
-                  <Fragment key={step}>
-                    {step === 2 && <span className="font-mono text-[#9E7D4E]">→</span>}
-                    <button
-                      type="button"
-                      onClick={() => setWizardStep(step)}
-                      className={`flex items-center gap-2 rounded-full px-4 py-2.5 transition-all cursor-pointer ${
-                        wizardStep === step
-                          ? 'bg-[#102E46] text-[#FAF7F2] shadow-sm'
-                          : 'bg-white text-[#102E46]/75 border border-[#E6DDD0] hover:border-[#102E46]'
+                {/* 1. WHAT BOOKING */}
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-haspopup="dialog"
+                  aria-expanded={heroBookingPanel === 'what'}
+                  onClick={() => setHeroBookingPanel(heroBookingPanel === 'what' ? null : 'what')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setHeroBookingPanel('what');
+                    }
+                  }}
+                  className={`forts-booking-field relative flex-1 min-w-0 px-5 py-3.5 lg:px-6 lg:py-4 rounded-t-[1.75rem] lg:rounded-full cursor-pointer flex items-center justify-between ${
+                    heroBookingPanel === 'what' ? 'is-active z-10' : ''
+                  }`}
+                >
+                  <div className="min-w-0 pr-2">
+                    <span className="block tabular-nums text-xs text-[#102E46]/75 font-medium">
+                      Stay or event
+                    </span>
+                    <span className="mt-0.5 block truncate text-sm font-semibold text-[#102E46]">
+                      {selectedBookingType === 'events'
+                        ? selectedPackage.shortName
+                        : scheduleChosen
+                        ? selectedPackage.shortName
+                        : 'Choose a schedule'}
+                    </span>
+                  </div>
+                </div>
+
+                <div
+                  className={`hidden lg:block w-[1px] h-8 bg-[#102E46]/12 transition-opacity ${
+                    heroBookingPanel === 'what' || heroBookingPanel === 'when'
+                      ? 'opacity-0'
+                      : 'opacity-100'
+                  }`}
+                />
+
+                {/* 2. WHEN */}
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-haspopup="dialog"
+                  aria-expanded={heroBookingPanel === 'when'}
+                  onClick={() => setHeroBookingPanel(heroBookingPanel === 'when' ? null : 'when')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setHeroBookingPanel('when');
+                    }
+                  }}
+                  className={`forts-booking-field relative flex-1 min-w-0 px-5 py-3.5 lg:px-6 lg:py-4 lg:rounded-full cursor-pointer flex items-center justify-between border-t lg:border-t-0 border-[#102E46]/10 ${
+                    heroBookingPanel === 'when' ? 'is-active z-10' : ''
+                  }`}
+                >
+                  <div className="min-w-0 pr-2">
+                    <span className="block tabular-nums text-xs text-[#102E46]/75 font-medium">
+                      Check-in dates
+                    </span>
+                    <span
+                      className={`mt-0.5 block truncate text-sm font-semibold ${
+                        checkInDateKey ? 'text-[#102E46]' : 'text-[#102E46]/75'
                       }`}
                     >
-                      <span
-                        className={`font-mono ${
-                          wizardStep === step ? 'text-[#C2A06B]' : 'text-[#9E7D4E]'
-                        }`}
-                      >
-                        {step}
-                      </span>
-                      {step === 1 ? 'Visit Dates & Guests' : 'Room & Extras'}
+                      {checkInDateKey
+                        ? selectedPackage.isOvernightMultiDay
+                          ? `${formatReadableDate(checkInDateKey)} – ${formatReadableDate(checkOutDateKey)}`
+                          : formatReadableDate(checkInDateKey)
+                        : 'Add your dates'}
+                    </span>
+                  </div>
+
+                  {selectedDates.length > 0 && heroBookingPanel === 'when' && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedDates([]);
+                      }}
+                      aria-label="Clear dates"
+                      className="w-6 h-6 rounded-full bg-[#F1EFEA] hover:bg-[#E6DDD0] text-[#102E46] flex items-center justify-center shrink-0"
+                    >
+                      <X className="w-3.5 h-3.5" />
                     </button>
-                  </Fragment>
-                ))}
+                  )}
+                </div>
+
+                <div
+                  className={`hidden lg:block w-[1px] h-8 bg-[#102E46]/12 transition-opacity ${
+                    heroBookingPanel === 'when' || heroBookingPanel === 'who'
+                      ? 'opacity-0'
+                      : 'opacity-100'
+                  }`}
+                />
+
+                {/* 3. WHO + PRIMARY CTA */}
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-haspopup="dialog"
+                  aria-expanded={heroBookingPanel === 'who'}
+                  onClick={() => setHeroBookingPanel(heroBookingPanel === 'who' ? null : 'who')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setHeroBookingPanel('who');
+                    }
+                  }}
+                  className={`forts-booking-field relative flex-[1.15] min-w-0 pl-5 pr-2.5 py-2.5 lg:pl-6 lg:pr-2 lg:py-2 rounded-b-[1.75rem] lg:rounded-full cursor-pointer flex items-center justify-between gap-2 border-t lg:border-t-0 border-[#102E46]/10 ${
+                    heroBookingPanel === 'who' ? 'is-active z-10' : ''
+                  }`}
+                >
+                  <div className="min-w-0 py-1">
+                    <span className="block tabular-nums text-xs text-[#102E46]/75 font-medium">
+                      Group size
+                    </span>
+                    <span className="mt-0.5 block truncate text-sm font-semibold text-[#102E46]">
+                      {guestCount} {guestCount === 1 ? 'guest' : 'guests'}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setWizardStep(1);
+                      setOpenPicker(checkInDateKey ? null : 'quick-edit');
+                      setHeroBookingPanel(null);
+                      document
+                        .getElementById('booking-calendar')
+                        ?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                    className="inline-flex bg-[#102E46] text-white hover:bg-[#153B59] items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 py-3.5 text-xs lg:text-sm font-semibold shrink-0 cursor-pointer"
+                  >
+                    <CalendarDays className="h-4 w-4" />
+                    <span>{checkInDateKey ? 'View rate' : 'Check availability'}</span>
+                    <ArrowRight className="h-4 w-4 hidden md:inline" />
+                  </button>
+                </div>
               </div>
 
-              {/* --- STEP 1: VISIT, SCHEDULE, GUESTS & DATES --- */}
-              {wizardStep === 1 && (
-                <div className="space-y-6 animate-step-enter">
-                  <div className="rounded-3xl border border-[#E6DDD0] bg-white p-6 shadow-sm space-y-5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h3 className="font-brand-serif text-2xl font-medium text-[#102E46]">
-                          What kind of visit are you planning?
-                        </h3>
-                        {!visitCollapsed && (
-                          <p className="text-xs text-[#102E46]/65 mt-1">
-                            Choose between an exclusive family/barkada resort stay or a large event
-                            celebration.
-                          </p>
-                        )}
-                      </div>
-                      {visitCollapsed && (
-                        <button
-                          type="button"
-                          onClick={() => setOpenPicker('visit')}
-                          className="text-xs font-bold text-[#3C6E91] underline underline-offset-4 cursor-pointer shrink-0"
-                        >
-                          Change
-                        </button>
-                      )}
-                    </div>
+              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 pl-2 text-xs tabular-nums text-[#FAF7F2]/75">
+                <span className="inline-flex items-center gap-1.5">
+                  <ChevronDown className="h-3.5 w-3.5 text-[#C2A06B]" />
+                  Scroll down
+                </span>
+              </div>
+            </div>
+          </div>
 
-                    <div className={bothCollapsed ? 'grid grid-cols-2 gap-3 sm:gap-4' : 'space-y-6'}>
-                      <div
-                        className={`grid grid-cols-1 ${visitCollapsed ? '' : 'sm:grid-cols-2'} gap-4`}
+          {/* HERO POPOVER DIALOG (WHAT / WHEN / WHO) */}
+          {heroBookingPanel &&
+            createPortal(
+              <div
+                className="fixed inset-0 z-[80] flex items-center justify-center bg-[#0C2235]/55 p-4 backdrop-blur-sm animate-fade-in"
+                onMouseDown={(event) => {
+                  if (event.target === event.currentTarget) setHeroBookingPanel(null);
+                }}
+              >
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="hero-booking-dialog-title"
+                  onMouseDown={(event) => event.stopPropagation()}
+                  className="forts-glass-panel animate-modal-pop max-h-[min(88vh,760px)] w-full max-w-2xl overflow-y-auto rounded-[1.75rem] p-5 text-[#102E46] sm:p-7"
+                >
+                  <div className="mb-5 flex items-start justify-between gap-4">
+                    <div>
+                      <h2
+                        id="hero-booking-dialog-title"
+                        className="font-brand-serif text-3xl"
                       >
-                        {BOOKING_TYPES.filter(
-                          (t) => !visitCollapsed || t.id === selectedBookingType
-                        ).map((type) => {
+                        {heroBookingPanel === 'what'
+                          ? 'What booking are you planning?'
+                          : heroBookingPanel === 'when'
+                          ? 'Choose your dates'
+                          : 'Who is joining you?'}
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setHeroBookingPanel(null)}
+                      aria-label="Close booking options"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#E3DFD7] bg-white/80 text-[#102E46]/80 hover:bg-white hover:text-[#102E46] cursor-pointer"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  {heroBookingPanel === 'what' && (
+                    <div className="space-y-5">
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {BOOKING_TYPES.map((type) => {
                           const Icon = type.icon;
-                          const isSelected = occasionChosen && selectedBookingType === type.id;
+                          const selected = selectedBookingType === type.id;
                           return (
                             <button
                               key={type.id}
                               type="button"
-                              onClick={() =>
-                                visitCollapsed
-                                  ? setOpenPicker('visit')
-                                  : (handleSwitchBookingType(type.id), setOpenPicker(null))
-                              }
-                              className={`text-left h-full ${
-                                visitCollapsed ? 'p-3.5 sm:p-4 justify-center' : 'p-5 justify-between'
-                              } rounded-2xl transition-all cursor-pointer flex flex-col ${
-                                isSelected
-                                  ? 'border-2 border-[#102E46] bg-[#F4EFE6]/60'
-                                  : 'border border-[#E6DDD0] bg-white hover:border-[#3C6E91]'
+                              onClick={() => handleSwitchBookingType(type.id)}
+                              className={`rounded-2xl border p-4 text-left cursor-pointer ${
+                                selected
+                                  ? 'border-[#102E46] bg-[#F1EFEA] shadow-sm'
+                                  : 'border-[#E3DFD7] bg-white hover:border-[#C2A06B]'
                               }`}
                             >
-                              {visitCollapsed ? (
-                                <div className="flex items-center gap-2.5 sm:gap-3">
-                                  <span className="w-9 h-9 rounded-xl bg-[#102E46] text-[#C2A06B] flex items-center justify-center shrink-0">
-                                    <Icon className="w-4 h-4" />
-                                  </span>
-                                  <h4 className="font-brand-serif text-lg sm:text-xl font-medium text-[#102E46] leading-tight">
-                                    {type.title}
-                                  </h4>
-                                </div>
-                              ) : (
-                                <div>
-                                  <div className="flex items-center justify-between mb-3">
-                                    <span
-                                      className={`w-9 h-9 rounded-xl flex items-center justify-center ${
-                                        isSelected
-                                          ? 'bg-[#102E46] text-[#C2A06B]'
-                                          : 'bg-[#F4EFE6] text-[#102E46]'
-                                      }`}
-                                    >
-                                      <Icon className="w-4 h-4" />
-                                    </span>
-                                    <span
-                                      className={`font-mono text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full ${
-                                        isSelected
-                                          ? 'bg-[#102E46] text-[#FAF7F2]'
-                                          : 'bg-[#F4EFE6] text-[#9E7D4E]'
-                                      }`}
-                                    >
-                                      {type.badge}
-                                    </span>
-                                  </div>
-                                  <h4 className="font-brand-serif text-xl font-medium text-[#102E46]">
-                                    {type.title}
-                                  </h4>
-                                  <p className="mt-1.5 text-xs text-[#102E46]/70 leading-relaxed">
-                                    {type.shortDesc}
-                                  </p>
-                                </div>
-                              )}
+                              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#102E46] text-[#C2A06B]">
+                                <Icon className="h-5 w-5" />
+                              </span>
+                              <span className="mt-3 block font-semibold">{type.title}</span>
+                              <span className="mt-1 block text-xs leading-relaxed text-[#102E46]/80">
+                                {type.subtitle}
+                              </span>
                             </button>
                           );
                         })}
                       </div>
 
-                      {occasionChosen && (
-                        <div className={bothCollapsed ? 'h-full' : undefined}>
-                          {!bothCollapsed && (
-                            <div className="flex items-center justify-between gap-3 mb-3">
-                              <h4 className="font-brand-serif text-2xl font-medium text-[#102E46]">
-                                {choiceCollapsed ? 'Selected' : 'Select'}{' '}
-                                {selectedBookingType === 'resort' ? 'Schedule' : 'Celebration'}
-                              </h4>
-                              {choiceCollapsed && (
+                      {selectedBookingType === 'resort' ? (
+                        <div>
+                          <p className="mb-2 tabular-nums text-xs text-[#7A5E36]">
+                            Exclusive resort schedule
+                          </p>
+                          <div className="grid gap-2 sm:grid-cols-3">
+                            {[
+                              { id: 'day', packageId: 'day-tour' },
+                              { id: 'night', packageId: 'night-tour' },
+                              { id: 'overnight', packageId: 'overnight-family' }
+                            ].map(({ id, packageId }) => {
+                              const pkg = activePackages.find((item) => item.id === packageId);
+                              if (!pkg) return null;
+                              const Icon = pkg.icon || BedDouble;
+                              const selected = scheduleChosen && resortScheduleMode === id;
+                              return (
                                 <button
+                                  key={id}
                                   type="button"
-                                  onClick={() => setOpenPicker('choice')}
-                                  className="text-xs font-bold text-[#3C6E91] underline underline-offset-4 cursor-pointer shrink-0"
+                                  onClick={() => {
+                                    handleSwitchScheduleMode(id);
+                                    setHeroBookingPanel('when');
+                                  }}
+                                  className={`rounded-2xl border p-3.5 text-left cursor-pointer ${
+                                    selected
+                                      ? 'border-[#102E46] bg-[#F1EFEA]'
+                                      : 'border-[#E3DFD7] bg-white hover:border-[#C2A06B]'
+                                  }`}
                                 >
-                                  Change
+                                  <span className="flex items-center gap-2 font-semibold text-sm">
+                                    <Icon className="h-4 w-4 text-[#7A5E36]" />
+                                    {pkg.shortName}
+                                  </span>
+                                  <span className="mt-1 block text-xs text-[#102E46]/80">
+                                    {pkg.timeLabel}
+                                  </span>
                                 </button>
-                              )}
-                            </div>
-                          )}
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : (
+                        <div>
+                          <p className="mb-2 tabular-nums text-xs text-[#7A5E36]">
+                            Events &amp; celebrations
+                          </p>
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            {activePackages
+                              .filter((pkg) => pkg.isEvent)
+                              .map((pkg) => {
+                                const Icon = pkg.icon || BedDouble;
+                                const selected = selectedEventPkgId === pkg.id;
+                                return (
+                                  <button
+                                    key={pkg.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedEventPkgId(pkg.id);
+                                      setOccasionChosen(true);
+                                      setHeroBookingPanel('when');
+                                    }}
+                                    className={`rounded-2xl border p-3.5 text-left cursor-pointer ${
+                                      selected
+                                        ? 'border-[#102E46] bg-[#F1EFEA]'
+                                        : 'border-[#E3DFD7] bg-white hover:border-[#C2A06B]'
+                                    }`}
+                                  >
+                                    <span className="flex items-center gap-2 font-semibold text-sm">
+                                      <Icon className="h-4 w-4 text-[#7A5E36]" />
+                                      {pkg.shortName}
+                                    </span>
+                                    <span className="mt-1 block text-xs text-[#102E46]/80">
+                                      {pkg.paxLabel}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                          </div>
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setHeroBookingPanel('when')}
+                        className="inline-flex items-center gap-2 rounded-full bg-[#102E46] px-5 py-3 text-xs font-semibold text-[#FAF7F2] hover:bg-[#153B59] cursor-pointer"
+                      >
+                        Choose dates <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
 
-                          {selectedBookingType === 'resort' ? (
-                            <div
-                              className={`grid grid-cols-1 ${
-                                choiceCollapsed ? 'h-full' : 'sm:grid-cols-3'
-                              } gap-3`}
+                  {heroBookingPanel === 'when' && (
+                    <div>
+                      <div className="mb-4 flex items-center justify-between gap-3">
+                        <p className="text-sm text-[#102E46]/80" aria-live="polite">
+                          {!selectedPackage.isOvernightMultiDay
+                            ? 'Select a date to check availability for this visit.'
+                            : selectedDates.length === 1
+                            ? `Check-in ${formatReadableDate(selectedDates[0])}. Now tap your check-out date (up to 2 nights).`
+                            : 'Tap your check-in date, then your check-out date. Stay up to 2 nights.'}
+                        </p>
+                        <div className="flex shrink-0 items-center gap-2">
+                          {selectedDates.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedDates([])}
+                              className="px-2 text-xs font-semibold text-[#3C6E91] underline underline-offset-4 cursor-pointer"
                             >
+                              Clear
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              currentMonth === 0
+                                ? (setCurrentMonth(11), setCurrentYear((year) => year - 1))
+                                : setCurrentMonth((month) => month - 1)
+                            }
+                            aria-label="Previous month"
+                            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E3DFD7] bg-white hover:bg-[#F1EFEA] cursor-pointer"
+                          >
+                            <ChevronLeft className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              currentMonth === 11
+                                ? (setCurrentMonth(0), setCurrentYear((year) => year + 1))
+                                : setCurrentMonth((month) => month + 1)
+                            }
+                            aria-label="Next month"
+                            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E3DFD7] bg-white hover:bg-[#F1EFEA] cursor-pointer"
+                          >
+                            <ChevronRight className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                      <div className="mb-3">{renderCalendarStatus()}</div>
+                      <div className="grid gap-6 md:grid-cols-2 bg-white/85 rounded-2xl border border-[#E3DFD7] p-4">
+                        <div>
+                          <h3 className="mb-2 text-center font-semibold text-sm">
+                            {monthNames[currentMonth]} {currentYear}
+                          </h3>
+                          {renderCleanMonthGrid(firstMonthCells, handleHeroDatePick)}
+                        </div>
+                        <div className="hidden md:block">
+                          <h3 className="mb-2 text-center font-semibold text-sm">
+                            {monthNames[secondMonthYear.month]} {secondMonthYear.year}
+                          </h3>
+                          {renderCleanMonthGrid(secondMonthCells, handleHeroDatePick)}
+                        </div>
+                      </div>
+                      {selectedPackage.isOvernightMultiDay && selectedDates.length === 1 && (
+                        <div className="mt-4 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setHeroBookingPanel('who')}
+                            className="inline-flex items-center gap-2 rounded-full bg-[#102E46] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#153B59] cursor-pointer"
+                          >
+                            Continue with 1 night <ArrowRight className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                      {availabilityStatus === 'ready' && (
+                      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 pt-2 text-xs text-[#102E46]/80">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                          Partly booked
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
+                          Fully booked
+                        </span>
+                      </div>
+                      )}
+                    </div>
+                  )}
+
+                  {heroBookingPanel === 'who' && (
+                    <div>
+                      <p className="mb-4 text-sm text-[#102E46]/80">
+                        {selectedBookingType === 'events'
+                          ? 'Events begin at 31 guests.'
+                          : 'We match the right package and included rooms to your group.'}
+                      </p>
+                      <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#E3DFD7] bg-white p-4">
+                        <div>
+                          <p className="font-semibold">Guests</p>
+                          <p className="text-xs text-[#102E46]/80">Adults and children</p>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            aria-label="Decrease guest count"
+                            disabled={guestCount <= (selectedBookingType === 'events' ? 31 : 1)}
+                            onClick={() =>
+                              setGuestCount((count) =>
+                                Math.max(selectedBookingType === 'events' ? 31 : 1, count - 1)
+                              )
+                            }
+                            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E3DFD7] hover:bg-[#F1EFEA] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                          >
+                            <Minus className="h-4 w-4" />
+                          </button>
+                          <span className="w-12 text-center tabular-nums text-lg font-semibold ">
+                            {guestCount}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label="Increase guest count"
+                            disabled={guestCount >= selectedPackage.maxPax + MAX_ADDITIONAL_HEADS}
+                            onClick={() =>
+                              setGuestCount((count) =>
+                                Math.min(selectedPackage.maxPax + MAX_ADDITIONAL_HEADS, count + 1)
+                              )
+                            }
+                            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E3DFD7] hover:bg-[#F1EFEA] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                          >
+                            <Plus className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                      <div className="mt-5 flex items-center justify-between gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setHeroBookingPanel(null)}
+                          className="rounded-full border border-[#E3DFD7] bg-white px-5 py-3 text-xs font-semibold text-[#102E46] hover:border-[#102E46] cursor-pointer"
+                        >
+                          Done
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWizardStep(1);
+                            setOpenPicker(checkInDateKey ? null : 'quick-edit');
+                            setHeroBookingPanel(null);
+                            document
+                              .getElementById('booking-calendar')
+                              ?.scrollIntoView({ behavior: 'smooth' });
+                          }}
+                          className="inline-flex items-center gap-2 rounded-full bg-[#102E46] px-5 py-3 text-xs font-semibold text-[#FAF7F2] hover:bg-[#153B59] cursor-pointer"
+                        >
+                          {checkInDateKey ? 'Review rate breakdown' : 'Pick dates on calendar'}{' '}
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>,
+              document.body
+            )}
+
+          {/* Owner's announcement line (CMS banner), static and readable */}
+          <div className="relative z-10 border-t border-white/10 bg-[#0C2235] text-[#FAF7F2] px-5 py-3.5">
+            <p className="max-w-6xl mx-auto flex flex-wrap items-center justify-center gap-x-6 gap-y-1 text-center text-sm">
+              <span className="font-semibold">{fillPrices(activeBanner.highlight, sitePrices)}</span>
+              <span className="text-[#FAF7F2]/85">{fillPrices(activeBanner.subtext1, sitePrices)}</span>
+              <span className="text-[#FAF7F2]/85">{fillPrices(activeBanner.subtext2, sitePrices)}</span>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ========================================================================
+          2-STEP LIVE RESERVATION CALCULATOR
+      ======================================================================== */}
+      <section
+        id="booking-calendar"
+        className="forts-section-wash py-16 sm:py-24 bg-[#F6F5F2] text-[#102E46] px-5 sm:px-8"
+      >
+        <div className="max-w-6xl mx-auto">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div>
+              <h2 className="font-brand-serif text-4xl sm:text-5xl tracking-[-0.015em] text-[#102E46]">
+                {wizardStep === 1
+                  ? 'Plan your stay'
+                  : selectedPackage.isEvent
+                  ? 'Event schedule & quotation'
+                  : 'Review & hold your dates'}
+              </h2>
+              <p className="mt-2 text-sm text-[#102E46]/80">
+                Book direct with the resort. No platform fees, and the price you see is the price you pay.
+              </p>
+            </div>
+
+            {/* Compact 2-Step Pill Stepper with Completion Feedback */}
+            <div
+              id="booking-stepper"
+              role="group"
+              aria-label="Reservation steps"
+              className="inline-flex items-center bg-white border border-[#E3DFD7] p-1 rounded-full self-start sm:self-auto scroll-mt-24"
+            >
+              <button
+                type="button"
+                aria-current={wizardStep === 1 ? 'step' : undefined}
+                onClick={() => setWizardStep(1)}
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                  wizardStep === 1
+                    ? 'bg-[#102E46] text-[#FAF7F2] shadow-sm'
+                    : 'text-[#102E46]/75 hover:text-[#102E46]'
+                }`}
+              >
+                <span
+                  className={`w-4 h-4 rounded-full tabular-nums text-xs flex items-center justify-center font-semibold ${
+                    wizardStep === 1
+                      ? 'bg-[#C2A06B] text-[#102E46]'
+                      : stepOneReady
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-[#F1EFEA] text-[#7A5E36]'
+                  }`}
+                >
+                  {stepOneReady && wizardStep !== 1 ? <Check className="w-2.5 h-2.5 stroke-[3]" /> : '1'}
+                </span>
+                <span>Plan</span>
+              </button>
+
+              <ChevronRight className="w-3.5 h-3.5 text-[#7A5E36] mx-0.5" />
+
+              <button
+                type="button"
+                aria-current={wizardStep === 2 ? 'step' : undefined}
+                onClick={goToStepTwo}
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                  wizardStep === 2
+                    ? 'bg-[#102E46] text-[#FAF7F2] shadow-sm'
+                    : stepOneReady
+                    ? 'text-[#102E46] hover:bg-[#102E46]/5'
+                    : 'text-[#102E46]/80'
+                }`}
+              >
+                <span
+                  className={`w-4 h-4 rounded-full tabular-nums text-xs flex items-center justify-center font-semibold ${
+                    wizardStep === 2
+                      ? 'bg-[#C2A06B] text-[#102E46]'
+                      : 'bg-[#F1EFEA] text-[#7A5E36]'
+                  }`}
+                >
+                  2
+                </span>
+                <span>{selectedPackage.isEvent ? 'Event schedule' : 'Review & hold'}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* LEFT COLUMN (7 cols) */}
+            <div className="lg:col-span-7 space-y-4">
+              {wizardStep === 1 ? (
+                <div key="step-1" className="space-y-4 animate-step-enter">
+                  {/* 1. SCHEDULE & CALENDAR CARD */}
+                  <div className="forts-surface rounded-3xl overflow-hidden">
+                    <div className="px-4 py-3.5 sm:px-5 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-[#102E46] text-[#C2A06B] flex items-center justify-center shrink-0">
+                          <Clock className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-[#102E46] truncate">
+                            {selectedPackage.shortName}{' '}
+                            <span className="font-normal text-[#102E46]/80 text-xs">
+                              ({selectedPackage.timeLabel})
+                            </span>
+                          </div>
+                          <div className="text-xs text-[#102E46]/80 flex items-center gap-1.5 mt-0.5 truncate">
+                            <span className={checkInDateKey ? 'font-medium text-[#102E46]' : 'text-[#7A5E36] font-medium'}>
+                              {checkInDateKey
+                                ? selectedPackage.isOvernightMultiDay
+                                  ? `${formatReadableDate(checkInDateKey)} – ${formatReadableDate(
+                                      checkOutDateKey
+                                    )}`
+                                  : formatReadableDate(checkInDateKey)
+                                : 'Pick a date below'}
+                            </span>
+                            <span className="text-[#102E46]/40" aria-hidden="true">•</span>
+                            <span>
+                              {guestCount} {guestCount === 1 ? 'guest' : 'guests'}
+                            </span>
+                            {stayPicked && !selectedPackage.isEvent && priceBreakdown.available && (
+                              <>
+                                <span className="text-[#102E46]/40 lg:hidden" aria-hidden="true">•</span>
+                                <span className="tabular-nums font-semibold text-[#26547C] lg:hidden ">
+                                  {formatPHP(priceBreakdown.total)}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenPicker(openPicker === 'quick-edit' ? null : 'quick-edit')
+                        }
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#E3DFD7] bg-[#F6F5F2] hover:border-[#102E46] text-xs font-semibold text-[#102E46] shrink-0 cursor-pointer"
+                      >
+                        <SlidersHorizontal className="w-3.5 h-3.5 text-[#7A5E36]" />
+                        <span>{openPicker === 'quick-edit' ? 'Collapse' : 'Dates & Guests'}</span>
+                      </button>
+                    </div>
+
+                    {openPicker === 'quick-edit' && (
+                      <div className="px-4 pb-5 pt-4 sm:px-5 border-t border-[#E3DFD7] bg-[#F6F5F2]/65 space-y-4 animate-step-enter">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="inline-flex p-1 rounded-full bg-white border border-[#E3DFD7]">
+                            {BOOKING_TYPES.map((type) => (
+                              <button
+                                key={type.id}
+                                type="button"
+                                onClick={() => handleSwitchBookingType(type.id)}
+                                className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
+                                  selectedBookingType === type.id
+                                    ? 'bg-[#102E46] text-[#FAF7F2]'
+                                    : 'text-[#102E46]/80 hover:text-[#102E46]'
+                                }`}
+                              >
+                                {type.title}
+                              </button>
+                            ))}
+                          </div>
+
+                          <div className="px-3 py-1 rounded-full bg-white border border-[#E3DFD7] flex items-center gap-2.5 text-xs">
+                            <span className="text-[#102E46]/80 font-medium">Guests</span>
+                            <button
+                              type="button"
+                              aria-label="Decrease guests"
+                              onClick={() =>
+                                setGuestCount((c) =>
+                                  Math.max(selectedBookingType === 'events' ? 31 : 1, c - 1)
+                                )
+                              }
+                              className="w-6 h-6 rounded-full bg-[#F1EFEA] hover:bg-[#102E46] hover:text-[#FAF7F2] flex items-center justify-center font-semibold cursor-pointer"
+                            >
+                              <Minus className="w-3 h-3" />
+                            </button>
+                            <span className="tabular-nums font-semibold w-6 text-center  text-[#102E46]">
+                              {guestCount}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label="Increase guests"
+                              onClick={() =>
+                                setGuestCount((c) =>
+                                  Math.min(selectedPackage.maxPax + MAX_ADDITIONAL_HEADS, c + 1)
+                                )
+                              }
+                              className="w-6 h-6 rounded-full bg-[#F1EFEA] hover:bg-[#102E46] hover:text-[#FAF7F2] flex items-center justify-center font-semibold cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="tabular-nums text-xs font-medium text-[#7A5E36] mb-2">
+                            {selectedBookingType === 'resort'
+                              ? 'Schedule'
+                              : 'Celebration package'}
+                          </div>
+                          {selectedBookingType === 'resort' ? (
+                            <div className="flex flex-wrap gap-2">
                               {[
-                                {
-                                  id: 'day',
-                                  label: 'Day Tour',
-                                  sub: '8AM–5PM · 9 Hrs'
-                                },
-                                {
-                                  id: 'night',
-                                  label: 'Night Tour',
-                                  sub: '8PM–5AM · 9 Hrs'
-                                },
-                                {
-                                  id: 'overnight',
-                                  label: '22-Hr Overnight',
-                                  sub: '2PM–12NN · 22 Hrs'
-                                }
-                              ]
-                                .filter((m) => !choiceCollapsed || m.id === resortScheduleMode)
-                                .map((m) => {
-                                  const active = scheduleChosen && resortScheduleMode === m.id;
-                                  const taken = freeOnPickedDate && !freeOnPickedDate.includes(m.id);
-                                  return (
-                                    <button
-                                      key={m.id}
-                                      type="button"
-                                      disabled={taken}
-                                      onClick={() =>
-                                        choiceCollapsed
-                                          ? setOpenPicker('choice')
-                                          : (handleSwitchScheduleMode(m.id), setOpenPicker(null))
-                                      }
-                                      className={`h-full p-4 rounded-2xl text-left transition-all ${
-                                        choiceCollapsed ? 'flex flex-col justify-center' : ''
-                                      } ${
-                                        taken
-                                          ? 'bg-slate-50 text-slate-400 border border-slate-200 cursor-not-allowed'
-                                          : active
-                                          ? 'border-2 border-[#102E46] bg-[#F4EFE6]/60 cursor-pointer'
-                                          : 'border border-[#E6DDD0] hover:border-[#3C6E91] cursor-pointer'
-                                      }`}
-                                    >
-                                      <div className="font-semibold text-sm text-[#102E46]">
-                                        {m.label}
-                                      </div>
-                                      <div className="font-mono text-[11px] text-[#102E46]/60 mt-0.5">
-                                        {taken ? 'Booked on this date' : m.sub}
-                                      </div>
-                                    </button>
-                                  );
-                                })}
+                                { id: 'day', label: 'Day Tour · 8AM–5PM' },
+                                { id: 'night', label: 'Night Tour · 8PM–5AM' },
+                                { id: 'overnight', label: 'Overnight Stay · 2PM–12NN' }
+                              ].map((m) => {
+                                const active = resortScheduleMode === m.id;
+                                return (
+                                  <button
+                                    key={m.id}
+                                    type="button"
+                                    onClick={() => handleSwitchScheduleMode(m.id)}
+                                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ${
+                                      active
+                                        ? 'bg-[#102E46] text-[#FAF7F2] border-[#102E46]'
+                                        : 'bg-white text-[#102E46] border-[#E3DFD7] hover:border-[#102E46]'
+                                    }`}
+                                  >
+                                    {m.label}
+                                  </button>
+                                );
+                              })}
                             </div>
                           ) : (
-                            <div
-                              className={`grid grid-cols-1 ${
-                                choiceCollapsed ? 'h-full' : 'sm:grid-cols-3'
-                              } gap-2.5`}
-                            >
+                            <div className="flex flex-wrap gap-2">
                               {activePackages
-                                .filter(
-                                  (p) =>
-                                    p.category === 'events' &&
-                                    (!choiceCollapsed || p.id === selectedPackage.id)
-                                )
+                                .filter((p) => p.category === 'events')
                                 .map((evPkg) => {
                                   const active = selectedPackage.id === evPkg.id;
                                   return (
                                     <button
                                       key={evPkg.id}
                                       type="button"
-                                      onClick={() =>
-                                        choiceCollapsed
-                                          ? setOpenPicker('choice')
-                                          : (setSelectedEventPkgId(evPkg.id),
-                                            setEventPicked(true),
-                                            setOpenPicker(null))
-                                      }
-                                      className={`h-full p-3.5 rounded-2xl text-left transition-all cursor-pointer ${
-                                        choiceCollapsed ? 'flex flex-col justify-center' : ''
-                                      } ${
+                                      onClick={() => {
+                                        setSelectedEventPkgId(evPkg.id);
+                                        setOccasionChosen(true);
+                                      }}
+                                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ${
                                         active
-                                          ? 'border-2 border-[#102E46] bg-[#F4EFE6]/60'
-                                          : 'border border-[#E6DDD0] hover:border-[#3C6E91]'
+                                          ? 'bg-[#102E46] text-[#FAF7F2] border-[#102E46]'
+                                          : 'bg-white text-[#102E46] border-[#E3DFD7] hover:border-[#102E46]'
                                       }`}
                                     >
-                                      <p className="font-semibold text-xs sm:text-sm text-[#102E46]">
-                                        {evPkg.shortName}
-                                      </p>
-                                      <p className="font-mono text-[11px] text-[#102E46]/60 mt-0.5">
-                                        {evPkg.paxLabel}
-                                      </p>
+                                      {evPkg.shortName} ({evPkg.paxLabel})
                                     </button>
                                   );
                                 })}
                             </div>
                           )}
                         </div>
-                      )}
-                    </div>
-                  </div>
 
-                  {/* CALENDAR CARD */}
-                  <div className="bg-white rounded-3xl p-6 border border-[#E6DDD0] shadow-sm">
-                    <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                      <div>
-                        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#9E7D4E]">
-                          Selected Stay
-                        </span>
-                        <h3 className="font-brand-serif text-2xl font-medium text-[#102E46]">
-                          {checkInDateKey
-                            ? stayPicked && selectedPackage.isOvernightMultiDay
-                              ? `${formatSlashDate(checkInDateKey)} (2PM) → ${formatSlashDate(
-                                  checkOutDateKey
-                                )} (12NN) · ${priceBreakdown.nightsCount} Night${
-                                  priceBreakdown.nightsCount > 1 ? 's' : ''
-                                }`
-                              : `${formatSlashDate(checkInDateKey)}${
-                                  stayPicked ? ` · ${selectedPackage.timeLabel}` : ''
-                                }`
-                            : 'Tap your check-in date'}
-                        </h3>
-                      </div>
+                        <div className="pt-3 border-t border-[#E3DFD7]">
+                          <div className="flex items-center justify-between mb-3">
+                            <span className="tabular-nums text-xs font-medium text-[#7A5E36]">
+                              Select date · {monthNames[currentMonth]} {currentYear}
+                              {selectedPackage.isOvernightMultiDay ? ' (up to 2 nights)' : ''}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              {selectedDates.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedDates([])}
+                                  className="text-xs font-semibold text-[#3C6E91] underline mr-2 cursor-pointer"
+                                >
+                                  Clear
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  currentMonth === 0
+                                    ? (setCurrentMonth(11), setCurrentYear((y) => y - 1))
+                                    : setCurrentMonth((m) => m - 1)
+                                }
+                                className="w-7 h-7 rounded-full border border-[#E3DFD7] bg-white flex items-center justify-center hover:bg-[#F1EFEA] cursor-pointer"
+                                aria-label="Previous Month"
+                              >
+                                <ChevronLeft className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  currentMonth === 11
+                                    ? (setCurrentMonth(0), setCurrentYear((y) => y + 1))
+                                    : setCurrentMonth((m) => m + 1)
+                                }
+                                className="w-7 h-7 rounded-full border border-[#E3DFD7] bg-white flex items-center justify-center hover:bg-[#F1EFEA] cursor-pointer"
+                                aria-label="Next Month"
+                              >
+                                <ChevronRight className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
 
-                      <div className="relative flex w-full items-center justify-center gap-2 md:w-auto md:justify-end">
-                        {selectedDates.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setSelectedDates([])}
-                            className="absolute left-0 text-xs font-semibold text-[#3C6E91] underline underline-offset-4 cursor-pointer md:static md:mr-2"
-                          >
-                            Clear
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            currentMonth === 0
-                              ? (setCurrentMonth(11), setCurrentYear((y) => y - 1))
-                              : setCurrentMonth((m) => m - 1)
-                          }
-                          className="w-8 h-8 rounded-full border border-[#E6DDD0] flex items-center justify-center hover:bg-[#F4EFE6] transition-colors cursor-pointer"
-                          aria-label="Previous Month"
-                        >
-                          <ChevronLeft className="w-4 h-4" />
-                        </button>
-                        <span className="font-semibold text-sm min-w-[125px] text-center text-[#102E46] md:hidden">
-                          {monthNames[currentMonth]} {currentYear}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            currentMonth === 11
-                              ? (setCurrentMonth(0), setCurrentYear((y) => y + 1))
-                              : setCurrentMonth((m) => m + 1)
-                          }
-                          className="w-8 h-8 rounded-full border border-[#E6DDD0] flex items-center justify-center hover:bg-[#F4EFE6] transition-colors cursor-pointer"
-                          aria-label="Next Month"
-                        >
-                          <ChevronRight className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div>
-                        <div className="hidden md:flex h-8 items-center justify-center text-center font-semibold text-xs text-[#102E46]/70 mb-2">
-                          {monthNames[currentMonth]} {currentYear}
+                          <div className="mb-3">{renderCalendarStatus()}</div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 bg-white p-4 rounded-2xl border border-[#E3DFD7]">
+                            <div>
+                              <div className="text-center text-xs font-semibold text-[#102E46] mb-2 md:block hidden">
+                                {monthNames[currentMonth]} {currentYear}
+                              </div>
+                              {renderCleanMonthGrid(firstMonthCells)}
+                            </div>
+                            <div className="hidden md:block">
+                              <div className="text-center text-xs font-semibold text-[#102E46] mb-2">
+                                {monthNames[secondMonthYear.month]} {secondMonthYear.year}
+                              </div>
+                              {renderCleanMonthGrid(secondMonthCells)}
+                            </div>
+                          </div>
                         </div>
-                        {renderCleanMonthGrid(firstMonthCells)}
-                      </div>
-                      <div className="hidden md:block">
-                        <div className="flex h-8 items-center justify-center text-center font-semibold text-xs text-[#102E46]/70 mb-2">
-                          {monthNames[secondMonthYear.month]} {secondMonthYear.year}
-                        </div>
-                        {renderCleanMonthGrid(secondMonthCells)}
-                      </div>
-                    </div>
-
-                    {(dateLimitNotice || bootstrapError) && (
-                      <div
-                        id="partly-booked-banner"
-                        className="mt-4 px-4 py-2.5 rounded-xl bg-[#FEF3C7] border border-[#B47B1B]/25 text-xs text-[#B47B1B] font-medium flex items-center gap-2"
-                      >
-                        <AlertCircle className="w-4 h-4 shrink-0" />
-                        <span>{dateLimitNotice || bootstrapError}</span>
                       </div>
                     )}
-
-                    <div className="mt-5 pt-4 border-t border-[#E6DDD0] flex flex-wrap items-center gap-5 text-xs text-[#102E46]/70">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-full border border-[#102E46]/35 bg-white" />
-                        Available
-                      </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#B47B1B]" />
-                        Partly booked (tap to see free slot)
-                      </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#C05656]" />
-                        Fully booked
-                      </span>
-                    </div>
                   </div>
 
-                  {/* GUEST COUNT CARD */}
-                  {occasionChosen && (
-                    <div className="bg-white rounded-3xl p-6 border border-[#E6DDD0] shadow-sm space-y-5">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <div className="font-brand-serif text-2xl font-medium text-[#102E46]">
-                            Guest Count
-                          </div>
-                          <div className="text-xs text-[#102E46]/60">
-                            {selectedBookingType === 'events'
-                              ? 'Events start at 31 guests up to 100+ guests'
-                              : 'Auto-matches the right package & included rooms'}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setGuestsChosen(true);
-                              setGuestCount((c) =>
-                                Math.max(selectedBookingType === 'events' ? 31 : 1, c - 1)
-                              );
-                            }}
-                            className="w-8 h-8 rounded-full border border-[#E6DDD0] flex items-center justify-center hover:bg-[#102E46] hover:text-[#FAF7F2] transition-colors cursor-pointer"
-                            aria-label="Decrease guests"
-                          >
-                            <Minus className="w-3.5 h-3.5" />
-                          </button>
-                          <span className="font-mono text-lg font-semibold w-10 text-center text-[#102E46] tabular-nums">
-                            {guestCount}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setGuestsChosen(true);
-                              setGuestCount((c) =>
-                                Math.min(selectedPackage.maxPax + MAX_ADDITIONAL_HEADS, c + 1)
-                              );
-                            }}
-                            className="w-8 h-8 rounded-full border border-[#E6DDD0] flex items-center justify-center hover:bg-[#102E46] hover:text-[#FAF7F2] transition-colors cursor-pointer"
-                            aria-label="Increase guests"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-
-                      {selectedBookingType === 'resort' && (
-                        <div>
-                          <input
-                            type="range"
-                            aria-label="Guest count"
-                            min={1}
-                            max={maxSliderGuests}
-                            value={guestCount}
-                            onChange={(event) => {
-                              setGuestsChosen(true);
-                              setGuestCount(Number(event.target.value));
-                            }}
-                            style={{
-                              background: `linear-gradient(90deg, #102E46 0%, #102E46 ${sliderFillPercent}%, #E6DDD0 ${sliderFillPercent}%, #E6DDD0 100%)`
-                            }}
-                            className="forts-range-slider w-full"
-                          />
-                          <div className="flex justify-between text-[11px] font-mono text-[#102E46]/50 mt-1.5">
-                            <span>1 Guest</span>
-                            <span>{maxSliderGuests} Guests</span>
-                          </div>
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            {[
-                              { label: '4–8 Family', pax: 8 },
-                              { label: '10–15 Barkada', pax: 15 },
-                              { label: '16–20 Group', pax: 20 },
-                              { label: '21–30 Whole Resort', pax: 30 }
-                            ].map((preset) => (
-                              <button
-                                key={preset.label}
-                                type="button"
-                                onClick={() => {
-                                  setGuestCount(preset.pax);
-                                  setGuestsChosen(true);
-                                }}
-                                className={`px-3 py-1 rounded-full text-[11px] font-medium border transition-all cursor-pointer ${
-                                  guestsChosen && guestCount === preset.pax
-                                    ? 'bg-[#102E46] text-[#FAF7F2] border-[#102E46]'
-                                    : 'bg-[#F4EFE6] text-[#102E46] border-[#E6DDD0] hover:bg-[#102E46] hover:text-[#FAF7F2]'
-                                }`}
-                              >
-                                {preset.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {checkInDateKey && !priceBreakdown.available && (
-                        <div className="p-3.5 rounded-xl bg-[#FEF3C7] border border-[#B47B1B]/25 text-[#B47B1B] text-xs flex flex-wrap items-center gap-2">
-                          <AlertCircle className="w-4 h-4 shrink-0" />
-                          <span className="flex-1 min-w-[180px]">
-                            {formatReadableDate(checkInDateKey)} is not free for{' '}
-                            {selectedBookingType === 'events' ? 'an event' : 'this schedule'}.
-                            Please choose another date.
-                          </span>
-                        </div>
-                      )}
-
-                      <div className="pt-2 flex justify-end">
-                        <button
-                          type="button"
-                          disabled={!(stayPicked && occasionChosen)}
-                          onClick={() => {
-                            setWizardStep(2);
-                            window.requestAnimationFrame(() =>
-                              document
-                                .getElementById('booking-stepper')
-                                ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                            );
-                          }}
-                          className={`inline-flex items-center gap-2 px-6 py-3 rounded-full text-xs font-semibold transition-all shadow-sm ${
-                            stayPicked && occasionChosen
-                              ? 'bg-[#102E46] text-[#FAF7F2] hover:bg-[#153B59] cursor-pointer'
-                              : 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                          }`}
-                        >
-                          {!occasionChosen
-                            ? 'Choose Your Visit'
-                            : !stayPicked
-                            ? 'Pick a Date & Schedule'
-                            : 'Continue to Room & Extras →'}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* --- STEP 2: ROOM SELECTION, ADD-ONS & PROMO --- */}
-              {wizardStep === 2 && (
-                <div className="space-y-6 animate-step-enter">
+                  {/* 2. ROOMS & ADD-ONS / EVENT HOURS */}
                   {selectedPackage.isEvent ? (
-                    <div className="bg-white rounded-3xl border border-[#E6DDD0] p-6 shadow-sm space-y-4">
-                      <h3 className="font-brand-serif text-2xl font-medium text-[#102E46] flex items-center gap-2">
-                        <PartyPopper className="w-5 h-5 text-[#9E7D4E]" />
+                    <div className="forts-surface rounded-3xl p-5 sm:p-6 space-y-4">
+                      <h3 className="font-brand-serif text-2xl text-[#102E46] flex items-center gap-2">
+                        <PartyPopper className="w-5 h-5 text-[#7A5E36]" />
                         Preferred Event Duration (Setup &amp; Cleanup Included)
                       </h3>
-                      <div className="grid grid-cols-1 gap-2.5">
+                      <div className="grid grid-cols-1 gap-2">
                         {[...EVENT_CHOICES.map((c) => c.label), CUSTOM_EVENT].map((sched) => (
                           <button
                             key={sched}
                             type="button"
                             onClick={() => setEventTimePreference(sched)}
-                            className={`px-4 py-3 rounded-2xl text-left text-xs font-semibold flex items-center justify-between cursor-pointer transition-all ${
+                            className={`px-4 py-3 rounded-2xl text-left text-xs font-semibold flex items-center justify-between cursor-pointer ${
                               eventTimePreference === sched
-                                ? 'border-2 border-[#102E46] bg-[#F4EFE6]/60 text-[#102E46]'
-                                : 'bg-white text-[#102E46] border border-[#E6DDD0] hover:border-[#3C6E91]'
+                                ? 'border-2 border-[#102E46] bg-[#F1EFEA]/70 text-[#102E46]'
+                                : 'bg-white text-[#102E46] border border-[#E3DFD7] hover:border-[#3C6E91]'
                             }`}
                           >
                             <span>{sched}</span>
-                            {eventTimePreference === sched && <Check className="w-4 h-4" />}
+                            {eventTimePreference === sched && <Check className="w-4 h-4 text-[#7A5E36]" />}
                           </button>
                         ))}
                       </div>
                       {eventTimePreference === CUSTOM_EVENT && (
-                        <div className="p-4 rounded-2xl bg-[#FAF7F2] border border-[#E6DDD0] space-y-2">
+                        <div className="p-4 rounded-2xl bg-[#F6F5F2] border border-[#E3DFD7] space-y-2 animate-step-enter">
                           <div className="grid grid-cols-2 gap-3">
                             {[
                               ['Start time', customEventStart, setCustomEventStart],
@@ -1986,7 +2662,7 @@ export default function App() {
                                 <select
                                   value={value}
                                   onChange={(e) => set(e.target.value)}
-                                  className="w-full px-3 py-2.5 text-sm bg-white rounded-xl border border-[#E6DDD0] text-[#102E46]"
+                                  className="w-full px-3 py-2 text-sm bg-white rounded-xl border border-[#E3DFD7] text-[#102E46]"
                                 >
                                   {EVENT_TIME_OPTIONS.map((o) => (
                                     <option key={o.value} value={o.value}>
@@ -1999,7 +2675,7 @@ export default function App() {
                           </div>
                           <p
                             className={`text-xs ${
-                              eventTimes.valid ? 'text-[#102E46]/70' : 'text-[#C05656] font-semibold'
+                              eventTimes.valid ? 'text-[#102E46]/80' : 'text-rose-700 font-semibold'
                             }`}
                           >
                             {eventTimes.valid
@@ -2013,7 +2689,7 @@ export default function App() {
                       {eventClash && (
                         <div
                           role="alert"
-                          className="p-3 rounded-xl bg-[#FDE8E8] border border-[#C05656]/30 text-[#C05656] text-xs flex items-start gap-2"
+                          className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2"
                         >
                           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                           <span>
@@ -2024,102 +2700,145 @@ export default function App() {
                           </span>
                         </div>
                       )}
-                      <p className="text-xs text-[#102E46]/65">
-                        <span className="font-semibold text-[#102E46]">Note:</span> Our rooms and
-                        beds can accommodate a maximum of 30 guests only.
-                      </p>
                     </div>
                   ) : (
-                    <>
-                      <div className="bg-white rounded-3xl border border-[#E6DDD0] p-6 shadow-sm">
-                        <RoomAddonSelector
-                          rooms={activeRoomsData}
-                          includedIds={includedRoomIds}
-                          addedIds={effectiveAddedRooms}
-                          nightsCount={Math.max(1, priceBreakdown.nightsCount)}
-                          onToggle={toggleRoom}
-                        />
+                    <div className="forts-surface rounded-3xl p-5 sm:p-6">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E3DFD7]">
+                        <div className="inline-flex p-1 rounded-full bg-[#F1EFEA] border border-[#E3DFD7] self-start">
+                          <button
+                            type="button"
+                            onClick={() => setStepTwoCustomizeTab('rooms')}
+                            className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap cursor-pointer ${
+                              stepTwoCustomizeTab === 'rooms'
+                                ? 'bg-[#102E46] text-[#FAF7F2] shadow-sm'
+                                : 'text-[#102E46]/80 hover:text-[#102E46]'
+                            }`}
+                          >
+                            <BedDouble className="w-3.5 h-3.5 text-[#C2A06B]" />
+                            <span>Extra rooms</span>
+                            {effectiveAddedRooms.length > 0 && (
+                              <span className="ml-0.5 px-1.5 rounded-full text-xs tabular-nums font-semibold bg-[#C2A06B] text-[#102E46]">
+                                {effectiveAddedRooms.length}
+                              </span>
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setStepTwoCustomizeTab('addons')}
+                            className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap cursor-pointer ${
+                              stepTwoCustomizeTab === 'addons'
+                                ? 'bg-[#102E46] text-[#FAF7F2] shadow-sm'
+                                : 'text-[#102E46]/80 hover:text-[#102E46]'
+                            }`}
+                          >
+                            <Flame className="w-3.5 h-3.5 text-[#C2A06B]" />
+                            <span>Add-ons</span>
+                            {selectedAddonCount > 0 && (
+                              <span className="ml-0.5 px-1.5 rounded-full text-xs tabular-nums font-semibold bg-[#C2A06B] text-[#102E46]">
+                                {selectedAddonCount}
+                              </span>
+                            )}
+                          </button>
+                        </div>
+
+                        <span className="text-xs font-medium text-[#26547C] bg-[#F6F5F2] border border-[#E3DFD7] px-3 py-1 rounded-full self-start sm:self-auto">
+                          Zero corkage on outside food
+                        </span>
                       </div>
 
-                      {/* OPTIONAL ADD-ONS */}
-                      <div className="bg-white rounded-3xl border border-[#E6DDD0] shadow-sm overflow-hidden">
-                        <button
-                          type="button"
-                          onClick={() => setShowOptionalExtras(!showOptionalExtras)}
-                          className="w-full p-6 text-left flex items-center justify-between gap-2 hover:bg-[#FAF7F2]/60 cursor-pointer transition-colors"
-                        >
-                          <div>
-                            <span className="font-brand-serif text-2xl font-medium text-[#102E46] flex items-center gap-2">
-                              Optional Add-Ons
-                            </span>
-                            <p className="text-xs text-[#102E46]/65 mt-0.5">
-                              No corkage on outside food! Tap to customize LPG, mattresses, or
-                              extended hours.
+                      {stepTwoCustomizeTab === 'rooms' ? (
+                        <div key="tab-rooms" className="pt-4 animate-step-enter">
+                          <RoomAddonSelector
+                            rooms={activeRoomsData}
+                            includedIds={includedRoomIds}
+                            addedIds={effectiveAddedRooms}
+                            nightsCount={Math.max(1, priceBreakdown.nightsCount)}
+                            onToggle={toggleRoom}
+                          />
+                        </div>
+                      ) : (
+                        <div key="tab-addons" className="pt-4 animate-step-enter">
+                          {offeredAddons.length === 0 && (
+                            <p className="mb-3 text-sm text-[#102E46]/80">
+                              LPG cooking, extra mattresses, ice and charcoal can also be arranged
+                              at the resort on arrival. See the prices in Questions guests ask.
                             </p>
-                          </div>
-                          {showOptionalExtras ? (
-                            <ChevronUp className="w-5 h-5 text-[#102E46]/60" />
-                          ) : (
-                            <ChevronDown className="w-5 h-5 text-[#102E46]/60" />
                           )}
-                        </button>
-
-                        {showOptionalExtras && (
-                          <div className="px-6 pb-6 pt-3 border-t border-[#E6DDD0] space-y-3 text-xs sm:text-sm">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             {offeredAddons.map((item) => {
                               const qty = effectiveAddonQty[item.itemKey] || 0;
                               const unit = item.per === 'night' ? '/night' : '';
                               return (
                                 <div
                                   key={item.itemKey}
-                                  className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-[#E6DDD0]"
+                                  className={`px-3.5 py-2.5 rounded-2xl border flex items-center justify-between gap-2 ${
+                                    qty > 0
+                                      ? 'border-[#102E46] bg-[#F1EFEA]/70'
+                                      : 'border-[#E3DFD7] bg-white'
+                                  }`}
                                 >
                                   <div className="min-w-0">
-                                    <p className="text-sm font-semibold text-[#102E46]">
+                                    <div className="font-semibold text-sm text-[#102E46]">
                                       {item.label}
-                                    </p>
-                                    <p className="text-xs text-[#102E46]/60">
+                                    </div>
+                                    <div className="text-xs tabular-nums text-[#102E46]/80 ">
                                       +{formatPHP(item.unitPrice)}
                                       {unit}
-                                    </p>
+                                    </div>
                                   </div>
+
                                   {item.maxQty === 1 ? (
                                     <button
                                       type="button"
                                       aria-pressed={qty > 0}
                                       onClick={() => setAddon(item.itemKey, qty ? 0 : 1)}
-                                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border cursor-pointer shrink-0 transition-all ${
+                                      className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer ${
                                         qty
-                                          ? 'bg-[#102E46] text-[#FAF7F2] border-[#102E46]'
-                                          : 'bg-[#FAF7F2] text-[#102E46] border-[#E6DDD0] hover:border-[#102E46]'
+                                          ? 'border-[#102E46] bg-[#102E46] text-[#FAF7F2]'
+                                          : 'border-[#E3DFD7] bg-[#F6F5F2] text-[#102E46] hover:border-[#102E46]'
                                       }`}
                                     >
-                                      {qty
-                                        ? '✓ Added'
-                                        : `+ Add (${formatPHP(item.unitPrice)}${unit})`}
+                                      {qty ? (
+                                        <>
+                                          <Check className="w-3 h-3 text-[#C2A06B]" />
+                                          <span>Added</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Plus className="w-3 h-3" />
+                                          <span>Add</span>
+                                        </>
+                                      )}
                                     </button>
                                   ) : (
-                                    <div className="flex items-center gap-3 shrink-0">
+                                    <div className="flex items-center gap-2 shrink-0">
                                       <button
                                         type="button"
-                                        aria-label={`Remove one ${item.label}`}
+                                        disabled={qty === 0}
                                         onClick={() => setAddon(item.itemKey, qty - 1)}
-                                        className="w-7 h-7 rounded-full border border-[#E6DDD0] flex items-center justify-center hover:bg-[#102E46] hover:text-[#FAF7F2] cursor-pointer"
+                                        aria-label={`Decrease ${item.label}`}
+                                        className={`w-7 h-7 rounded-full border flex items-center justify-center ${
+                                          qty === 0
+                                            ? 'border-[#E3DFD7] text-[#102E46]/30 cursor-not-allowed'
+                                            : 'border-[#E3DFD7] text-[#102E46] hover:bg-[#102E46] hover:text-[#FAF7F2] cursor-pointer'
+                                        }`}
                                       >
-                                        −
+                                        <Minus className="w-3 h-3" />
                                       </button>
-                                      <span className="font-mono text-sm w-5 text-center text-[#102E46] tabular-nums">
+                                      <span className="w-4 text-center tabular-nums text-xs font-semibold text-[#102E46] ">
                                         {qty}
                                       </span>
                                       <button
                                         type="button"
-                                        aria-label={`Add one ${item.label}`}
+                                        disabled={qty >= item.maxQty}
                                         onClick={() =>
                                           setAddon(item.itemKey, Math.min(item.maxQty, qty + 1))
                                         }
-                                        className="w-7 h-7 rounded-full border border-[#E6DDD0] flex items-center justify-center hover:bg-[#102E46] hover:text-[#FAF7F2] cursor-pointer"
+                                        aria-label={`Increase ${item.label}`}
+                                        className="w-7 h-7 rounded-full border border-[#E3DFD7] text-[#102E46] hover:bg-[#102E46] hover:text-[#FAF7F2] flex items-center justify-center cursor-pointer disabled:opacity-40"
                                       >
-                                        +
+                                        <Plus className="w-3 h-3" />
                                       </button>
                                     </div>
                                   )}
@@ -2127,298 +2846,511 @@ export default function App() {
                               );
                             })}
 
-                            <div className="flex items-center justify-between p-4 rounded-2xl border border-[#E6DDD0]">
-                              <div>
-                                <div className="text-sm font-semibold text-[#102E46]">
+                            <div
+                              className={`px-3.5 py-2.5 rounded-2xl border flex items-center justify-between gap-2 ${
+                                extendedHours > 0
+                                  ? 'border-[#102E46] bg-[#F1EFEA]/70'
+                                  : 'border-[#E3DFD7] bg-white'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="font-semibold text-sm text-[#102E46]">
                                   Extended Stay Hours
                                 </div>
-                                <div className="text-xs text-[#102E46]/60">
-                                  +{formatPHP(selectedPackage.extendedHourRate || 500)}/hr (max 2 hrs)
+                                <div className="text-xs tabular-nums text-[#102E46]/80 ">
+                                  +{formatPHP(selectedPackage.extendedHourRate || 500)}/hr (max 2)
                                 </div>
                               </div>
-                              <div className="flex items-center gap-3">
+
+                              <div className="flex items-center gap-2 shrink-0">
                                 <button
                                   type="button"
+                                  disabled={extendedHours === 0}
                                   onClick={() => setExtendedHours((h) => Math.max(0, h - 1))}
-                                  className="w-7 h-7 rounded-full border border-[#E6DDD0] flex items-center justify-center hover:bg-[#102E46] hover:text-[#FAF7F2] cursor-pointer"
+                                  aria-label="Decrease extended hours"
+                                  className={`w-7 h-7 rounded-full border flex items-center justify-center ${
+                                    extendedHours === 0
+                                      ? 'border-[#E3DFD7] text-[#102E46]/30 cursor-not-allowed'
+                                      : 'border-[#E3DFD7] text-[#102E46] hover:bg-[#102E46] hover:text-[#FAF7F2] cursor-pointer'
+                                  }`}
                                 >
-                                  −
+                                  <Minus className="w-3 h-3" />
                                 </button>
-                                <span className="font-mono text-sm w-5 text-center text-[#102E46] tabular-nums">
+                                <span className="w-4 text-center tabular-nums text-xs font-semibold text-[#102E46] ">
                                   {extendedHours}
                                 </span>
                                 <button
                                   type="button"
+                                  disabled={extendedHours >= 2}
                                   onClick={() => setExtendedHours((h) => Math.min(2, h + 1))}
-                                  className="w-7 h-7 rounded-full border border-[#E6DDD0] flex items-center justify-center hover:bg-[#102E46] hover:text-[#FAF7F2] cursor-pointer"
+                                  aria-label="Increase extended hours"
+                                  className="w-7 h-7 rounded-full border border-[#E3DFD7] text-[#102E46] hover:bg-[#102E46] hover:text-[#FAF7F2] flex items-center justify-center cursor-pointer disabled:opacity-40"
                                 >
-                                  +
+                                  <Plus className="w-3 h-3" />
                                 </button>
                               </div>
                             </div>
                           </div>
-                        )}
-                      </div>
-
-                      {/* PROMO CODE BOX */}
-                      {promoSystemEnabled && (
-                        <div className="bg-white rounded-3xl border border-[#E6DDD0] p-6 shadow-sm space-y-3">
-                          <div className="flex items-center justify-between">
-                            <h3 className="font-brand-serif text-2xl font-medium text-[#102E46]">
-                              Resort Promos
-                            </h3>
-                            <span className="font-mono text-[10px] uppercase tracking-wider text-[#9E7D4E]">
-                              Seasonal Offers
-                            </span>
-                          </div>
-                          <p className="text-xs text-[#102E46]/65">
-                            Follow{' '}
-                            <span className="font-semibold text-[#3C6E91]">
-                              facebook.com/theforts.ph
-                            </span>{' '}
-                            for seasonal weekday and barkada promo codes.
-                          </p>
-                          <div className="flex gap-2">
-                            <input
-                              type="text"
-                              value={promoCodeInput}
-                              onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
-                              placeholder="Enter promo code"
-                              className="flex-1 px-4 py-2.5 rounded-xl border border-[#E6DDD0] text-sm focus:outline-none focus:border-[#102E46] uppercase font-mono text-[#102E46]"
-                            />
-                            {appliedPromo ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setAppliedPromo(null);
-                                  setPromoCodeInput('');
-                                  setPromoFeedback('');
-                                }}
-                                className="px-5 py-2.5 rounded-xl bg-[#FDE8E8] text-[#C05656] text-xs font-semibold cursor-pointer"
-                              >
-                                Remove
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => applyPromoCodeByString(promoCodeInput)}
-                                className="px-5 py-2.5 rounded-xl bg-[#102E46] text-[#FAF7F2] text-xs font-semibold hover:bg-[#153B59] transition-colors cursor-pointer"
-                              >
-                                Apply
-                              </button>
-                            )}
-                          </div>
-                          {promoFeedback && (
-                            <p
-                              className={`text-xs font-semibold ${
-                                appliedPromo ? 'text-[#26547C]' : 'text-[#C05656]'
-                              }`}
-                            >
-                              {promoFeedback}
-                            </p>
-                          )}
                         </div>
                       )}
-                    </>
+                    </div>
                   )}
 
-                  <div className="flex justify-start">
+                  {dateLimitNotice && (
+                    <div
+                      id="partly-booked-banner"
+                      role="status"
+                      className="px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium flex items-center gap-2 animate-step-enter"
+                    >
+                      <AlertCircle className="w-4 h-4 shrink-0 text-amber-700" />
+                      <span>{dateLimitNotice}</span>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                /* STEP 2: RESERVATION DETAILS & PAYMENT SUMMARY */
+                <div key="step-2" className="forts-surface rounded-3xl p-5 sm:p-6 space-y-4 animate-step-enter">
+                  <div className="flex items-center justify-between border-b border-[#E3DFD7] pb-3.5">
+                    <div>
+                      <h3 className="font-brand-serif text-2xl text-[#102E46]">
+                        {selectedPackage.isEvent
+                          ? 'Review Event Details'
+                          : 'Review Stay & Payment'}
+                      </h3>
+                      <p className="text-xs text-[#102E46]/80 mt-0.5">
+                        Verify your selected package, included rooms, and 50% downpayment terms.
+                      </p>
+                    </div>
                     <button
                       type="button"
                       onClick={() => setWizardStep(1)}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[#E6DDD0] bg-white text-[#102E46] text-xs font-semibold hover:border-[#102E46] transition-all cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#E3DFD7] bg-[#F6F5F2] text-xs font-semibold text-[#102E46] hover:border-[#102E46] cursor-pointer"
                     >
-                      ← Back to Visit Dates &amp; Guests
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>Edit Stay</span>
                     </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="p-4 rounded-2xl bg-[#F6F5F2] border border-[#E3DFD7] space-y-1">
+                      <span className="tabular-nums text-xs text-[#7A5E36]">
+                        Selected schedule
+                      </span>
+                      <div className="font-semibold text-sm text-[#102E46]">
+                        {selectedPackage.name}
+                      </div>
+                      <div className="text-[#102E46]/80">
+                        {checkInDateKey ? formatReadableDate(checkInDateKey) : 'Date pending'} ·{' '}
+                        {guestCount} guests
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-[#F6F5F2] border border-[#E3DFD7] space-y-1">
+                      <span className="tabular-nums text-xs text-[#7A5E36]">
+                        Accommodations
+                      </span>
+                      <div className="font-semibold text-sm text-[#102E46]">
+                        {includedRoomNames || 'Full Resort Grounds'}
+                      </div>
+                      <div className="text-[#102E46]/80">
+                        {effectiveAddedRooms.length > 0
+                          ? `+ ${effectiveAddedRooms.length} extra room${effectiveAddedRooms.length > 1 ? 's' : ''} added`
+                          : 'Package rooms included'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-[#F1EFEA]/70 border border-[#E3DFD7] space-y-2.5">
+                    <div className="tabular-nums text-xs font-medium text-[#7A5E36]">
+                      Accepted 50% downpayment channels
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                      <div className="p-3 rounded-xl bg-white border border-[#E3DFD7] flex items-center justify-between">
+                        <div>
+                          <div className="font-semibold text-[#102E46]">GCash Direct</div>
+                          <div className="tabular-nums text-[#102E46]/80 mt-0.5">
+                            {activePaymentAccounts.gcashNumber}
+                          </div>
+                        </div>
+                        <Smartphone className="w-4 h-4 text-[#3C6E91]" />
+                      </div>
+                      {showBdo && (
+                      <div className="p-3 rounded-xl bg-white border border-[#E3DFD7] flex items-center justify-between">
+                        <div>
+                          <div className="font-semibold text-[#102E46]">BDO Bank Transfer</div>
+                          <div className="tabular-nums text-[#102E46]/80 mt-0.5">
+                            InstaPay / QR Transfer
+                          </div>
+                        </div>
+                        <Building2 className="w-4 h-4 text-[#7A5E36]" />
+                      </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* RIGHT 5 COLUMNS: STICKY DEEP MARITIME NAVY STAY SUMMARY */}
+            {/* RIGHT COLUMN (5 cols): STICKY LIQUID-GLASS RATE BREAKDOWN */}
             <div className="lg:col-span-5 lg:sticky lg:top-24">
-              <div className="bg-[#102E46] text-[#FAF7F2] rounded-3xl p-6 sm:p-7 shadow-2xl border border-[#FAF7F2]/10">
-                <div className="flex items-center justify-between pb-4 border-b border-[#FAF7F2]/15">
+              <div className="forts-glass-dark text-[#FAF7F2] rounded-3xl p-5 sm:p-6">
+                <div className="flex items-center justify-between pb-3.5 border-b border-[#FAF7F2]/15">
                   <div>
-                    <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#C2A06B]">
-                      Your Stay Summary
-                    </span>
-                    <h3 className="font-brand-serif text-2xl text-[#FAF7F2] mt-0.5">
-                      {stayPicked ? selectedPackage.name : 'Start with your dates'}
-                    </h3>
+                    <h4 className="font-brand-serif text-2xl text-[#FAF7F2] mt-0.5">
+                      Rate Breakdown
+                    </h4>
                   </div>
-                  {occasionChosen && (
-                    <span className="font-mono text-[10px] uppercase px-2.5 py-1 rounded-full bg-[#C2A06B]/20 text-[#C2A06B] border border-[#C2A06B]/40">
-                      {guestCount} Pax
-                    </span>
-                  )}
+                  <span className="px-2.5 py-1 rounded-full bg-white/10 border border-[#FAF7F2]/15 text-xs tabular-nums text-[#FAF7F2]">
+                    {checkInDateKey ? formatReadableDate(checkInDateKey) : 'Pick date'}
+                  </span>
                 </div>
 
-                <div className="py-4 space-y-2.5 text-xs border-b border-[#FAF7F2]/15 tabular-nums">
-                  <div className="flex justify-between gap-4">
-                    <span className="text-[#FAF7F2]/65">Selected Date</span>
-                    <span className="font-medium text-[#FAF7F2] text-right">
-                      {checkInDateKey
-                        ? stayPicked && selectedPackage.isOvernightMultiDay
-                          ? `${formatReadableDate(checkInDateKey)} → ${formatReadableDate(
-                              checkOutDateKey
-                            )}`
-                          : formatReadableDate(checkInDateKey)
-                        : 'Select on Step 1'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <span className="text-[#FAF7F2]/65">Schedule</span>
-                    <span className="font-medium text-[#FAF7F2] text-right">
-                      {!stayPicked
-                        ? 'Pick date & schedule'
-                        : selectedPackage.isEvent
-                        ? eventTimes.label
-                        : priceBreakdown.stayDurationLabel}
-                    </span>
-                  </div>
-                  {stayPicked && !selectedPackage.isEvent && includedRoomNames && (
-                    <div className="flex justify-between items-start gap-4">
-                      <span className="text-[#FAF7F2]/65 shrink-0">Included Rooms</span>
-                      <span className="font-medium text-[#C2A06B] text-right">
-                        {includedRoomNames}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {stayPicked && !selectedPackage.isEvent && (
+                {stayPicked && !selectedPackage.isEvent ? (
                   <>
-                    <div className="py-4 space-y-2 text-xs border-b border-[#FAF7F2]/15 tabular-nums">
+                    <div className="py-4 border-b border-[#FAF7F2]/15 space-y-2 text-xs sm:text-[13px] tabular-nums">
                       {priceBreakdown.nightlyDetails.map((n) => (
-                        <div key={n.dateKey} className="flex justify-between text-[#FAF7F2]/90">
+                        <div
+                          key={n.dateKey}
+                          className="flex items-center justify-between text-[#FAF7F2]/90"
+                        >
                           <span>
                             {selectedPackage.isOvernightMultiDay
                               ? `Night ${n.nightNumber} (${formatReadableDate(n.dateKey)})`
-                              : n.tierLabel}
+                              : `${selectedPackage.shortName} (${n.tierLabel})`}
                           </span>
-                          <span className="font-mono">{formatPHP(n.rate)}</span>
-                        </div>
-                      ))}
-
-                      {priceBreakdown.roomLines.map((r) => (
-                        <div key={r.id} className="flex justify-between text-[#FAF7F2]/80">
-                          <span>Extra Room: {r.name}</span>
-                          <span className="font-mono">+{formatPHP(r.amount)}</span>
+                          <span className="tabular-nums font-medium">{formatPHP(n.rate)}</span>
                         </div>
                       ))}
 
                       {priceBreakdown.excessFee > 0 && (
-                        <div className="flex justify-between text-[#FAF7F2]/80">
-                          <span>Extra Guests ({priceBreakdown.excessGuests} pax)</span>
-                          <span className="font-mono">+{formatPHP(priceBreakdown.excessFee)}</span>
+                        <div className="flex items-center justify-between text-[#FAF7F2]/80">
+                          <span>Extra guests ({priceBreakdown.excessGuests} pax)</span>
+                          <span className="tabular-nums font-medium">
+                            +{formatPHP(priceBreakdown.excessFee)}
+                          </span>
                         </div>
                       )}
 
-                      {priceBreakdown.addonLines.map((a) => (
-                        <div key={a.key} className="flex justify-between text-[#FAF7F2]/80">
-                          <span>
-                            {a.label} × {a.qty}
-                            {a.nights > 1 ? ` (${a.nights} nights)` : ''}
+                      {priceBreakdown.roomLines.map((room) => (
+                        <div
+                          key={room.id}
+                          className="flex items-center justify-between text-[#FAF7F2]/80"
+                        >
+                          <span>Extra room: {room.name}</span>
+                          <span className="tabular-nums font-medium">
+                            +{formatPHP(room.amount)}
                           </span>
-                          <span className="font-mono">+{formatPHP(a.amount)}</span>
+                        </div>
+                      ))}
+
+                      {priceBreakdown.addonLines.map((addon) => (
+                        <div
+                          key={addon.key}
+                          className="flex items-center justify-between text-[#FAF7F2]/80"
+                        >
+                          <span>
+                            {addon.label} × {addon.qty}
+                          </span>
+                          <span className="tabular-nums font-medium">
+                            +{formatPHP(addon.amount)}
+                          </span>
                         </div>
                       ))}
 
                       {priceBreakdown.extendedFee > 0 && (
-                        <div className="flex justify-between text-[#FAF7F2]/80">
-                          <span>Extended Hours ({extendedHours}h)</span>
-                          <span className="font-mono">+{formatPHP(priceBreakdown.extendedFee)}</span>
+                        <div className="flex items-center justify-between text-[#FAF7F2]/80">
+                          <span>Extended hours ({extendedHours}h)</span>
+                          <span className="tabular-nums font-medium">
+                            +{formatPHP(priceBreakdown.extendedFee)}
+                          </span>
                         </div>
                       )}
 
                       {priceBreakdown.promoDiscount > 0 && appliedPromo && (
-                        <div className="flex justify-between text-[#C2A06B]">
-                          <span>Promo ({appliedPromo.code})</span>
-                          <span className="font-mono">
+                        <div className="flex items-center justify-between text-[#C2A06B] font-medium">
+                          <span className="flex items-center gap-1.5">
+                            <span>Promo ({appliedPromo.code})</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAppliedPromo(null);
+                                setPromoCodeInput('');
+                                setPromoFeedback('');
+                              }}
+                              className="text-xs underline text-[#FAF7F2]/80 hover:text-[#FAF7F2] cursor-pointer"
+                            >
+                              Remove
+                            </button>
+                          </span>
+                          <span className="tabular-nums">
                             −{formatPHP(priceBreakdown.promoDiscount)}
                           </span>
                         </div>
                       )}
                     </div>
 
-                    <div className="py-4 space-y-2 tabular-nums">
-                      <div className="flex items-baseline justify-between">
-                        <span className="text-sm text-[#FAF7F2]/80">Estimated Total</span>
-                        <span className="font-mono text-2xl font-semibold text-[#FAF7F2]">
+                    {promoSystemEnabled && !appliedPromo && (
+                      <div className="py-3 border-b border-[#FAF7F2]/15">
+                        {openPicker !== 'promo' && !promoCodeInput ? (
+                          <button
+                            type="button"
+                            onClick={() => setOpenPicker('promo')}
+                            className="w-full flex items-center justify-between text-xs font-medium text-[#C2A06B] hover:text-[#FAF7F2] cursor-pointer"
+                          >
+                            <span className="inline-flex items-center gap-1.5">
+                              <Tag className="w-3.5 h-3.5" />
+                              <span>Have a promo code?</span>
+                            </span>
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          </button>
+                        ) : (
+                          <div className="space-y-1.5 animate-step-enter">
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="text"
+                                placeholder="PROMO CODE"
+                                value={promoCodeInput}
+                                onChange={(e) =>
+                                  setPromoCodeInput(e.target.value.toUpperCase())
+                                }
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    applyPromoCodeByString(promoCodeInput);
+                                  }
+                                }}
+                                className="flex-1 min-w-0 px-3 py-1.5 rounded-xl border border-[#FAF7F2]/20 bg-[#153B59]/70 text-xs tabular-nums uppercase text-[#FAF7F2] placeholder:text-[#FAF7F2]/40 focus:outline-none focus:border-[#C2A06B]"
+                              />
+                              <button
+                                type="button"
+                                disabled={isApplyingPromo || !promoCodeInput.trim()}
+                                onClick={() => applyPromoCodeByString(promoCodeInput)}
+                                className="px-3.5 py-1.5 rounded-xl bg-[#C2A06B] hover:bg-[#F6F5F2] text-[#102E46] text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                              >
+                                {isApplyingPromo && <Loader2 className="w-3 h-3 animate-spin" />}
+                                <span>{isApplyingPromo ? 'Checking…' : 'Apply'}</span>
+                              </button>
+                            </div>
+                            {promoFeedback && (
+                              <p className="text-xs text-[#E8C98F]">{promoFeedback}</p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="pt-4 space-y-3 tabular-nums">
+                      <div className="flex items-center justify-between text-sm sm:text-base font-semibold text-[#FAF7F2]">
+                        <span>Total Exclusive Rate</span>
+                        <span
+                          key={priceBreakdown.total}
+                          className="tabular-nums text-xl animate-price-pulse"
+                        >
                           {priceBreakdown.available ? formatPHP(priceBreakdown.total) : '—'}
                         </span>
                       </div>
 
                       {priceBreakdown.available && (
-                        <div className="p-3.5 rounded-2xl bg-[#153B59]/80 border border-[#FAF7F2]/15 space-y-1.5 text-xs">
-                          <div className="flex justify-between text-[#C2A06B] font-semibold">
-                            <span>50% Down Payment (GCash / BDO)</span>
-                            <span className="font-mono">
-                              {formatPHP(priceBreakdown.downPayment50)}
-                            </span>
+                        <div className="p-3.5 rounded-2xl bg-white/8 border border-[#FAF7F2]/15 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="text-xs font-semibold text-[#C2A06B]">
+                              50% Downpayment to Lock Date
+                            </div>
+                            <div className="text-xs text-[#FAF7F2]/80">
+                              Balance of {formatPHP(priceBreakdown.arrivalBalance50)} on check-in
+                            </div>
                           </div>
-                          <div className="flex justify-between text-[#FAF7F2]/70">
-                            <span>50% Balance Upon Arrival</span>
-                            <span className="font-mono">
-                              {formatPHP(priceBreakdown.arrivalBalance50)}
-                            </span>
+                          <div className="tabular-nums text-base font-semibold text-[#FAF7F2] shrink-0">
+                            {formatPHP(priceBreakdown.downPayment50)}
                           </div>
                         </div>
                       )}
                     </div>
                   </>
+                ) : (
+                  <div className="py-5 border-b border-[#FAF7F2]/15 text-xs text-[#FAF7F2]/75 space-y-1.5">
+                    <p>
+                      {selectedPackage.isEvent
+                        ? checkInDateKey
+                          ? `${selectedPackage.shortName} on ${formatReadableDate(checkInDateKey)} for ${guestCount} guests. Custom event pricing follows your hours and headcount.`
+                          : 'Pick your event date on the calendar to request a tailored quotation.'
+                        : 'Select your preferred check-in date on the calendar to calculate your exact rate.'}
+                    </p>
+                  </div>
                 )}
 
-                <button
-                  type="button"
-                  disabled={!readyToHold}
-                  onClick={openBookingModal}
-                  className={`mt-2 w-full py-3.5 rounded-full text-xs font-semibold uppercase tracking-[0.12em] transition-all shadow-lg ${
-                    readyToHold
-                      ? 'bg-[#FAF7F2] text-[#102E46] hover:bg-[#C2A06B] cursor-pointer'
-                      : 'bg-[#FAF7F2]/10 text-[#FAF7F2]/40 border border-[#FAF7F2]/10 cursor-not-allowed'
-                  }`}
-                >
-                  {!stayPicked
-                    ? 'Pick Your Date & Schedule First'
-                    : !priceBreakdown.available
-                    ? 'Pick Available Dates First'
-                    : wizardStep === 2 && eventProblem
-                    ? 'Fix Your Event Hours'
-                    : !readyToHold
-                    ? 'Finish Steps 1–2 First'
-                    : selectedPackage.isEvent
-                    ? 'Request Event Quotation'
-                    : 'Lock 24-Hour Hold & Generate Gate Pass'}
-                </button>
-                <p className="mt-3 text-[11px] text-center text-[#FAF7F2]/60">
-                  24-hour reservation hold · Zero corkage on outside food &amp; drinks.
-                </p>
+                <div className="pt-4">
+                  {availabilityStatus === 'error' && (
+                    <div role="alert" className="mb-3 rounded-2xl border border-amber-300/60 bg-amber-100/10 p-3.5 text-xs text-[#FAF7F2]">
+                      <p className="font-semibold text-[#F3D9A4]">Online booking is having trouble right now.</p>
+                      <p className="mt-1 text-[#FAF7F2]/85">
+                        You can still try; we re-check your dates before holding them. Or reach us
+                        directly:
+                      </p>
+                      <div className="mt-2.5 flex flex-wrap gap-2">
+                        <a
+                          href={activePaymentAccounts.facebookUrl || 'https://www.facebook.com/theforts.ph/'}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="rounded-full bg-[#F6F5F2] px-3 py-1.5 font-semibold text-[#102E46] hover:bg-white"
+                        >
+                          Message us on Facebook
+                        </a>
+                        <a
+                          href={`tel:${telHref(activePaymentAccounts.contactPhone)}`}
+                          className="rounded-full border border-[#FAF7F2]/40 px-3 py-1.5 font-semibold text-[#FAF7F2] hover:bg-white/10"
+                        >
+                          Call {displayPhone(activePaymentAccounts.contactPhone)}
+                        </a>
+                        <button
+                          type="button"
+                          onClick={retryAvailability}
+                          className="rounded-full border border-[#FAF7F2]/40 px-3 py-1.5 font-semibold text-[#FAF7F2] hover:bg-white/10 cursor-pointer"
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {wizardStep === 2 && !selectedPackage.isEvent && (
+                    <ul className="mb-3 space-y-1.5 rounded-2xl border border-[#FAF7F2]/15 bg-white/5 p-3.5 text-xs text-[#FAF7F2]/90">
+                      <li>
+                        <strong className="text-[#FAF7F2]">Your dates are held for 24 hours.</strong>{' '}
+                        Unpaid holds are released automatically.
+                      </li>
+                      <li>
+                        <strong className="text-[#FAF7F2]">The 50% deposit is non-refundable.</strong>{' '}
+                        One reschedule is allowed at least 7 days before check-in.
+                      </li>
+                      <li>
+                        <a href="#policies" className="underline underline-offset-4 hover:text-white">
+                          Read the full payment terms
+                        </a>
+                      </li>
+                    </ul>
+                  )}
+                  {wizardStep === 1 ? (
+                    <button
+                      type="button"
+                      disabled={!stepOneReady}
+                      onClick={goToStepTwo}
+                      className={`w-full py-3.5 rounded-full font-semibold text-xs tracking-wide flex items-center justify-center gap-2 shadow-sm ${
+                        stepOneReady
+                          ? 'forts-booking-cta text-[#102E46] cursor-pointer'
+                          : 'bg-[#F6F5F2]/10 text-[#FAF7F2]/80 border border-[#FAF7F2]/10 cursor-not-allowed'
+                      }`}
+                    >
+                      <span>
+                        {!stayPicked
+                          ? 'Select Date on Calendar First'
+                          : !priceBreakdown.available
+                          ? 'Selected Date Unavailable'
+                          : eventProblem
+                          ? 'Adjust Event Schedule'
+                          : 'Continue to Guest Details'}
+                      </span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  ) : (
+                    <button
+                          id="hold-dates-trigger"
+                      type="button"
+                      disabled={!readyToHold}
+                      onClick={openBookingModal}
+                      className={`w-full py-3.5 rounded-full font-semibold text-xs tracking-wide flex items-center justify-center gap-2 shadow-sm ${
+                        readyToHold
+                          ? 'forts-booking-cta text-[#102E46] cursor-pointer'
+                          : 'bg-[#F6F5F2]/10 text-[#FAF7F2]/80 border border-[#FAF7F2]/10 cursor-not-allowed'
+                      }`}
+                    >
+                      <Check className="w-4 h-4 stroke-[2.5]" />
+                      <span>
+                        {selectedPackage.isEvent
+                          ? 'Request Event Quotation'
+                          : 'Enter Your Details to Hold Dates'}
+                      </span>
+                    </button>
+                  )}
+
+                  {stayPicked && (
+                    <button
+                      type="button"
+                      onClick={shareQuote}
+                      className="mt-2.5 w-full py-3 rounded-full border border-[#FAF7F2]/30 text-[#FAF7F2] text-xs font-semibold hover:bg-white/10 inline-flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <ArrowUpRight className="w-4 h-4" />
+                      <span>Send this quote to your group</span>
+                    </button>
+                  )}
+                  <p className="mt-3 text-xs text-center text-[#FAF7F2]/75">
+                    24-hour reservation hold · Zero corkage on outside food &amp; drinks
+                  </p>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </section>
 
+      {showMobileBar && (
+        <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-[#E3DFD7] bg-white/95 backdrop-blur px-4 py-3 shadow-[0_-8px_24px_-12px_rgba(16,46,70,0.25)] animate-step-enter">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 tabular-nums">
+              {stayPicked && priceBreakdown.available && !selectedPackage.isEvent ? (
+                <>
+                  <p className="text-base font-semibold text-[#102E46]">
+                    {formatPHP(priceBreakdown.total)}
+                  </p>
+                  <p className="text-xs text-[#102E46]/80 truncate">
+                    {formatPHP(priceBreakdown.downPayment50)} deposit ·{' '}
+                    {checkInDateKey ? formatReadableDate(checkInDateKey) : ''}
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm font-medium text-[#102E46]/80">
+                  {selectedPackage.isEvent ? 'Pick your event date' : 'Pick a date to see your price'}
+                </p>
+              )}
+            </div>
+            {wizardStep === 1 ? (
+              <button
+                type="button"
+                disabled={!stepOneReady}
+                onClick={goToStepTwo}
+                className="shrink-0 rounded-full bg-[#102E46] px-5 py-3 text-sm font-semibold text-white disabled:bg-[#E3DFD7] disabled:text-[#102E46]/60"
+              >
+                Continue
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={!readyToHold}
+                onClick={openBookingModal}
+                className="shrink-0 rounded-full bg-[#102E46] px-5 py-3 text-sm font-semibold text-white disabled:bg-[#E3DFD7] disabled:text-[#102E46]/60"
+              >
+                {selectedPackage.isEvent ? 'Request quote' : 'Hold dates'}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* ========================================================================
           4 RELAXING ROOMS (SOFT SAND #F4EFE6)
       ======================================================================== */}
       <section
         id="rooms"
-        className="bg-[#F4EFE6] text-[#102E46] py-20 sm:py-28 px-5 sm:px-8 border-t border-[#E6DDD0]"
+        className="forts-section-wash bg-[#F1EFEA] text-[#102E46] py-20 sm:py-28 px-5 sm:px-8 border-t border-[#E3DFD7]"
       >
         <div className="max-w-6xl mx-auto">
           <div className="max-w-2xl mb-12 reveal">
-            <span className="font-mono text-xs uppercase tracking-[0.2em] text-[#9E7D4E]">
-              Air-Conditioned Comfort · Add Extra Rooms
-            </span>
-            <h2 className="mt-3 font-brand-serif text-4xl sm:text-5xl font-medium tracking-[-0.015em] text-[#102E46]">
-              Our 4 Relaxing Rooms
+            <h2 className="font-brand-serif text-4xl sm:text-5xl tracking-[-0.015em] text-[#102E46]">
+              Rooms
             </h2>
-            <p className="mt-3 text-sm text-[#102E46]/75">
-              Every package comes with its rooms included. Add any other room from{' '}
-              <span className="font-mono font-semibold text-[#26547C]">
+            <p className="mt-3 text-sm text-[#102E46]/80">
+              Four air-conditioned rooms. Every package already includes the rooms your group
+              needs; add any other room from{' '}
+              <span className="tabular-nums font-semibold text-[#26547C]">
                 {fillPrices('{roomFrom}', sitePrices)}
               </span>
               /night.
@@ -2426,61 +3358,67 @@ export default function App() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {activeRoomsData.map((room) => {
+            {activeRoomsData.map((room, idx) => {
               const lockedForCurrentPax =
                 selectedBookingType === 'resort' && guestCount > room.maxPax;
+              const isAddedOrIncluded =
+                includedRoomIds.includes(room.id) || effectiveAddedRooms.includes(room.id);
 
               return (
                 <div
                   key={room.id}
-                  className="reveal rounded-3xl overflow-hidden bg-white border border-[#E6DDD0] shadow-sm flex flex-col justify-between group hover:border-[#102E46]/40 transition-all"
+                  style={{ '--reveal-delay': `${Math.min(idx, 5) * 60}ms` }}
+                  className="reveal forts-surface forts-surface-interactive rounded-3xl overflow-hidden flex flex-col justify-between group"
                 >
                   <div>
-                    <div className="relative aspect-[16/9] overflow-hidden bg-[#F4EFE6]">
+                    <div className="relative aspect-[16/9] overflow-hidden bg-[#F1EFEA]">
                       <SmartResortImage
                         uploadedSrc={room.uploadedSrc}
                         localSrc={room.localSrc}
                         fallbackSrc={room.image}
-                        alt={room.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                        alt={formatRoomTitle(room.name)}
+                        className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700"
                       />
-                      <span className="absolute top-4 left-4 px-3.5 py-1.5 rounded-full bg-[#102E46] text-[#FAF7F2] text-xs font-semibold shadow-md">
+                      <span className="absolute top-4 left-4 px-3.5 py-1.5 rounded-full bg-[#102E46] text-white text-xs font-medium">
                         {room.capacity}
                       </span>
+                      {room.addonPrice && (
+                        <span className="absolute top-4 right-4 px-3 py-1 rounded-full bg-white text-[#102E46] tabular-nums text-xs font-semibold shadow">
+                          +{formatPHP(room.addonPrice)}/night
+                        </span>
+                      )}
                     </div>
 
                     <div className="p-6">
                       <div className="flex items-baseline justify-between gap-2">
-                        <h3 className="font-brand-serif text-2xl font-semibold text-[#102E46]">
-                          {room.name}
+                        <h3 className="font-brand-serif text-2xl text-[#102E46]">
+                          {formatRoomTitle(room.name)}
                         </h3>
-                        <span className="font-mono text-[10px] uppercase tracking-wider text-[#9E7D4E] font-semibold">
-                          {room.subtitle}
-                        </span>
                       </div>
-                      <p className="mt-2 text-xs text-[#102E46]/75 leading-relaxed">
+                      <p className="mt-2 text-sm text-[#102E46]/80 leading-relaxed">
                         {room.tagline}
                       </p>
 
                       <div className="mt-4 flex flex-wrap gap-2">
-                        {room.beds.map((bed, idx) => (
+                        {room.beds.map((bed, bedIdx) => (
                           <span
-                            key={idx}
-                            className="px-3 py-1 rounded-full bg-[#FAF7F2] border border-[#E6DDD0] text-[11px] font-medium text-[#102E46]"
+                            key={bedIdx}
+                            className="px-3 py-1 rounded-full bg-[#F6F5F2] border border-[#E3DFD7] text-xs font-medium text-[#102E46]"
                           >
                             {bed}
                           </span>
                         ))}
                         {room.cr && (
-                          <span className="px-3 py-1 rounded-full bg-[#FAF7F2] border border-[#E6DDD0] text-[11px] font-medium text-[#102E46]">
+                          <span className="px-3 py-1 rounded-full bg-[#F6F5F2] border border-[#E3DFD7] text-xs font-medium text-[#102E46]">
                             {room.cr}
                           </span>
                         )}
                       </div>
 
                       {room.features?.[0] && (
-                        <p className="mt-4 text-[11px] text-[#26547C] font-medium">
-                          ✓ {fillPrices(room.features[0], sitePrices)}
+                        <p className="mt-4 text-xs text-[#26547C] font-medium flex items-center gap-1.5">
+                          <Check className="w-3.5 h-3.5 text-[#7A5E36]" />
+                          <span>{fillPrices(room.features[0], sitePrices)}</span>
                         </p>
                       )}
                     </div>
@@ -2491,15 +3429,27 @@ export default function App() {
                       type="button"
                       disabled={lockedForCurrentPax}
                       onClick={() => handleBookRoomCard(room)}
-                      className={`w-full py-2.5 rounded-full text-xs font-semibold transition-all ${
+                      className={`w-full py-2.5 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 ${
                         lockedForCurrentPax
-                          ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                          ? 'bg-[#E6DDD0]/70 text-[#102E46]/80 cursor-not-allowed'
+                          : isAddedOrIncluded
+                          ? 'bg-[#F1EFEA] text-[#102E46] border border-[#102E46] cursor-pointer'
                           : 'bg-[#102E46] text-[#FAF7F2] hover:bg-[#153B59] cursor-pointer'
                       }`}
                     >
-                      {lockedForCurrentPax
-                        ? `Max ${room.maxPax} Pax (You set ${guestCount})`
-                        : 'Book This Room / Add to Stay →'}
+                      {lockedForCurrentPax ? (
+                        <span>Sleeps up to {room.maxPax} · your group is {guestCount}</span>
+                      ) : isAddedOrIncluded ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-[#7A5E36]" />
+                          <span>In your stay · See your price</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Add to my stay</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </>
+                      )}
                     </button>
                   </div>
                 </div>
@@ -2514,17 +3464,18 @@ export default function App() {
       ======================================================================== */}
       <section
         id="packages"
-        className="bg-[#FAF7F2] text-[#102E46] py-20 sm:py-28 px-5 sm:px-8 border-t border-[#E6DDD0]"
+        className="forts-section-wash bg-[#F6F5F2] text-[#102E46] py-20 sm:py-28 px-5 sm:px-8 border-t border-[#E3DFD7]"
       >
         <div className="max-w-6xl mx-auto">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 reveal">
             <div>
-              <span className="font-mono text-xs uppercase tracking-[0.2em] text-[#9E7D4E]">
-                Transparent Rates · Zero Corkage
-              </span>
-              <h2 className="mt-3 font-brand-serif text-4xl sm:text-5xl font-medium tracking-[-0.015em] text-[#102E46]">
-                Exclusive Resort Packages
+              <h2 className="font-brand-serif text-4xl sm:text-5xl tracking-[-0.015em] text-[#102E46]">
+                Packages &amp; rates
               </h2>
+              <p className="mt-3 max-w-xl text-sm text-[#102E46]/80">
+                Every package is the whole resort for your group only. Switch the days to see
+                weekday or weekend prices.
+              </p>
             </div>
 
             <OptionToggleButton
@@ -2541,55 +3492,61 @@ export default function App() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {activePackages
               .filter((p) => p.category === 'resort')
-              .map((pkg) => {
+              .map((pkg, idx) => {
                 const isWknd = rateFocus === 'weekend';
+                const isCurrent = selectedBookingType === 'resort' && selectedPackage.id === pkg.id;
                 return (
                   <div
                     key={pkg.id}
-                    className="reveal bg-white rounded-3xl p-6 border border-[#E6DDD0] shadow-sm flex flex-col justify-between hover:border-[#102E46] transition-all"
+                    style={{ '--reveal-delay': `${Math.min(idx, 5) * 55}ms` }}
+                    className={`reveal forts-surface forts-surface-interactive rounded-3xl p-6 flex flex-col justify-between ${
+                      isCurrent ? 'ring-2 ring-[#C2A06B]' : ''
+                    }`}
                   >
                     <div>
-                      <div className="flex items-center justify-between text-[11px] font-mono text-[#9E7D4E] font-semibold mb-3">
+                      <div className="flex items-center justify-between text-xs tabular-nums text-[#7A5E36] font-medium mb-3">
                         <span>{pkg.paxLabel}</span>
                         <span>{pkg.timeLabel}</span>
                       </div>
-                      <h3 className="font-brand-serif text-2xl font-medium text-[#102E46]">
+                      <h3 className="font-brand-serif text-2xl text-[#102E46]">
                         {pkg.name}
                       </h3>
-                      <p className="mt-2 text-xs text-[#102E46]/70 leading-relaxed">
+                      <p className="mt-2 text-sm text-[#102E46]/80 leading-relaxed">
                         {fillPrices(pkg.includedRooms, sitePrices)}
                       </p>
 
-                      <div className="mt-5 pt-4 border-t border-[#E6DDD0] space-y-1.5 tabular-nums">
-                        <div
-                          className={`flex items-baseline justify-between ${
-                            !isWknd ? 'text-[#102E46] font-semibold' : 'text-[#102E46]/50 text-xs'
-                          }`}
-                        >
-                          <span className="text-xs">Mon–Thu</span>
-                          <span className={`font-mono ${!isWknd ? 'text-xl' : 'text-sm'}`}>
-                            {formatPHP(pkg.weekdayRate)}
+                      <div className="mt-5 pt-4 border-t border-[#E3DFD7] tabular-nums">
+                        <p className="flex items-baseline gap-1.5 text-[#102E46]">
+                          <span className="text-2xl font-semibold">
+                            {formatPHP(isWknd ? pkg.weekendRate : pkg.weekdayRate)}
                           </span>
-                        </div>
-                        <div
-                          className={`flex items-baseline justify-between ${
-                            isWknd ? 'text-[#102E46] font-semibold' : 'text-[#102E46]/50 text-xs'
-                          }`}
-                        >
-                          <span className="text-xs">Fri–Sun &amp; Hol</span>
-                          <span className={`font-mono ${isWknd ? 'text-xl' : 'text-sm'}`}>
-                            {formatPHP(pkg.weekendRate)}
+                          <span className="text-sm text-[#102E46]/80">
+                            {isWknd ? 'Fri–Sun & holidays' : 'Mon–Thu'}
                           </span>
-                        </div>
+                        </p>
                       </div>
                     </div>
 
                     <button
                       type="button"
                       onClick={() => selectPackageFromCard(pkg)}
-                      className="mt-6 w-full py-2.5 rounded-full bg-[#102E46] text-[#FAF7F2] text-xs font-semibold hover:bg-[#153B59] transition-all cursor-pointer"
+                      className={`mt-6 w-full py-2.5 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                        isCurrent
+                          ? 'bg-[#F1EFEA] text-[#102E46] border border-[#102E46]'
+                          : 'bg-[#102E46] text-[#FAF7F2] hover:bg-[#153B59]'
+                      }`}
                     >
-                      Select Package &amp; Pick Dates
+                      {isCurrent ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-[#7A5E36]" />
+                          <span>Selected · Pick your dates</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Choose this package</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </>
+                      )}
                     </button>
                   </div>
                 );
@@ -2598,19 +3555,37 @@ export default function App() {
         </div>
       </section>
 
+      {/* RECONNECTED D1 SEASONAL PROMOS SECTION */}
+      {hasActivePromos && (
+        <PromosSection
+          promos={promosTab}
+          promoSystemEnabled={promoSystemEnabled}
+          onClaimPromo={handleClaimPromoCard}
+        />
+      )}
+
       {/* ========================================================================
           AMENITIES & SHARED SPACES — VILLA TOUR (DEEP NAVY + RIVER BLUE SCRIM)
       ======================================================================== */}
-      <section id="amenities" className="bg-[#102E46] text-[#FAF7F2] py-20 sm:py-28 px-5 sm:px-8">
+      <section
+        id="amenities"
+        onMouseEnter={() => setTourHover(true)}
+        onMouseLeave={() => setTourHover(false)}
+        onFocus={() => setTourHover(true)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) setTourHover(false);
+        }}
+        className="bg-[#102E46] text-[#FAF7F2] py-20 sm:py-28 px-5 sm:px-8"
+      >
         <div className="max-w-6xl mx-auto">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 reveal">
             <div>
-              <span className="font-mono text-xs uppercase tracking-[0.2em] text-[#C2A06B]">
-                Resort Photo Tour &amp; Facilities
-              </span>
-              <h2 className="mt-3 font-brand-serif text-4xl sm:text-5xl font-light tracking-[-0.015em]">
-                Amenities &amp; Shared Spaces
+              <h2 className="font-brand-serif text-4xl sm:text-5xl tracking-[-0.015em]">
+                The grounds
               </h2>
+              <p className="mt-3 max-w-xl text-sm text-[#FAF7F2]/85">
+                Pool, pavilion, kitchen and the riverside balcony are all yours for the whole stay.
+              </p>
             </div>
 
             <div className="flex items-center gap-3">
@@ -2622,21 +3597,28 @@ export default function App() {
                   )
                 }
                 aria-label="Previous Space"
-                className="w-11 h-11 rounded-full forts-glass-dark flex items-center justify-center hover:bg-[#FAF7F2]/15 transition-colors cursor-pointer"
+                className="w-11 h-11 rounded-full forts-glass-dark flex items-center justify-center hover:bg-[#F6F5F2]/15 cursor-pointer"
               >
-                ←
+                <ArrowLeft className="w-4 h-4" />
               </button>
-              <span className="font-mono text-xs tracking-widest text-[#C2A06B] px-2 tabular-nums">
-                {String(activeTourIndex + 1).padStart(2, '0')} /{' '}
-                {String(activeAmenities.length).padStart(2, '0')}
+              <span className="tabular-nums text-sm text-[#FAF7F2]/85 px-2" aria-live="polite">
+                {activeTourIndex + 1} of {activeAmenities.length}
               </span>
               <button
                 type="button"
                 onClick={() => setActiveTourIndex((i) => (i + 1) % activeAmenities.length)}
                 aria-label="Next Space"
-                className="w-11 h-11 rounded-full forts-glass-dark flex items-center justify-center hover:bg-[#FAF7F2]/15 transition-colors cursor-pointer"
+                className="w-11 h-11 rounded-full forts-glass-dark flex items-center justify-center hover:bg-[#F6F5F2]/15 cursor-pointer"
               >
-                →
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setTourPaused((p) => !p)}
+                aria-pressed={tourPaused}
+                className="h-11 px-4 rounded-full border border-[#FAF7F2]/25 text-sm font-medium hover:bg-white/10 cursor-pointer"
+              >
+                {tourPaused ? 'Play' : 'Pause'}
               </button>
             </div>
           </div>
@@ -2656,31 +3638,26 @@ export default function App() {
                   localSrc={currentTourItem.localSrc}
                   fallbackSrc={currentTourItem.fallbackSrc}
                   alt={currentTourItem.title}
-                  className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                  className="absolute inset-0 w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700"
                 />
                 <div className="absolute inset-0 river-scrim pointer-events-none" />
 
                 <div className="absolute top-5 left-5">
-                  <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FAF7F2] text-[#102E46] text-xs font-semibold shadow-md">
+                  <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white text-[#102E46] text-xs font-semibold">
                     {fillPrices(currentTourItem.tag, sitePrices)}
                   </span>
                 </div>
 
-                <div className="absolute top-3 right-6 font-brand-serif text-7xl sm:text-8xl font-light text-[#FAF7F2]/15 select-none pointer-events-none">
-                  {String(activeTourIndex + 1).padStart(2, '0')}
-                </div>
-
-                <div className="absolute bottom-5 left-5 right-5 space-y-3">
-                  <h3 className="font-brand-serif text-2xl sm:text-3xl text-[#FAF7F2] font-medium">
-                    {currentTourItem.title}
-                  </h3>
+                <span className="sr-only">Open a larger photo of {currentTourItem.title}</span>
+                <div className="absolute bottom-5 left-5 right-5">
                   <div className="flex flex-wrap gap-2">
                     {currentTourItem.highlights.map((highlight, index) => (
                       <span
                         key={index}
-                        className="px-3 py-1 rounded-full bg-[#FAF7F2] text-[#102E46] text-[11px] font-semibold shadow-sm"
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full forts-glass-dark text-[#FAF7F2] text-xs font-medium"
                       >
-                        ✓ {fillPrices(highlight, sitePrices)}
+                        <Check className="w-3 h-3 text-[#C2A06B]" />
+                        <span>{fillPrices(highlight, sitePrices)}</span>
                       </span>
                     ))}
                   </div>
@@ -2689,10 +3666,7 @@ export default function App() {
 
               <div className="lg:col-span-5 space-y-6">
                 <div>
-                  <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#C2A06B]">
-                    Space {String(activeTourIndex + 1).padStart(2, '0')}
-                  </span>
-                  <h3 className="mt-2 font-brand-serif text-3xl sm:text-4xl font-light text-[#FAF7F2]">
+                  <h3 className="font-brand-serif text-3xl sm:text-4xl text-[#FAF7F2]">
                     {currentTourItem.title}
                   </h3>
                   <p className="mt-3 text-sm text-[#FAF7F2]/80 leading-relaxed">
@@ -2706,25 +3680,19 @@ export default function App() {
                       key={item.id}
                       type="button"
                       onClick={() => setActiveTourIndex(index)}
-                      className={`w-full py-3 flex items-center justify-between text-left transition-all cursor-pointer ${
+                      aria-current={index === activeTourIndex ? 'true' : undefined}
+                      className={`w-full py-3 flex items-center justify-between text-left cursor-pointer ${
                         index === activeTourIndex
                           ? 'text-[#FAF7F2]'
-                          : 'text-[#FAF7F2]/50 hover:text-[#FAF7F2]/85'
+                          : 'text-[#FAF7F2]/80 hover:text-[#FAF7F2]/90'
                       }`}
                     >
-                      <span className="flex items-center gap-3">
-                        <span
-                          className={`font-mono text-xs ${
-                            index === activeTourIndex ? 'text-[#C2A06B]' : ''
-                          }`}
-                        >
-                          {String(index + 1).padStart(2, '0')}
-                        </span>
-                        <span className="text-sm font-medium">{item.title}</span>
-                      </span>
-                      <span className="text-xs text-[#C2A06B]">
-                        {index === activeTourIndex ? '●' : ''}
-                      </span>
+                      <span className="text-sm font-medium">{item.title}</span>
+                      <span
+                        className={`w-2 h-2 rounded-full transition-opacity ${
+                          index === activeTourIndex ? 'bg-[#C2A06B] opacity-100' : 'opacity-0'
+                        }`}
+                      />
                     </button>
                   ))}
                 </div>
@@ -2739,24 +3707,25 @@ export default function App() {
       ======================================================================== */}
       <section
         id="policies"
-        className="bg-[#FAF7F2] text-[#102E46] py-20 sm:py-28 px-5 sm:px-8 border-t border-[#E6DDD0]"
+        className="forts-section-wash bg-[#F6F5F2] text-[#102E46] py-20 sm:py-28 px-5 sm:px-8 border-t border-[#E3DFD7]"
       >
         <div className="max-w-6xl mx-auto">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 reveal">
             <div>
-              <span className="font-mono text-xs uppercase tracking-[0.2em] text-[#9E7D4E]">
-                Official Resort Guidelines
-              </span>
-              <h2 className="mt-3 font-brand-serif text-4xl sm:text-5xl font-medium tracking-[-0.015em] text-[#102E46]">
-                House Rules &amp; Payment Policies
+              <h2 className="font-brand-serif text-4xl sm:text-5xl tracking-[-0.015em] text-[#102E46]">
+                Things to know
               </h2>
+              <p className="mt-3 max-w-xl text-sm text-[#102E46]/80">
+                Bring your own food with zero corkage, sing until 10PM, and treat the place like
+                your own. The deposit rules are under Payment &amp; booking terms.
+              </p>
             </div>
 
             <OptionToggleButton
               ariaLabel="Resort policies"
               options={[
-                { value: 'rules', label: 'House Rules (01–08)' },
-                { value: 'terms', label: 'Payment & Booking Terms' }
+                { value: 'rules', label: 'House rules' },
+                { value: 'terms', label: 'Payment & booking terms' }
               ]}
               value={activePolicyTab}
               onChange={setActivePolicyTab}
@@ -2764,52 +3733,43 @@ export default function App() {
           </div>
 
           {activePolicyTab === 'rules' ? (
-            <div className="grid md:grid-cols-2 gap-4">
-              {STAYCATION_POLICIES_PDF.map((policy) => (
-                <article
-                  key={policy.num}
-                  className="bg-white rounded-2xl p-5 border border-[#E6DDD0] shadow-sm space-y-2"
-                >
-                  <div className="font-mono text-[11px] text-[#9E7D4E] font-semibold">
-                    POLICY {policy.num}
-                  </div>
-                  <h3 className="font-brand-serif text-xl font-medium text-[#102E46]">
-                    {policy.title}
-                  </h3>
-                  <ul className="text-xs text-[#102E46]/75 space-y-1.5 leading-relaxed">
-                    {policy.items.map((item, index) => (
-                      <li key={index}>{fillPrices(item, sitePrices)}</li>
-                    ))}
-                  </ul>
-                </article>
-              ))}
+            <div
+              key="policy-rules"
+              className="grid md:grid-cols-2 gap-x-12 animate-step-enter border-t border-[#E3DFD7]"
+            >
+              {STAYCATION_POLICIES_PDF.map((policy) => {
+                const Icon = policy.icon || Check;
+                return (
+                  <section key={policy.num} className="flex gap-4 py-6 border-b border-[#E3DFD7]">
+                    <Icon className="w-5 h-5 mt-1 shrink-0 text-[#102E46]" aria-hidden="true" />
+                    <div>
+                      <h3 className="text-base font-semibold text-[#102E46]">{policy.title}</h3>
+                      <ul className="mt-2 text-sm text-[#102E46]/80 space-y-1.5 leading-relaxed">
+                        {policy.items.map((item, index) => (
+                          <li key={index}>{fillPrices(item, sitePrices)}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </section>
+                );
+              })}
             </div>
           ) : (
-            <div className="grid md:grid-cols-2 gap-5">
-              {PAYMENT_CANCELLATION_PDF.map((section, index) => (
-                <article
-                  key={section.title}
-                  className="bg-white rounded-3xl p-6 border border-[#E6DDD0] shadow-sm space-y-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs text-[#9E7D4E] font-semibold">
-                      TERM {String(index + 1).padStart(2, '0')}
-                    </span>
-                    {index === 0 && (
-                      <span className="font-mono text-[10px] px-2.5 py-1 rounded-full bg-[#102E46] text-[#FAF7F2]">
-                        50% Down Payment
-                      </span>
-                    )}
-                  </div>
-                  <h3 className="font-brand-serif text-2xl font-medium text-[#102E46]">
+            <div
+              key="policy-terms"
+              className="grid md:grid-cols-2 gap-x-12 animate-step-enter border-t border-[#E3DFD7]"
+            >
+              {PAYMENT_CANCELLATION_PDF.map((section) => (
+                <section key={section.title} className="py-6 border-b border-[#E3DFD7]">
+                  <h3 className="text-base font-semibold text-[#102E46]">
                     {section.title.replace(/^\d+\.\s*/, '')}
                   </h3>
-                  <ul className="text-xs text-[#102E46]/75 space-y-2 list-disc pl-4 leading-relaxed">
+                  <ul className="mt-2 text-sm text-[#102E46]/80 space-y-1.5 list-disc pl-4 leading-relaxed">
                     {section.items.map((item, itemIndex) => (
                       <li key={itemIndex}>{fillPrices(item, sitePrices)}</li>
                     ))}
                   </ul>
-                </article>
+                </section>
               ))}
             </div>
           )}
@@ -2821,61 +3781,60 @@ export default function App() {
       ======================================================================== */}
       <section
         id="reviews"
-        className="bg-[#F4EFE6] text-[#102E46] py-20 sm:py-28 px-5 sm:px-8 border-t border-[#E6DDD0]"
+        className="forts-section-wash bg-[#F1EFEA] text-[#102E46] py-20 sm:py-28 px-5 sm:px-8 border-t border-[#E3DFD7]"
       >
-        <div className="max-w-6xl mx-auto reveal">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-10">
+        <div className="max-w-6xl mx-auto">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-10 reveal">
             <div>
-              <span className="font-mono text-xs uppercase tracking-[0.2em] text-[#9E7D4E]">
-                Verified Guest Feedback
-              </span>
-              <h2 className="mt-3 font-brand-serif text-4xl sm:text-5xl font-medium tracking-[-0.015em] text-[#102E46]">
-                Guest Reviews &amp; Experiences
+              <h2 className="font-brand-serif text-4xl sm:text-5xl tracking-[-0.015em] text-[#102E46]">
+                What guests say
               </h2>
             </div>
 
-            <div className="inline-flex items-center gap-4 px-5 py-3 rounded-2xl bg-white border border-[#E6DDD0] shadow-sm">
-              <div className="font-brand-serif text-4xl font-semibold text-[#102E46]">4.9</div>
-              <div className="border-l border-[#E6DDD0] pl-4">
-                <div className="text-[#C2A06B] text-sm tracking-widest">★★★★★</div>
-                <div className="text-[11px] text-[#102E46]/65">
-                  Exclusive Resort &amp; Event Guests
-                </div>
-              </div>
-            </div>
+            <p className="flex items-center gap-3 text-sm text-[#102E46]">
+              <span className="font-brand-serif text-4xl tabular-nums">{reviewAverage.toFixed(1)}</span>
+              <span>
+                <span className="block text-[#8A6A3B]" aria-hidden="true">★★★★★</span>
+                <span className="block text-[#102E46]/80">
+                  from {REVIEWS_DATA.length} guest reviews on{' '}
+                  <a
+                    href={activePaymentAccounts.facebookUrl || 'https://www.facebook.com/theforts.ph/'}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline underline-offset-4"
+                  >
+                    Facebook
+                  </a>{' '}
+                  &amp; Google
+                </span>
+              </span>
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 border-t border-[#E3DFD7]">
             {REVIEWS_DATA.map((rev) => (
-              <article
-                key={rev.id}
-                className="bg-white rounded-3xl p-6 border border-[#E6DDD0] shadow-sm flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-[#C2A06B] text-xs tracking-widest">
-                      {'★'.repeat(rev.rating)}
-                    </span>
-                    <span className="font-brand-serif text-3xl text-[#E6DDD0] leading-none">
-                      ”
-                    </span>
-                  </div>
-                  <h3 className="font-brand-serif text-2xl font-medium text-[#102E46] mb-2">
-                    {rev.highlight}
-                  </h3>
-                  <p className="text-sm text-[#102E46]/75 leading-relaxed">
-                    “{rev.comment}”
-                  </p>
-                </div>
-
-                <div className="mt-5 pt-4 border-t border-[#E6DDD0] flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#102E46]">
-                    {rev.name}{' '}
-                    <span className="font-medium text-[#3C6E91]">· {rev.stayType}</span>
+              <figure key={rev.id} className="py-7 border-b border-[#E3DFD7]">
+                <figcaption className="flex items-center gap-3">
+                  <span
+                    className="flex h-10 w-10 items-center justify-center rounded-full bg-[#102E46] text-sm font-semibold text-white"
+                    aria-hidden="true"
+                  >
+                    {rev.name.charAt(0)}
                   </span>
-                  <span className="font-mono text-[#102E46]/50">{rev.date}</span>
-                </div>
-              </article>
+                  <span>
+                    <span className="block text-sm font-semibold text-[#102E46]">{rev.name}</span>
+                    <span className="block text-xs text-[#102E46]/80">
+                      {rev.stayType} · {rev.date}
+                    </span>
+                  </span>
+                </figcaption>
+                <p className="mt-3 text-[#8A6A3B] text-sm" aria-label={`${rev.rating} out of 5 stars`}>
+                  {'★'.repeat(rev.rating)}
+                </p>
+                <blockquote className="mt-2 text-base text-[#102E46] leading-relaxed">
+                  “{rev.highlight} {rev.comment}”
+                </blockquote>
+              </figure>
             ))}
           </div>
         </div>
@@ -2886,35 +3845,33 @@ export default function App() {
       ======================================================================== */}
       <section
         id="location"
-        className="bg-[#FAF7F2] text-[#102E46] py-20 sm:py-28 px-5 sm:px-8 border-t border-[#E6DDD0]"
+        className="forts-section-wash bg-[#F6F5F2] text-[#102E46] py-20 sm:py-28 px-5 sm:px-8 border-t border-[#E3DFD7]"
       >
         <div className="max-w-6xl mx-auto space-y-24">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center reveal">
             <div className="lg:col-span-5 space-y-4">
-              <span className="font-mono text-xs uppercase tracking-[0.2em] text-[#9E7D4E]">
-                How To Get Here
-              </span>
               <h2 className="font-brand-serif text-4xl font-medium text-[#102E46] leading-tight">
-                Directions to The Forts Riverside Private Resort
+                Directions to The Forts Riverside
               </h2>
               <p className="text-sm text-[#102E46]/75 leading-relaxed">
-                Located near the scenic <strong>Angat River</strong> and{' '}
-                <strong>Beltran Street</strong>, The Forts Riverside Private Resort can be accessed
-                by private car or public transport.
+                Set beside the scenic <strong>Angat River</strong> along{' '}
+                <strong>Beltran Street</strong> in Bustos, Bulacan—accessible by private vehicle or
+                public transport with gated on-site parking.
               </p>
 
               <a
                 href="https://www.google.com/maps/search/?api=1&query=The+Forts+Riverside+Private+Resort+Angat+River+Beltran+Street"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#102E46] text-[#FAF7F2] text-xs font-semibold hover:bg-[#153B59] transition-all shadow-sm"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#102E46] text-[#FAF7F2] text-xs font-semibold hover:bg-[#153B59] shadow-sm"
               >
-                Open in Google Maps ↗
+                <span>Open in Google Maps</span>
+                <ArrowUpRight className="w-3.5 h-3.5 text-[#C2A06B]" />
               </a>
             </div>
 
             <div className="lg:col-span-7">
-              <div className="relative rounded-3xl overflow-hidden bg-[#F4EFE6] border border-[#E6DDD0] shadow-lg aspect-[16/9] flex items-center justify-center">
+              <div className="relative rounded-3xl overflow-hidden bg-[#F1EFEA] border border-[#E3DFD7] shadow-md aspect-[16/9] flex items-center justify-center">
                 <svg viewBox="0 0 800 420" className="w-full h-full" preserveAspectRatio="xMidYMid slice">
                   <rect width="800" height="420" fill="#F4EFE6" />
                   <path
@@ -2936,7 +3893,7 @@ export default function App() {
                     x="485"
                     y="102"
                     fill="#9E7D4E"
-                    fontFamily="JetBrains Mono, monospace"
+                    fontFamily="Figtree, sans-serif"
                     fontSize="11"
                     fontWeight="600"
                     letterSpacing="2"
@@ -2952,7 +3909,7 @@ export default function App() {
                     y="295"
                     fill="#FAF7F2"
                     fillOpacity="0.85"
-                    fontFamily="JetBrains Mono, monospace"
+                    fontFamily="Figtree, sans-serif"
                     fontSize="11"
                     letterSpacing="3"
                   >
@@ -2961,15 +3918,15 @@ export default function App() {
                 </svg>
 
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <div className="bg-[#102E46] text-[#FAF7F2] px-5 py-3 rounded-2xl text-center mb-3 shadow-xl border border-[#C2A06B]/40">
-                    <div className="font-brand-serif text-lg font-medium leading-tight">
-                      The Forts Riverside Private Resort
+                  <div className="bg-white text-[#102E46] px-5 py-3 rounded-2xl text-center mb-3 shadow-lg">
+                    <div className="font-brand-serif text-lg leading-tight">
+                      The Forts Riverside
                     </div>
-                    <div className="font-mono text-[10px] text-[#C2A06B] tracking-wider mt-0.5">
-                      theforts.ph • Open for Bookings
+                    <div className="text-xs text-[#102E46]/80 mt-0.5">
+                      Beltran St., Bustos, Bulacan
                     </div>
                   </div>
-                  <div className="pulse-ring w-8 h-8 rounded-full bg-[#102E46] border-2 border-[#FAF7F2] shadow-lg flex items-center justify-center text-[#FAF7F2]">
+                  <div className="w-8 h-8 rounded-full bg-[#102E46] border-2 border-[#FAF7F2] shadow-lg flex items-center justify-center text-[#C2A06B]">
                     <MapPin className="w-4 h-4" />
                   </div>
                 </div>
@@ -2977,42 +3934,41 @@ export default function App() {
             </div>
           </div>
 
-          {/* FAQ Accordion */}
+          {/* Smooth Animated FAQ Accordion */}
           <div id="faqs" className="reveal">
             <div className="max-w-2xl mb-8">
-              <span className="font-mono text-xs uppercase tracking-[0.2em] text-[#9E7D4E]">
-                Helpful Answers
-              </span>
-              <h2 className="mt-3 font-brand-serif text-4xl font-medium text-[#102E46]">
-                Frequently Asked Questions
+              <h2 className="font-brand-serif text-4xl sm:text-5xl text-[#102E46]">
+                Questions guests ask
               </h2>
             </div>
 
-            <div className="space-y-3">
+            <div className="border-t border-[#E3DFD7]">
               {activeFaqs.map((faq, index) => {
                 const isOpen = openFaqIndex === index;
                 return (
-                  <div
-                    key={index}
-                    className="bg-white rounded-2xl border border-[#E6DDD0] overflow-hidden shadow-sm"
-                  >
+                  <div key={index} className="border-b border-[#E3DFD7]">
                     <button
                       type="button"
+                      aria-expanded={isOpen}
                       onClick={() => setOpenFaqIndex(isOpen ? -1 : index)}
-                      className="w-full px-6 py-4 text-left flex items-center justify-between gap-4 cursor-pointer"
+                      className="w-full py-5 text-left flex items-center justify-between gap-4 cursor-pointer"
                     >
-                      <span className="font-semibold text-sm text-[#102E46]">
+                      <span className="font-semibold text-base text-[#102E46]">
                         {fillPrices(faq.question, sitePrices)}
                       </span>
-                      <span className="font-mono text-lg text-[#9E7D4E]">
-                        {isOpen ? '−' : '+'}
-                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 text-[#7A5E36] shrink-0 transition-transform duration-300 ${
+                          isOpen ? 'rotate-180' : ''
+                        }`}
+                      />
                     </button>
-                    {isOpen && (
-                      <div className="px-6 pb-5 text-xs text-[#102E46]/75 leading-relaxed border-t border-[#E6DDD0]/60 pt-3">
-                        {fillPrices(faq.answer, sitePrices)}
+                    <div className={`forts-accordion ${isOpen ? 'is-open' : ''}`}>
+                      <div>
+                        <div className="pb-5 max-w-3xl text-sm text-[#102E46]/85 leading-relaxed">
+                          {fillPrices(faq.answer, sitePrices)}
+                        </div>
                       </div>
-                    )}
+                    </div>
                   </div>
                 );
               })}
@@ -3024,17 +3980,24 @@ export default function App() {
       {/* ========================================================================
           DEEP NAVY FOOTER
       ======================================================================== */}
-      <footer className="bg-[#102E46] text-[#FAF7F2] pt-16 pb-12 px-5 sm:px-8">
+      </main>
+
+      <footer className="bg-[#102E46] text-[#FAF7F2] pt-16 pb-28 px-5 sm:px-8">
         <div className="max-w-6xl mx-auto">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-12 border-b border-[#FAF7F2]/15">
             <div className="md:col-span-4 space-y-3">
-              <div className="font-brand-serif text-2xl tracking-[0.18em]">THE FORTS RIVERSIDE</div>
-              <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#C2A06B]">
-                Private Resort · Bustos, Bulacan
+              <div className="font-brand-serif text-2xl tracking-[0.12em]">THE FORTS RIVERSIDE</div>
+              <div className="text-sm text-[#FAF7F2]/85">
+                Private resort on the Angat River · Bustos, Bulacan
               </div>
               <div className="pt-2 space-y-1.5 text-sm text-[#FAF7F2]/80">
-                <div>+63 {activePaymentAccounts.contactPhone}</div>
-                <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={`tel:${telHref(activePaymentAccounts.contactPhone)}`}
+                  className="inline-block text-sm tabular-nums text-[#FAF7F2] underline-offset-4 hover:underline"
+                >
+                  {displayPhone(activePaymentAccounts.contactPhone)}
+                </a>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
                   <a
                     href="https://www.facebook.com/theforts.ph/"
                     target="_blank"
@@ -3057,56 +4020,53 @@ export default function App() {
             </div>
 
             <div className="md:col-span-3 space-y-2.5 text-sm">
-              <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#C2A06B] mb-3">
-                Explore
-              </div>
-              <a href="#booking-calendar" className="block text-[#FAF7F2]/75 hover:text-[#FAF7F2]">
+              <h2 className="text-sm font-semibold text-[#FAF7F2] mb-3">Explore</h2>
+              <a href="#booking-calendar" className="block text-[#FAF7F2]/85 hover:text-[#FAF7F2]">
                 Booking Calculator
               </a>
-              <a href="#rooms" className="block text-[#FAF7F2]/75 hover:text-[#FAF7F2]">
-                Rooms &amp; Upgrades
+              <a href="#rooms" className="block text-[#FAF7F2]/85 hover:text-[#FAF7F2]">
+                Rooms &amp; Extra Rooms
               </a>
-              <a href="#packages" className="block text-[#FAF7F2]/75 hover:text-[#FAF7F2]">
+              <a href="#packages" className="block text-[#FAF7F2]/85 hover:text-[#FAF7F2]">
                 Packages &amp; Rates
               </a>
-              <a href="#policies" className="block text-[#FAF7F2]/75 hover:text-[#FAF7F2]">
+              <a href="#policies" className="block text-[#FAF7F2]/85 hover:text-[#FAF7F2]">
                 House Rules &amp; Terms
               </a>
             </div>
 
             <div className="md:col-span-5">
-              <div className="forts-glass-dark rounded-3xl p-6 space-y-3">
-                <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#C2A06B]">
-                  Already Reserved?
-                </div>
-                <p className="text-xs text-[#FAF7F2]/80 leading-relaxed">
+              <div className="rounded-3xl border border-[#FAF7F2]/15 p-6 space-y-3">
+                <h2 className="text-base font-semibold text-[#FAF7F2]">Already reserved?</h2>
+                <p className="text-sm text-[#FAF7F2]/85 leading-relaxed">
                   Upload your 50% down payment screenshot, sign your pre-arrival pool safety waiver,
                   and open your QR Gate Pass anytime.
                 </p>
                 <a
                   href="/track"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#FAF7F2] text-[#102E46] text-xs font-semibold hover:bg-[#C2A06B] transition-all"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#F6F5F2] text-[#102E46] text-xs font-semibold hover:bg-[#C2A06B]"
                 >
-                  Open Booking Tracker →
+                  <span>Open my booking</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </a>
               </div>
             </div>
           </div>
 
-          <div className="pt-8 space-y-2 text-xs text-[#FAF7F2]/60">
-            <p>© 2026 The Forts Riverside Private Resort | theforts.pages.dev</p>
+          <div className="pt-8 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#FAF7F2]/80">
+            <p>© 2026 The Forts Riverside Private Resort · theforts.pages.dev</p>
             <p>
-              Designed with <span className="text-[#C2A06B]">♥</span> by{' '}
+              Designed by{' '}
               <a
                 href="https://mjcamunggol.com"
-                className="hover:text-[#FAF7F2] transition-colors"
+                className="text-[#FAF7F2]/80 hover:text-[#FAF7F2] transition-colors"
               >
                 mjcamunggol
               </a>{' '}
               and{' '}
               <a
                 href="https://www.linkedin.com/in/jpcrisostomo02/"
-                className="hover:text-[#FAF7F2] transition-colors"
+                className="text-[#FAF7F2]/80 hover:text-[#FAF7F2] transition-colors"
               >
                 jrmcrsstm
               </a>
@@ -3119,11 +4079,14 @@ export default function App() {
       {activeLightboxAmenity && (
         <div
           onClick={() => setActiveLightboxAmenity(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#102E46]/75 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0C2235]/70 backdrop-blur-md"
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={activeLightboxAmenity.title}
             onClick={(e) => e.stopPropagation()}
-            className="bg-[#FAF7F2] rounded-3xl max-w-2xl w-full overflow-hidden border border-[#E6DDD0] shadow-2xl animate-modal-pop"
+            className="forts-glass-panel rounded-3xl max-w-2xl w-full overflow-hidden animate-modal-pop"
           >
             <div className="relative h-72 sm:h-96 bg-[#0C2235]">
               <SmartResortImage
@@ -3135,14 +4098,15 @@ export default function App() {
               />
               <button
                 type="button"
+                aria-label="Close photo preview"
                 onClick={() => setActiveLightboxAmenity(null)}
-                className="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#102E46]/90 hover:bg-[#102E46] text-[#FAF7F2] flex items-center justify-center cursor-pointer"
+                className="absolute top-4 right-4 w-9 h-9 rounded-full forts-glass-dark text-[#FAF7F2] flex items-center justify-center cursor-pointer"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
             <div className="p-6 sm:p-7">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#9E7D4E]">
+              <span className="tabular-nums text-xs font-medium text-[#7A5E36]">
                 {fillPrices(activeLightboxAmenity.tag, sitePrices)}
               </span>
               <h3 className="text-3xl font-brand-serif font-medium text-[#102E46] mt-1">
@@ -3158,38 +4122,49 @@ export default function App() {
 
       {/* RESERVATION & INSTANT QR GATE PASS MODAL */}
       {bookingModalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#102E46]/75 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-[#FAF7F2] text-[#102E46] border border-[#E6DDD0] rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl relative animate-modal-pop">
+        <div
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) closeBookingModal();
+          }}
+          className="fixed inset-0 z-[60] bg-[#0C2235]/70 backdrop-blur-md flex items-center justify-center p-4"
+        >
+          <div
+            ref={bookingDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Confirm reservation"
+            className="forts-glass-panel text-[#102E46] rounded-3xl max-w-md w-full p-6 sm:p-7 relative animate-modal-pop"
+          >
             <button
               type="button"
+              aria-label="Close reservation dialog"
               onClick={closeBookingModal}
               disabled={isSubmittingBooking}
-              className="absolute top-5 right-5 w-8 h-8 rounded-full hover:bg-[#F4EFE6] text-[#102E46] flex items-center justify-center cursor-pointer"
+              className="absolute top-5 right-5 w-8 h-8 rounded-full border border-[#E3DFD7] bg-white/80 hover:bg-white text-[#102E46] flex items-center justify-center cursor-pointer"
             >
-              ✕
+              <X className="w-4 h-4" />
             </button>
 
             {bookingSubmitResult?.status === 'success' ? (
-              <div className="text-center space-y-4 max-h-[82vh] overflow-y-auto">
-                <span className="inline-block font-mono text-[10px] uppercase tracking-widest px-3 py-1 rounded-full bg-[#3C6E91]/15 text-[#26547C] font-semibold">
+              <div className="text-center space-y-4 max-h-[82vh] overflow-y-auto animate-step-enter">
+                <span className="inline-block tabular-nums text-xs px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-medium">
                   {bookingSubmitResult.isEvent ? 'Event Inquiry Logged' : '24-Hour Hold Active'}
                 </span>
 
-                <h3 className="font-brand-serif text-3xl font-medium text-[#102E46]">
+                <h3 className="font-brand-serif text-3xl text-[#102E46]">
                   {bookingSubmitResult.isEvent
                     ? 'Event Inquiry Received'
-                    : 'QR Gate Pass Preview'}
+                    : 'Reservation Hold Created'}
                 </h3>
 
-                <div className="font-mono text-xl text-[#102E46] tracking-widest bg-white py-2.5 rounded-xl border border-[#E6DDD0]">
+                <div className="font-mono text-xl font-semibold text-[#102E46] tracking-wider bg-white py-3 rounded-xl border border-[#E3DFD7]">
                   {bookingSubmitResult.bookingId}
                 </div>
 
                 {!bookingSubmitResult.isEvent && (
-                  <div className="p-4 rounded-2xl bg-white border border-[#E6DDD0] text-left text-xs space-y-2.5">
+                  <div className="p-4 rounded-2xl bg-white border border-[#E3DFD7] text-left text-xs space-y-2.5">
                     <p className="font-semibold text-[#102E46]">
-                      Settle 50% Deposit ({formatPHP(bookingSubmitResult.downPayment50)}) Within
-                      24h:
+                      Settle 50% Deposit ({formatPHP(bookingSubmitResult.downPayment50)}) Within 24h:
                     </p>
                     <div className="flex items-center justify-between gap-2">
                       <span>
@@ -3201,11 +4176,17 @@ export default function App() {
                         onClick={() =>
                           handleCopyPayment(activePaymentAccounts.gcashCopyValue, 'gcash')
                         }
-                        className="px-3 py-1 rounded-full bg-[#FAF7F2] border border-[#E6DDD0] font-semibold text-[#102E46] cursor-pointer"
+                        className="px-3 py-1 rounded-full bg-[#F6F5F2] border border-[#E3DFD7] font-semibold text-[#102E46] inline-flex items-center gap-1 cursor-pointer"
                       >
-                        {copiedPayment === 'gcash' ? 'Copied ✓' : 'Copy'}
+                        {copiedPayment === 'gcash' ? (
+                          <Check className="w-3 h-3 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-3 h-3" />
+                        )}
+                        <span>{copiedPayment === 'gcash' ? 'Copied' : 'Copy'}</span>
                       </button>
                     </div>
+                    {showBdo && (
                     <div className="flex items-center justify-between gap-2">
                       <span>
                         <strong>BDO:</strong> {activePaymentAccounts.bdoNumber} (
@@ -3216,131 +4197,171 @@ export default function App() {
                         onClick={() =>
                           handleCopyPayment(activePaymentAccounts.bdoCopyValue, 'bdo')
                         }
-                        className="px-3 py-1 rounded-full bg-[#FAF7F2] border border-[#E6DDD0] font-semibold text-[#102E46] cursor-pointer"
+                        className="px-3 py-1 rounded-full bg-[#F6F5F2] border border-[#E3DFD7] font-semibold text-[#102E46] inline-flex items-center gap-1 cursor-pointer"
                       >
-                        {copiedPayment === 'bdo' ? 'Copied ✓' : 'Copy'}
+                        {copiedPayment === 'bdo' ? (
+                          <Check className="w-3 h-3 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-3 h-3" />
+                        )}
+                        <span>{copiedPayment === 'bdo' ? 'Copied' : 'Copy'}</span>
                       </button>
                     </div>
+                    )}
                   </div>
                 )}
 
-                <p className="text-xs text-[#102E46]/70">
-                  Settle your 50% down payment via GCash or BDO within 24 hours and upload your
-                  screenshot in the Booking Tracker.
+                <p className="text-xs text-[#102E46]/80">
+                  Settle your 50% down payment via {showBdo ? 'GCash or BDO' : 'GCash'} within 24 hours and upload your
+                  screenshot on your Booking Tracker page.
                 </p>
 
                 <a
                   href={`/track?code=${encodeURIComponent(bookingSubmitResult.bookingId)}`}
-                  className="block w-full py-3 rounded-full bg-[#102E46] text-[#FAF7F2] text-xs font-semibold hover:bg-[#153B59] transition-all"
+                  onClick={() => setBookingModalOpen(false)}
+                  className="inline-flex items-center justify-center gap-2 w-full py-3 rounded-full bg-[#102E46] text-[#FAF7F2] text-xs font-semibold hover:bg-[#153B59]"
                 >
-                  Open Booking Tracker &amp; Upload Receipt
+                  <span>Open Booking Tracker &amp; Upload Receipt</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </a>
               </div>
             ) : (
               <div>
-                <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#9E7D4E]">
-                  {selectedPackage.isEvent ? 'Event Venue Inquiry' : '24-Hour Reservation Hold'}
-                </span>
-                <h3 className="font-brand-serif text-3xl font-medium text-[#102E46] mt-1">
-                  Lock Your Riverside Dates
+                <h3 className="font-brand-serif text-3xl text-[#102E46]">
+                  {selectedPackage.isEvent ? 'Send your event inquiry' : 'Hold your dates'}
                 </h3>
-                <p className="text-xs text-[#102E46]/70 mt-1 mb-5">
-                  Enter your details to generate your Booking Reference &amp; QR Gate Pass.
+                <p className="text-sm text-[#102E46]/80 mt-1 mb-4">
+                  {selectedPackage.isEvent
+                    ? 'We will reply with a quotation for your event.'
+                    : 'We keep these dates for you for 24 hours. You will get a booking reference and a gate pass link.'}
                 </p>
 
                 <form
                   onSubmit={handleSubmitDirectBooking}
-                  className="space-y-3.5 text-xs max-h-[75vh] overflow-y-auto"
+                  className="space-y-3.5 text-xs max-h-[75vh] overflow-y-auto pr-0.5"
                 >
                   {bookingSubmitResult?.status === 'error' && (
-                    <div className="p-3 rounded-xl bg-[#FDE8E8] border border-[#C05656]/30 text-[#C05656] font-semibold">
-                      {bookingSubmitResult.message}
+                    <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 space-y-1.5">
+                      <p className="font-semibold">{bookingSubmitResult.message}</p>
+                      <p>
+                        Your details are kept. Try again, or{' '}
+                        <a
+                          href={activePaymentAccounts.facebookUrl || 'https://www.facebook.com/theforts.ph/'}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-semibold underline underline-offset-2"
+                        >
+                          message us on Facebook
+                        </a>{' '}
+                        or call{' '}
+                        <a
+                          href={`tel:${telHref(activePaymentAccounts.contactPhone)}`}
+                          className="font-semibold underline underline-offset-2"
+                        >
+                          {displayPhone(activePaymentAccounts.contactPhone)}
+                        </a>
+                        .
+                      </p>
                     </div>
                   )}
 
                   <div>
-                    <label className="block text-[#102E46]/80 font-medium mb-1">
+                    <label htmlFor="hold-name" className="block text-[#102E46]/85 font-medium mb-1">
                       Full Name<Req />
                     </label>
                     <input
+                      id="hold-name"
+                      name="name"
+                      autoComplete="name"
                       type="text"
                       required
                       value={guestName}
                       onChange={(e) => setGuestName(e.target.value)}
                       placeholder="Juan Dela Cruz"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E6DDD0] text-[#102E46] focus:outline-none focus:border-[#102E46]"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E3DFD7] text-[#102E46] focus:outline-none focus:border-[#102E46]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[#102E46]/80 font-medium mb-1">
-                      11-Digit Mobile Number<Req />
+                    <label htmlFor="hold-phone" className="block text-[#102E46]/85 font-medium mb-1">
+                      Mobile Number<Req />
                     </label>
                     <input
+                      id="hold-phone"
+                      name="tel"
+                      autoComplete="tel"
                       type="tel"
-                      inputMode="numeric"
+                      inputMode="tel"
                       required
-                      maxLength={11}
                       value={guestContact}
-                      onChange={(e) =>
-                        setGuestContact(e.target.value.replace(/\D/g, '').slice(0, 11))
-                      }
-                      placeholder="09XX XXX XXXX"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E6DDD0] text-[#102E46] focus:outline-none focus:border-[#102E46]"
+                      onChange={(e) => setGuestContact(normalizeMobile(e.target.value))}
+                      placeholder="09171234567"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E3DFD7] text-[#102E46] tabular-nums focus:outline-none focus:border-[#102E46]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[#102E46]/80 font-medium mb-1">
+                    <label htmlFor="hold-email" className="block text-[#102E46]/85 font-medium mb-1">
                       Email Address<Req />
                     </label>
                     <input
+                      id="hold-email"
+                      name="email"
+                      autoComplete="email"
                       type="email"
                       required
                       value={guestEmail}
                       onChange={(e) => setGuestEmail(e.target.value)}
                       placeholder="you@email.com"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E6DDD0] text-[#102E46] focus:outline-none focus:border-[#102E46]"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E3DFD7] text-[#102E46] focus:outline-none focus:border-[#102E46]"
                     />
                   </div>
 
                   {!selectedPackage.isEvent && (
                     <div>
-                      <label className="block text-[#102E46]/80 font-medium mb-1">
+                      <label htmlFor="hold-payref" className="block text-[#102E46]/85 font-medium mb-1">
                         GCash / Bank Ref # (Optional)
                       </label>
                       <input
+                        id="hold-payref"
+                        autoComplete="off"
                         type="text"
                         value={paymentRef}
                         onChange={(e) => setPaymentRef(e.target.value)}
                         placeholder="Or upload later on Gate Pass"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E6DDD0] text-[#102E46] focus:outline-none focus:border-[#102E46]"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E3DFD7] text-[#102E46] focus:outline-none focus:border-[#102E46]"
                       />
                     </div>
                   )}
 
                   <div>
-                    <label className="block text-[#102E46]/80 font-medium mb-1">
+                    <label htmlFor="hold-notes" className="block text-[#102E46]/85 font-medium mb-1">
                       Special Notes / Arrival Requests (Optional)
                     </label>
                     <input
+                      id="hold-notes"
                       type="text"
                       value={guestNotes}
                       onChange={(e) => setGuestNotes(e.target.value)}
-                      placeholder="e.g. Ice box, charcoal, celebrating birthday..."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E6DDD0] text-[#102E46] focus:outline-none focus:border-[#102E46]"
+                      placeholder="e.g. Celebrating birthday, early prep..."
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E3DFD7] text-[#102E46] focus:outline-none focus:border-[#102E46]"
                     />
                   </div>
 
                   {!selectedPackage.isEvent && (
-                    <div className="p-3.5 rounded-2xl bg-white border border-[#E6DDD0] flex items-center justify-between tabular-nums">
+                    <div className="p-3.5 rounded-2xl bg-white border border-[#E3DFD7] flex items-center justify-between tabular-nums">
                       <div>
-                        <p className="font-semibold text-[#102E46]">
-                          Total:{' '}
-                          {formatPHP(serverQuote ? serverQuote.finalPrice : priceBreakdown.total)}
+                        <p className="font-semibold text-[#102E46] flex items-center gap-1.5">
+                          <span>
+                            Total:{' '}
+                            {formatPHP(serverQuote ? serverQuote.finalPrice : priceBreakdown.total)}
+                          </span>
+                          {isLoadingQuote && (
+                            <Loader2 className="w-3.5 h-3.5 text-[#3C6E91] animate-spin" />
+                          )}
                         </p>
-                        <p className="text-[11px] text-[#102E46]/65">
-                          Arrival Balance:{' '}
+                        <p className="text-xs text-[#102E46]/80">
+                          Arrival balance:{' '}
                           {formatPHP(
                             serverQuote
                               ? serverQuote.finalPrice - serverQuote.requiredDeposit
@@ -3349,10 +4370,10 @@ export default function App() {
                         </p>
                       </div>
                       <div className="text-right">
-                        <span className="block font-mono text-[10px] uppercase text-[#9E7D4E]">
+                        <span className="block tabular-nums text-xs text-[#7A5E36]">
                           50% Deposit
                         </span>
-                        <span className="font-mono text-base font-semibold text-[#102E46]">
+                        <span className="tabular-nums text-base font-semibold text-[#102E46]">
                           {formatPHP(
                             serverQuote ? serverQuote.requiredDeposit : priceBreakdown.downPayment50
                           )}
@@ -3361,21 +4382,25 @@ export default function App() {
                     </div>
                   )}
 
+                  {modalValidationHint && (
+                    <p className="text-xs text-[#7A5E36] font-medium">
+                      {modalValidationHint}
+                    </p>
+                  )}
+
                   <button
                     type="submit"
-                    disabled={
-                      isSubmittingBooking ||
-                      !guestName.trim() ||
-                      !isValidMobile(guestContact) ||
-                      !isValidEmail(guestEmail)
-                    }
-                    className="w-full mt-2 py-3 rounded-full bg-[#102E46] text-[#FAF7F2] font-semibold uppercase tracking-wider hover:bg-[#153B59] disabled:bg-slate-300 transition-all cursor-pointer"
+                    disabled={isSubmittingBooking || Boolean(modalValidationHint)}
+                    className="w-full mt-1 py-3 rounded-full bg-[#102E46] text-[#FAF7F2] font-semibold tracking-wide hover:bg-[#153B59] disabled:bg-[#E6DDD0] disabled:text-[#102E46]/80 inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    {isSubmittingBooking
-                      ? 'Reserving...'
-                      : selectedPackage.isEvent
-                      ? 'Submit Event Inquiry'
-                      : 'Confirm 24-Hour Hold'}
+                    {isSubmittingBooking && <Loader2 className="w-4 h-4 animate-spin" />}
+                    <span>
+                      {isSubmittingBooking
+                        ? 'Reserving Dates…'
+                        : selectedPackage.isEvent
+                        ? 'Submit Event Inquiry'
+                        : 'Confirm 24-Hour Hold'}
+                    </span>
                   </button>
                 </form>
               </div>

@@ -26,6 +26,76 @@ const all = async (db, sql) => (await db.prepare(sql).all()).results;
 
 // src/data carries later migrations' changes (0014 Part B copy and room prices, 0016 rate-sheet rooms, 0017 event hours); undo them to compare with the shipped 0002.
 const UNDO_0014 = [
+  // Migration 0022: "22-Hour Stay" → "Overnight Stay" and the 2026-12-20 redesign copy (room names, promo FAQ, blank BDO).
+  // A third value `true` undoes only the first match (Day Tour and Night Tour now share the same text).
+  ["\"subtitle\":\"Overnight Stay, Day Tour & Night Tour • 1–30 Guests\"", "\"subtitle\":\"22-Hr Overnight, Day Tour & Night Tour • 1–30 Guests\""],
+  ["'Tier 3 • The Hideout + The Cozy Den'", "'Tier 3 • Hideout + Family Room'"],
+  ["\"name\":\"Tier 3 • The Hideout + The Cozy Den\"", "\"name\":\"Tier 3 • Hideout + Family Room\""],
+  ["\"shortName\":\"The Hideout + The Cozy Den\"", "\"shortName\":\"Hideout + Family Room\""],
+  ["\"bedsSummary\":\"The Hideout + The Cozy Den\"", "\"bedsSummary\":\"Small Barkada Room + 1 Family Room\""],
+  ["'Tier 5 • The River Loft + The Vista'", "'Tier 5 • Barkada + Family Room'"],
+  ["\"name\":\"Tier 5 • The River Loft + The Vista\"", "\"name\":\"Tier 5 • Barkada + Family Room\""],
+  ["\"shortName\":\"The River Loft + The Vista\"", "\"shortName\":\"Barkada + Family Room\""],
+  ["\"bedsSummary\":\"The River Loft + The Vista\"", "\"bedsSummary\":\"The River Loft + 1 Family Room\""],
+  ["\"bedsSummary\":\"The Cozy Den, The Vista, The Hideout & The River Loft\"", "\"bedsSummary\":\"2 Family Rooms + Barkada Room + Small Barkada Room\""],
+  ["\"badge\":\"The Vista included\"", "\"badge\":\"1 Room Included • Upgradeable\"", true],
+  ["\"includedRooms\":\"Includes The Vista (2 double beds, private CR). Add more rooms from {roomFrom}/night\"", "\"includedRooms\":\"Includes 1 Air-Conditioned Room (Add more rooms from {roomFrom}/night)\"", true],
+  ["\"badge\":\"The Vista included\"", "\"badge\":\"Family Room Included • Upgradeable\""],
+  ["\"includedRooms\":\"Includes The Vista (2 double beds, private CR). Add more rooms from {roomFrom}/night\"", "\"includedRooms\":\"Includes 1 Family Room w/ Private CR (Add more rooms from {roomFrom}/night)\""],
+  ["\"Exclusive evening resort access from 8:00 PM to 5:00 AM for up to 30 guests, including The Vista room with private CR.\"", "\"Exclusive evening resort access from 8:00 PM to 5:00 AM for up to 30 guests, including 1 Family Room with private CR.\""],
+  ["'Exclusive evening resort access from 8:00 PM to 5:00 AM for up to 30 guests, including The Vista room with private CR.'", "'Exclusive evening resort access from 8:00 PM to 5:00 AM for up to 30 guests, including 1 Family Room with private CR.'"],
+  ["\"subGroup\":\"Overnight Stay (up to 2 nights)\"", "\"subGroup\":\"Overnight Exclusive (22 Hrs)\""],
+  ["'Overnight Stay (Up to 8 Guests)'", "'22-Hour Stay (Up to 8 Guests)'"],
+  ["\"name\":\"Overnight Stay (Up to 8 Guests)\"", "\"name\":\"22-Hour Stay (Up to 8 Guests)\""],
+  ["\"shortName\":\"Overnight (Up to 8 Pax)\"", "\"shortName\":\"22-Hr (Up to 8 Pax)\""],
+  ["\"timeLabel\":\"2PM–12NN · up to 2 nights\"", "\"timeLabel\":\"2PM–12NN (22 Hrs)\""],
+  ["\"duration\":\"Check-in 2:00 PM · Check-out 12:00 NN · up to 2 nights\"", "\"duration\":\"22 Hours per Night (2:00 PM – 12:00 NN)\""],
+  ["\"badge\":\"The Hideout + The Cozy Den\"", "\"badge\":\"2 Rooms Included\""],
+  ["\"includedRooms\":\"Includes The Hideout + The Cozy Den and the whole resort grounds\"", "\"includedRooms\":\"Includes Small Barkada Room + 1 Family Room + Exclusive Resort Grounds\""],
+  ["\"Exclusive overnight resort stay for up to 8 guests, with The Hideout and The Cozy Den included.\"", "\"22-hour exclusive resort stay for up to 8 guests, inclusive of the Small Barkada Room and 1 Family Room.\""],
+  ["'Exclusive overnight resort stay for up to 8 guests, with The Hideout and The Cozy Den included.'", "'22-hour exclusive resort stay for up to 8 guests, inclusive of the Small Barkada Room and 1 Family Room.'"],
+  ["'Overnight Stay (9–15 Guests)'", "'22-Hour Stay (9–15 Guests)'"],
+  ["\"name\":\"Overnight Stay (9–15 Guests)\"", "\"name\":\"22-Hour Stay (9–15 Guests)\""],
+  ["\"shortName\":\"Overnight (9–15 Pax)\"", "\"shortName\":\"22-Hr (9–15 Pax)\""],
+  ["\"badge\":\"The River Loft included\"", "\"badge\":\"Barkada Room Included\""],
+  ["\"includedRooms\":\"Includes The River Loft (sleeps 10–15, private CR) and the whole resort grounds\"", "\"includedRooms\":\"Includes The River Loft (Barkada Room, 10–15 pax, Private CR) + Exclusive Grounds\""],
+  ["\"Exclusive overnight resort stay for 9–15 guests, with The River Loft (private bathroom) included.\"", "\"22-hour exclusive resort stay for 9–15 guests, inclusive of the spacious Barkada Room with private bathroom.\""],
+  ["'Exclusive overnight resort stay for 9–15 guests, with The River Loft (private bathroom) included.'", "'22-hour exclusive resort stay for 9–15 guests, inclusive of the spacious Barkada Room with private bathroom.'"],
+  ["'Overnight Stay (16–20 Guests)'", "'22-Hour Stay (16–20 Guests)'"],
+  ["\"name\":\"Overnight Stay (16–20 Guests)\"", "\"name\":\"22-Hour Stay (16–20 Guests)\""],
+  ["\"shortName\":\"Overnight (16–20 Pax)\"", "\"shortName\":\"22-Hr (16–20 Pax)\""],
+  ["\"badge\":\"The River Loft + The Vista\"", "\"badge\":\"Barkada + Family Room\""],
+  ["\"includedRooms\":\"Includes The River Loft + The Vista and the whole resort grounds\"", "\"includedRooms\":\"Includes Barkada Room + 1 Family Room + Exclusive Resort Grounds\""],
+  ["\"Exclusive overnight resort stay for 16–20 guests, with The River Loft and The Vista included.\"", "\"22-hour exclusive resort stay for 16–20 guests, complete with both the Barkada Room and 1 Family Room.\""],
+  ["'Exclusive overnight resort stay for 16–20 guests, with The River Loft and The Vista included.'", "'22-hour exclusive resort stay for 16–20 guests, complete with both the Barkada Room and 1 Family Room.'"],
+  ["\"badge\":\"All 4 rooms\"", "\"badge\":\"ALL 4 Resort Rooms\""],
+  ["\"includedRooms\":\"Includes all 4 rooms: The Cozy Den, The Vista, The Hideout & The River Loft\"", "\"includedRooms\":\"Includes ALL 4 Rooms (2 Family Rooms, 1 Barkada Room, 1 Small Barkada Room)\""],
+  ["\"subtitle\":\"4 floor mattresses · Private CR\"", "\"subtitle\":\"Cozy Room • Tier 1\""],
+  ["\"tagline\":\"Air-conditioned room with 4 single floor mattresses & private CR\"", "\"tagline\":\"Comfortable air-conditioned sanctuary with 4 single floor mattresses & private CR\""],
+  ["\"extraMattressNote\":\"Included on Overnight Stays for 4–8 guests (with The Hideout)\"", "\"extraMattressNote\":\"Included on 22-Hour Stays for 4–8 guests (with The Hideout)\""],
+  ["\"subtitle\":\"2 double beds + sofa · Overlooking · Private CR\"", "\"subtitle\":\"Overlooking Family Room • Tier 2\""],
+  ["\"tagline\":\"Overlooking room with 2 double beds, sofa, and private bathroom\"", "\"tagline\":\"Scenic overlooking sanctuary with 2 double beds, sofa, and private bathroom\""],
+  ["\"subtitle\":\"Bunk beds + double bed · Shared CR\"", "\"subtitle\":\"Small Barkada Room • Tier 3 (Paired w/ Family Room)\""],
+  ["\"capacity\":\"4–8 Guests (with The Cozy Den)\"", "\"capacity\":\"4–8 Guests (w/ Family Room)\""],
+  ["\"extraMattressNote\":\"Paired with The Cozy Den on Overnight Stays (up to 8 guests)\"", "\"extraMattressNote\":\"Paired with 1 Family Room on 22-Hour Stays (up to 8 guests)\""],
+  ["\"subtitle\":\"Bunk beds for the barkada · Private CR\"", "\"subtitle\":\"Barkada Room • Tier 4\""],
+  ["\"Base room for 9–15 guest stays (add The Vista, or book all 4 rooms)\"", "\"Base room for 9–15 pax stays (upgradeable to +Family Room or All 4 Rooms)\""],
+  ["'Base room for 9–15 guest stays (add The Vista, or book all 4 rooms)'", "'Base room for 9–15 pax stays (upgradeable to +Family Room or All 4 Rooms)'"],
+  ["\"bdoNumber\":\"\"", "\"bdoNumber\":\"0012 3456 7890\""],
+  ["\"bdoCopyValue\":\"\"", "\"bdoCopyValue\":\"001234567890\""],
+  ["\"Overnight Stay: Check-in 2:00 PM | Check-out 12:00 NN. Book up to 2 nights (3 days).\"", "\"22-Hour Overnight Exclusive: Check-in 2:00 PM | Check-out 12:00 NN next day.\""],
+  ["'Overnight Stay: Check-in 2:00 PM | Check-out 12:00 NN. Book up to 2 nights (3 days).'", "'22-Hour Overnight Exclusive: Check-in 2:00 PM | Check-out 12:00 NN next day.'"],
+  ["\"Only registered guests are allowed. Additional guests beyond package max capacity: {excessDay}/head (Day Tour) or {excessNight}/head per night (Night Tour & Overnight Stay).\"", "\"Only registered guests are allowed. Additional guests beyond package max capacity: {excessDay}/head (Day Tour) or {excessNight}/head per night (Night Tour & 22-Hr Overnight).\""],
+  ["'Only registered guests are allowed. Additional guests beyond package max capacity: {excessDay}/head (Day Tour) or {excessNight}/head per night (Night Tour & Overnight Stay).'", "'Only registered guests are allowed. Additional guests beyond package max capacity: {excessDay}/head (Day Tour) or {excessNight}/head per night (Night Tour & 22-Hr Overnight).'"],
+  ["\"We offer (1) Exclusive Resort Bookings for 1–30 guests (choose Day Tour 8AM–5PM, Night Tour 8PM–5AM, or Overnight Stay 2PM–12NN with private access to pools, pavilion, riverside balcony & rooms) and (2) Events & Celebrations Venue Rental for 31–100 guests (8, 12, or 22 hours, or custom hours).\"", "\"We offer (1) Exclusive Resort Bookings for 1–30 guests (choose Day Tour 8AM–5PM, Night Tour 8PM–5AM, or 22-Hour Overnight 2PM–12NN with private access to pools, pavilion, riverside balcony & rooms) and (2) Events & Celebrations Venue Rental for 31–100 guests (8, 12, or 22 hours, or custom hours).\""],
+  ["'We offer (1) Exclusive Resort Bookings for 1–30 guests (choose Day Tour 8AM–5PM, Night Tour 8PM–5AM, or Overnight Stay 2PM–12NN with private access to pools, pavilion, riverside balcony & rooms) and (2) Events & Celebrations Venue Rental for 31–100 guests (8, 12, or 22 hours, or custom hours).'", "'We offer (1) Exclusive Resort Bookings for 1–30 guests (choose Day Tour 8AM–5PM, Night Tour 8PM–5AM, or 22-Hour Overnight 2PM–12NN with private access to pools, pavilion, riverside balcony & rooms) and (2) Events & Celebrations Venue Rental for 31–100 guests (8, 12, or 22 hours, or custom hours).'"],
+  ["\"Active deals appear in the Promos section of this page whenever one is running. Click \\\"Apply Promo & Book\\\" on a deal, or open \\\"Have a promo code?\\\" in the Rate Breakdown while booking. The discount comes off your total and your 50% down payment right away.\"", "\"Check our Promos tab in the top navigation for active seasonal deals! Click \\\"Apply Promo & Book\\\" or enter a valid promo code in Step 2 (Room & Extras) of the booking page to instantly deduct the discount from your total and 50% down payment.\""],
+  ["'Active deals appear in the Promos section of this page whenever one is running. Click \"Apply Promo & Book\" on a deal, or open \"Have a promo code?\" in the Rate Breakdown while booking. The discount comes off your total and your 50% down payment right away.'", "'Check our Promos tab in the top navigation for active seasonal deals! Click \"Apply Promo & Book\" or enter a valid promo code in Step 2 (Room & Extras) of the booking page to instantly deduct the discount from your total and 50% down payment.'"],
+  ["\"Enjoy ₱500 OFF on any Exclusive Overnight Stay from Monday to Thursday! Automatically applies to your rate breakdown.\"", "\"Enjoy ₱500 OFF on any Exclusive 22-Hour Overnight stay from Monday to Thursday! Automatically applies to your rate breakdown.\""],
+  ["'Enjoy ₱500 OFF on any Exclusive Overnight Stay from Monday to Thursday! Automatically applies to your rate breakdown.'", "'Enjoy ₱500 OFF on any Exclusive 22-Hour Overnight stay from Monday to Thursday! Automatically applies to your rate breakdown.'"],
+  // The seed builder fills {roomFrom}; undo the filled form too (Day Tour first, then Night Tour).
+  ['"includedRooms":"Includes The Vista (2 double beds, private CR). Add more rooms from ₱1,000/night"', '"includedRooms":"Includes 1 Air-Conditioned Room (Add more rooms from ₱1,000/night)"', true],
+  ['"includedRooms":"Includes The Vista (2 double beds, private CR). Add more rooms from ₱1,000/night"', '"includedRooms":"Includes 1 Family Room w/ Private CR (Add more rooms from ₱1,000/night)"'],
   // Migration 0021: FAQ event hours and the promo step.
   ['(8, 12, or 22 hours, or custom hours)', '(6, 8, or 12 hours)'],
   ['in Step 2 (Room & Extras) of the booking page', 'inside Step 3 of the booking calculator'],
@@ -54,7 +124,7 @@ const UNDO_0014 = [
 test('committed 0002 equals buildCatalogSeedSql() with the 0014 copy undone', () => {
   const file = readFileSync(new URL('../../db/migrations/0002_catalog_seed.sql', import.meta.url), 'utf8');
   let built = buildCatalogSeedSql().replace(/"addonPrice":\d+,/g, '');
-  for (const [now, then] of UNDO_0014) built = built.split(now).join(then);
+  for (const [now, then, once] of UNDO_0014) built = once ? built.replace(now, () => then) : built.split(now).join(then);
   assert.equal(file.replace(/\r\n/g, '\n'), built);
 });
 
@@ -120,12 +190,14 @@ test('migration 0020: event packages no longer say "No overnight sleeping"', asy
   assert.ok(PACKAGES_DATA.every((p) => !/overnight sleeping/i.test(JSON.stringify(p))));
 });
 
-test('migration 0021: FAQs give the current event hours and promo step', async () => {
+test('migrations 0021 + 0022: FAQs give the current event hours and promo step', async () => {
   const db = createTestDb();
   const [{ config_json: faqs }] = await all(db, "SELECT config_json FROM site_config WHERE config_key = 'faqs'");
   for (const text of [faqs, JSON.stringify(FAQS_DATA)]) {
     assert.ok(text.includes('(8, 12, or 22 hours, or custom hours)'));
-    assert.ok(text.includes('in Step 2 (Room & Extras) of the booking page'));
+    assert.ok(text.includes('Have a promo code?'));
+    assert.ok(text.includes('Overnight Stay 2PM–12NN'));
+    assert.ok(!text.includes('22-Hour'));
     assert.ok(!/6, 8, or 12 hours|Step 3/.test(text));
   }
 });

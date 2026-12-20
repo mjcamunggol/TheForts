@@ -38,7 +38,7 @@ export function kindOf(b) {
 export const KIND = {
   booked: { label: 'Booked', bar: '#047857', pill: 'bg-emerald-100 text-emerald-800' },
   reserved: { label: 'Reserved', bar: '#F59E0B', pill: 'bg-amber-100 text-amber-800' },
-  inquiry: { label: 'Event inquiry', bar: '#1D5B8C', pill: 'bg-blue-100 text-blue-900' },
+  inquiry: { label: 'Event inquiry', bar: '#3C6E91', pill: 'bg-sky-50 border border-sky-200 text-sky-900' },
   completed: { label: 'Completed', bar: '#94A3B8', pill: 'bg-sky-100 text-sky-800' },
   cancelled: { label: 'Cancelled', pill: 'bg-rose-100 text-rose-800' },
   expired: { label: 'Expired', pill: 'bg-slate-200 text-slate-700' },

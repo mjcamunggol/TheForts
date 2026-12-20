@@ -21,7 +21,7 @@ function OptionToggleButton({ options, value, onChange, ariaLabel }) {
             type="button"
             aria-pressed={selected}
             onClick={() => onChange(option.value)}
-            className={`relative z-10 flex min-w-0 items-center justify-center rounded-full px-2 py-2 text-center text-[11px] font-semibold leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C2A06B] sm:px-3 sm:text-xs ${
+            className={`relative z-10 flex min-w-0 items-center justify-center rounded-full px-2 py-2 text-center text-xs font-semibold leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C2A06B] sm:px-3 sm:text-xs ${
               selected ? 'text-[#102E46]' : 'text-[#FAF7F2]'
             }`}
           >

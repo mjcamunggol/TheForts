@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import Req from '../components/Req.jsx';
-import { Lock } from 'lucide-react';
+import { ArrowLeft, Loader2, Lock } from 'lucide-react';
 import { api } from '../api/client.js';
 
-const input = 'w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:border-[#0B3553]';
-const label = 'block text-xs font-bold text-[#0B3553] mb-1';
+const input =
+  'w-full px-4 py-3 rounded-xl bg-white border border-[#E6DDD0] text-sm text-[#102E46] focus:outline-none focus:border-[#102E46]';
+const label = 'block text-xs font-semibold text-[#102E46] mb-1';
 
-// Steps: 'login' -> '2fa' -> (recovery) ; 'change' when the account must set a new password.
 export default function SignIn({ onDone, onSignedOut, notice = '', mustChangePassword = false }) {
   const [step, setStep] = useState(mustChangePassword ? 'change' : 'login');
   const [sentTo, setSentTo] = useState('');
@@ -26,9 +26,22 @@ export default function SignIn({ onDone, onSignedOut, notice = '', mustChangePas
     }
     setBusy(true);
     let res;
-    if (step === 'login') res = await api('/auth/login', { method: 'POST', body: { username: f.username.trim(), password: f.password } });
-    else if (step === '2fa') res = await api(recovery ? '/auth/recovery-code' : '/auth/verify-2fa', { method: 'POST', body: { code: f.code.replace(/\s/g, '') } });
-    else res = await api('/auth/change-password', { method: 'POST', body: { currentPassword: f.current, newPassword: f.next } });
+    if (step === 'login') {
+      res = await api('/auth/login', {
+        method: 'POST',
+        body: { username: f.username.trim(), password: f.password }
+      });
+    } else if (step === '2fa') {
+      res = await api(recovery ? '/auth/recovery-code' : '/auth/verify-2fa', {
+        method: 'POST',
+        body: { code: f.code.replace(/\s/g, '') }
+      });
+    } else {
+      res = await api('/auth/change-password', {
+        method: 'POST',
+        body: { currentPassword: f.current, newPassword: f.next }
+      });
+    }
     setBusy(false);
     if (!res.ok) return setError(res.error.message);
     if (step === 'login' && res.data.step === '2fa') {
@@ -37,49 +50,100 @@ export default function SignIn({ onDone, onSignedOut, notice = '', mustChangePas
     } else onDone();
   };
 
-  const titles = { login: 'Staff Dashboard Sign In', '2fa': recovery ? 'Use a recovery code' : 'Check your email', change: 'Choose a new password' };
+  const titles = {
+    login: 'Staff Dashboard Sign In',
+    '2fa': recovery ? 'Use a recovery code' : 'Check your email',
+    change: 'Choose a new password'
+  };
 
   return (
-    <div className="min-h-screen bg-[#0B3553] flex items-center justify-center p-4">
-      <form onSubmit={submit} className="bg-white rounded-3xl max-w-md w-full p-8 border-2 border-[#C8AD7F] shadow-2xl space-y-5">
-        <div className="w-12 h-12 rounded-2xl bg-[#F5EFE6] text-[#0B3553] flex items-center justify-center">
-          <Lock className="w-6 h-6" />
+    <div
+      className="min-h-screen bg-[#102E46] flex flex-col items-center justify-center p-4 relative overflow-hidden"
+      style={{
+        backgroundImage:
+          'radial-gradient(ellipse 50% 45% at 20% 20%, rgba(60, 110, 145, 0.35), transparent 65%), radial-gradient(ellipse 45% 40% at 82% 80%, rgba(194, 160, 107, 0.16), transparent 65%)'
+      }}
+    >
+      <div className="w-full max-w-md mb-4 flex justify-between items-center px-1">
+        <a
+          href="/"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#FAF7F2]/80 hover:text-[#FAF7F2]"
+        >
+          <ArrowLeft className="w-3.5 h-3.5 text-[#C2A06B]" />
+          <span>Back to Resort Website</span>
+        </a>
+        <span className="font-mono text-[11px] text-[#C2A06B]">Staff Portal</span>
+      </div>
+
+      <form
+        onSubmit={submit}
+        className="forts-glass-panel rounded-3xl max-w-md w-full p-7 sm:p-8 space-y-5 animate-modal-pop text-[#102E46]"
+      >
+        <div className="w-11 h-11 rounded-2xl bg-[#102E46] text-[#C2A06B] flex items-center justify-center shadow-sm">
+          <Lock className="w-5 h-5" />
         </div>
         <div>
-          <span className="text-[11px] uppercase tracking-widest font-extrabold text-[#8A6D3B]">The Forts Riverside</span>
-          <h1 className="text-2xl sm:text-3xl font-brand-serif font-bold text-[#0B3553] mt-0.5">{titles[step]}</h1>
+          <span className="font-mono text-xs text-[#9E7D4E]">The Forts Riverside</span>
+          <h1 className="text-2xl sm:text-3xl font-brand-serif font-medium text-[#102E46] mt-0.5">
+            {titles[step]}
+          </h1>
           {step === 'login' && (
-            <p className="text-xs text-slate-500 mt-1">
-              One login for the owner, admins and caretakers. You only see the tabs your role allows.
+            <p className="text-xs text-[#102E46]/65 mt-1 leading-relaxed">
+              One login for the owner, admins, and caretakers. Tabs adjust automatically to your role.
             </p>
           )}
           {step === '2fa' && !recovery && (
-            <p className="text-xs text-slate-500 mt-1">We emailed a code to {sentTo}</p>
+            <p className="text-xs text-[#102E46]/65 mt-1">We emailed a verification code to {sentTo}</p>
           )}
           {step === 'change' && (
-            <p className="text-xs text-slate-500 mt-1">You must set a new password before continuing.</p>
+            <p className="text-xs text-[#102E46]/65 mt-1">
+              You must set a new password before continuing.
+            </p>
           )}
         </div>
 
         {(error || notice) && (
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">{error || notice}</div>
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold animate-step-enter">
+            {error || notice}
+          </div>
         )}
 
         {step === 'login' && (
           <>
             <label className="block">
-              <span className={label}>Username<Req /></span>
-              <input type="text" required autoComplete="username" value={f.username} onChange={set('username')} className={input} />
+              <span className={label}>
+                Username<Req />
+              </span>
+              <input
+                type="text"
+                required
+                autoComplete="username"
+                value={f.username}
+                onChange={set('username')}
+                className={input}
+              />
             </label>
             <label className="block">
-              <span className={label}>Password<Req /></span>
-              <input type="password" required autoComplete="current-password" value={f.password} onChange={set('password')} className={input} />
+              <span className={label}>
+                Password<Req />
+              </span>
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={f.password}
+                onChange={set('password')}
+                className={input}
+              />
             </label>
           </>
         )}
         {step === '2fa' && (
           <label className="block">
-            <span className={label}>{recovery ? 'Recovery code' : '6-digit code'}<Req /></span>
+            <span className={label}>
+              {recovery ? 'Recovery code' : '6-digit code'}
+              <Req />
+            </span>
             <input
               type="text"
               required
@@ -95,16 +159,43 @@ export default function SignIn({ onDone, onSignedOut, notice = '', mustChangePas
         {step === 'change' && (
           <>
             <label className="block">
-              <span className={label}>Current password<Req /></span>
-              <input type="password" required autoComplete="current-password" value={f.current} onChange={set('current')} className={input} />
+              <span className={label}>
+                Current password<Req />
+              </span>
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={f.current}
+                onChange={set('current')}
+                className={input}
+              />
             </label>
             <label className="block">
-              <span className={label}>New password<Req /></span>
-              <input type="password" required autoComplete="new-password" value={f.next} onChange={set('next')} className={input} />
+              <span className={label}>
+                New password<Req />
+              </span>
+              <input
+                type="password"
+                required
+                autoComplete="new-password"
+                value={f.next}
+                onChange={set('next')}
+                className={input}
+              />
             </label>
             <label className="block">
-              <span className={label}>Confirm new password<Req /></span>
-              <input type="password" required autoComplete="new-password" value={f.confirm} onChange={set('confirm')} className={input} />
+              <span className={label}>
+                Confirm new password<Req />
+              </span>
+              <input
+                type="password"
+                required
+                autoComplete="new-password"
+                value={f.confirm}
+                onChange={set('confirm')}
+                className={input}
+              />
             </label>
           </>
         )}
@@ -112,16 +203,27 @@ export default function SignIn({ onDone, onSignedOut, notice = '', mustChangePas
         <button
           type="submit"
           disabled={busy}
-          className="w-full py-3.5 rounded-xl bg-[#0B3553] hover:bg-[#16486B] text-white font-bold text-sm cursor-pointer disabled:opacity-60"
+          className="w-full py-3.5 rounded-full bg-[#102E46] hover:bg-[#153B59] text-[#FAF7F2] font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
         >
-          {step === 'login' ? 'Continue' : step === '2fa' ? 'Verify & Sign In' : 'Save new password'}
+          {busy && <Loader2 className="w-4 h-4 animate-spin" />}
+          <span>
+            {step === 'login'
+              ? 'Continue'
+              : step === '2fa'
+              ? 'Verify & Sign In'
+              : 'Save New Password'}
+          </span>
         </button>
 
         {step === '2fa' && (
           <button
             type="button"
-            onClick={() => { setRecovery(!recovery); setError(''); setF((p) => ({ ...p, code: '' })); }}
-            className="text-xs font-bold text-[#1D5B8C] underline cursor-pointer"
+            onClick={() => {
+              setRecovery(!recovery);
+              setError('');
+              setF((p) => ({ ...p, code: '' }));
+            }}
+            className="text-xs font-semibold text-[#3C6E91] hover:text-[#102E46] underline cursor-pointer"
           >
             {recovery ? 'Use the emailed code' : 'Use a recovery code'}
           </button>
@@ -130,14 +232,20 @@ export default function SignIn({ onDone, onSignedOut, notice = '', mustChangePas
           <button
             type="button"
             disabled={busy}
-            onClick={async () => { setBusy(true); await api('/auth/logout', { method: 'POST' }); onSignedOut(); }}
-            className="text-xs font-bold text-[#1D5B8C] underline cursor-pointer"
+            onClick={async () => {
+              setBusy(true);
+              await api('/auth/logout', { method: 'POST' });
+              onSignedOut();
+            }}
+            className="text-xs font-semibold text-[#3C6E91] hover:text-[#102E46] underline cursor-pointer"
           >
             Sign out
           </button>
         )}
         {step !== 'change' && (
-          <p className="text-[11px] text-slate-500 text-center">After 5 wrong tries, sign-in pauses for 15 minutes.</p>
+          <p className="text-[11px] text-[#102E46]/55 text-center">
+            After 5 failed attempts, sign-in pauses for 15 minutes.
+          </p>
         )}
       </form>
     </div>

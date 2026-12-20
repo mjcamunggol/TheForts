@@ -19,12 +19,21 @@ export const DEFAULT_ANNOUNCEMENT_BANNER = {
   subtext2: 'Add Extra Rooms from {roomFrom}/night'
 };
 
+// The original seed shipped a sequential placeholder BDO number. Treat it as "no BDO account"
+// until the owner saves a real one in the admin portal.
+const PLACEHOLDER_BDO_DIGITS = '001234567890';
+export const hasBdoAccount = (accounts) => {
+  const digits = String(accounts?.bdoCopyValue || accounts?.bdoNumber || '').replace(/\D/g, '');
+  return digits.length >= 10 && digits !== PLACEHOLDER_BDO_DIGITS;
+};
+
 export const DEFAULT_PAYMENT_ACCOUNTS = {
   gcashNumber: '0960 503 8082',
   gcashCopyValue: '09605038082',
   gcashAccountName: 'Therese Fortin',
-  bdoNumber: '0012 3456 7890',
-  bdoCopyValue: '001234567890',
+  // No verified BDO account yet: leave blank so guests are never shown a placeholder.
+  bdoNumber: '',
+  bdoCopyValue: '',
   bdoAccountName: 'Therese Fortin',
   contactPhone: '0960 503 8082',
   facebookUrl: 'https://www.facebook.com/theforts.ph/'
@@ -105,7 +114,7 @@ export const STAYCATION_POLICIES_PDF = [
     title: 'Check-in & Check-out Schedules',
     icon: Clock,
     items: [
-      '22-Hour Overnight Exclusive: Check-in 2:00 PM | Check-out 12:00 NN next day.',
+      'Overnight Stay: Check-in 2:00 PM | Check-out 12:00 NN. Book up to 2 nights (3 days).',
       'Day Tour: 8:00 AM – 5:00 PM (9 hrs) | Night Tour: 8:00 PM – 5:00 AM (9 hrs).',
       'Extended stay is subject to availability at {extendedRate}/hour (max 2 hours).'
     ]
@@ -115,7 +124,7 @@ export const STAYCATION_POLICIES_PDF = [
     title: 'Guest Capacity & Excess Head Fees',
     icon: Users,
     items: [
-      'Only registered guests are allowed. Additional guests beyond package max capacity: {excessDay}/head (Day Tour) or {excessNight}/head per night (Night Tour & 22-Hr Overnight).',
+      'Only registered guests are allowed. Additional guests beyond package max capacity: {excessDay}/head (Day Tour) or {excessNight}/head per night (Night Tour & Overnight Stay).',
       'Events Venue Rental accommodates 31–100+ guests under a customized event quotation.'
     ]
   },
@@ -251,7 +260,7 @@ export const FAQS_DATA = [
   {
     question: 'What are the two ways to book The Forts Riverside?',
     answer:
-      'We offer (1) Exclusive Resort Bookings for 1–30 guests (choose Day Tour 8AM–5PM, Night Tour 8PM–5AM, or 22-Hour Overnight 2PM–12NN with private access to pools, pavilion, riverside balcony & rooms) and (2) Events & Celebrations Venue Rental for 31–100 guests (8, 12, or 22 hours, or custom hours).'
+      'We offer (1) Exclusive Resort Bookings for 1–30 guests (choose Day Tour 8AM–5PM, Night Tour 8PM–5AM, or Overnight Stay 2PM–12NN with private access to pools, pavilion, riverside balcony & rooms) and (2) Events & Celebrations Venue Rental for 31–100 guests (8, 12, or 22 hours, or custom hours).'
   },
   {
     question: 'Which rooms are included, and can I add more?',
@@ -261,7 +270,7 @@ export const FAQS_DATA = [
   {
     question: 'How do Promo Codes work?',
     answer:
-      'Check our Promos tab in the top navigation for active seasonal deals! Click "Apply Promo & Book" or enter a valid promo code in Step 2 (Room & Extras) of the booking page to instantly deduct the discount from your total and 50% down payment.'
+      'Active deals appear in the Promos section of this page whenever one is running. Click "Apply Promo & Book" on a deal, or open "Have a promo code?" in the Rate Breakdown while booking. The discount comes off your total and your 50% down payment right away.'
   },
   {
     question: 'How many nights can we book, and what are the add-on prices?',
@@ -281,7 +290,7 @@ export const DEFAULT_PROMOS_TAB = [
     title: 'Weekday Barkada & Family Escape',
     badge_label: '₱500 OFF',
     description:
-      'Enjoy ₱500 OFF on any Exclusive 22-Hour Overnight stay from Monday to Thursday! Automatically applies to your rate breakdown.',
+      'Enjoy ₱500 OFF on any Exclusive Overnight Stay from Monday to Thursday! Automatically applies to your rate breakdown.',
     promo_code: 'RIVERSIDE500',
     target_package_id: 'overnight-family',
     valid_until: '2027-03-31',

@@ -1,75 +1,405 @@
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --forts-navy: #102E46;
+  --forts-navy-light: #153B59;
+  --forts-navy-deep: #0C2235;
+  --forts-river: #3C6E91;
+  --forts-river-soft: #4A7D9F;
+  --forts-river-deep: #26547C;
+  --forts-cream: #F6F5F2;
+  --forts-sand: #F1EFEA;
+  --forts-border: #E6DDD0;
+  --forts-gold: #C2A06B;
+  --forts-bronze: #7A5E36;
+  --forts-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 html {
   scroll-behavior: smooth;
+  /* Keeps anchored headings clear of the fixed header pill. */
+  scroll-padding-top: 6rem;
+  background-color: #ffffff;
+}
+
+body {
+  background-color: #ffffff;
+  color: var(--forts-navy);
+  font-family: 'Figtree', system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
 }
 
 .font-brand-serif {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: 'Gilda Display', Georgia, Cambria, 'Times New Roman', serif;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
-@keyframes fadeSlideUp {
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+   OPTICAL LIQUID GLASS & ARCHITECTURAL SURFACES
+   Glass is reserved for floating chrome, pills, sticky bars, and overlays so
+   it refracts real light and imagery underneath rather than blurring flat walls.
+============================================================================ */
+
+.forts-glass-dark {
+  background: #102e46;
+  border: 1px solid rgba(250, 247, 242, 0.14);
+  box-shadow: 0 18px 40px -18px rgba(4, 18, 30, 0.45);
+}
+
+.forts-glass-light {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.28) 55%, transparent 80%),
+    rgba(250, 247, 242, 0.84);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  border: 1px solid rgba(230, 221, 208, 0.88);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    0 10px 30px -10px rgba(16, 46, 70, 0.12);
+}
+
+.forts-glass-panel {
+  background:
+    linear-gradient(140deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.3) 56%, transparent 82%),
+    rgba(250, 247, 242, 0.92);
+  backdrop-filter: blur(24px) saturate(175%);
+  -webkit-backdrop-filter: blur(24px) saturate(175%);
+  border: 1px solid rgba(230, 221, 208, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 24px 56px -14px rgba(12, 34, 53, 0.26);
+}
+
+.forts-glass-pill {
+  background: #ffffff;
+  border-color: transparent;
+  transition: box-shadow 0.25s var(--forts-ease);
+  box-shadow: 0 24px 60px -18px rgba(4, 18, 30, 0.55);
+}
+
+.forts-glass-pill.is-active {
+  box-shadow: 0 28px 70px -16px rgba(4, 18, 30, 0.65);
+}
+
+.forts-surface {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.9) 100%);
+  border: 1px solid var(--forts-border);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 6px 22px -10px rgba(16, 46, 70, 0.08);
+  transition:
+    border-color 0.22s var(--forts-ease),
+    box-shadow 0.22s var(--forts-ease),
+    transform 0.22s var(--forts-ease);
+}
+
+.forts-surface-interactive:hover {
+  border-color: rgba(194, 160, 107, 0.72);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 16px 34px -16px rgba(16, 46, 70, 0.16);
+  transform: translateY(-2px);
+}
+
+/* Subtle sunlit river wash on light sections so surfaces sit on calm depth */
+.forts-section-wash {
+  background-image: none;
+}
+
+.forts-booking-field {
+  transition:
+    background-color 0.2s var(--forts-ease),
+    box-shadow 0.2s var(--forts-ease);
+}
+
+.forts-booking-field:hover {
+  background-color: #f1efea;
+}
+
+.forts-booking-field.is-active {
+  background-color: #f1efea;
+  box-shadow: inset 0 0 0 1px rgba(16, 46, 70, 0.18);
+}
+
+.forts-booking-cta {
+  background-color: #c2a06b;
+  border: 1px solid transparent;
+  box-shadow: 0 4px 14px -4px rgba(12, 34, 53, 0.35);
+  transition:
+    background-color 0.18s var(--forts-ease),
+    box-shadow 0.18s var(--forts-ease),
+    transform 0.18s var(--forts-ease);
+}
+
+.forts-booking-cta:hover {
+  background-color: #d1b384;
+  box-shadow: 0 8px 20px -6px rgba(12, 34, 53, 0.4);
+}
+
+/* ============================================================================
+   GLOBAL TACTILE FEEDBACK & FOCUS STATES
+============================================================================ */
+
+button:not(:disabled),
+a[class*='rounded-'] {
+  transition:
+    color 0.16s var(--forts-ease),
+    background-color 0.16s var(--forts-ease),
+    border-color 0.16s var(--forts-ease),
+    box-shadow 0.16s var(--forts-ease),
+    opacity 0.16s var(--forts-ease),
+    transform 0.14s var(--forts-ease);
+}
+
+button:not(:disabled):active,
+a[class*='rounded-full']:active,
+a[class*='rounded-xl']:active,
+a[class*='rounded-2xl']:active {
+  transform: scale(0.975);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role='button']:focus-visible {
+  outline: 2px solid var(--forts-gold);
+  outline-offset: 2px;
+}
+
+/* Gradual lower-edge scrim keeps tour photos visible behind captions */
+.river-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(16, 46, 70, 0.04) 0%,
+    rgba(16, 46, 70, 0.08) 48%,
+    rgba(16, 46, 70, 0.42) 74%,
+    rgba(16, 46, 70, 0.68) 100%
+  );
+}
+
+/* ============================================================================
+   SCROLL CHOREOGRAPHY, ACCORDIONS & STEP MICRO-TRANSITIONS
+============================================================================ */
+
+.forts-reveal,
+.reveal {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition:
+    opacity 0.55s var(--forts-ease),
+    transform 0.55s var(--forts-ease);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+.forts-reveal.is-visible,
+.reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Smooth CSS-grid accordion without animating layout height */
+.forts-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.3s var(--forts-ease),
+    opacity 0.25s var(--forts-ease);
+}
+
+.forts-accordion.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.forts-accordion > div {
+  overflow: hidden;
+}
+
+@keyframes fortsStepEnter {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translate3d(0, 8px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
-@keyframes modalPop {
+@keyframes fortsModalPop {
   from {
     opacity: 0;
-    transform: scale(0.95) translateY(10px);
+    transform: scale(0.97) translate3d(0, 8px, 0);
   }
   to {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: scale(1) translate3d(0, 0, 0);
   }
 }
 
-@keyframes backdropFade {
+@keyframes fortsDrawerSlide {
   from {
     opacity: 0;
+    transform: translate3d(24px, 0, 0);
   }
   to {
     opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
-@keyframes successPop {
+@keyframes fortsPricePulse {
   0% {
-    transform: scale(0.5);
-    opacity: 0;
+    transform: scale(1);
+    color: var(--forts-gold);
   }
-  70% {
-    transform: scale(1.12);
-    opacity: 1;
+  45% {
+    transform: scale(1.04);
+    color: #E8C98F;
   }
   100% {
     transform: scale(1);
-    opacity: 1;
   }
 }
 
 .animate-step-enter {
-  animation: fadeSlideUp 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fortsStepEnter 0.34s var(--forts-ease) both;
 }
 
 .animate-modal-pop {
-  animation: modalPop 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fortsModalPop 0.28s var(--forts-ease) both;
 }
 
-.animate-fade-in {
-  animation: backdropFade 0.22s ease-out forwards;
+.animate-drawer-slide {
+  animation: fortsDrawerSlide 0.32s var(--forts-ease) both;
 }
 
-.animate-success-pop {
-  animation: successPop 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.animate-price-pulse {
+  animation: fortsPricePulse 0.36s var(--forts-ease);
+}
+
+/* Seamless Horizontal Marquee Strip */
+@keyframes fortsMarquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: fortsMarquee 36s linear infinite;
+  will-change: transform;
+}
+
+.marquee-track:hover {
+  animation-play-state: paused;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  #main-nav .forts-mobile-nav {
+    padding-block: 1rem;
+    border-left: 0;
+    border-right: 0;
+    border-top: 0;
+    min-height: 72px;
+    border-radius: 0;
+  }
+}
+
+@media (min-width: 640px) {
+  #main-nav .forts-mobile-nav {
+    padding-block: 0.625rem;
+    border-radius: 9999px;
+    border-style: solid;
+    border-width: 1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  button:not(:disabled),
+  a[class*='rounded-'],
+  .forts-glass-pill,
+  .forts-surface,
+  .forts-booking-field,
+  .forts-booking-cta,
+  .forts-accordion {
+    transition: none;
+  }
+  button:not(:disabled):active,
+  .forts-surface-interactive:hover {
+    transform: none;
+  }
+  .forts-reveal,
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .marquee-track {
+    animation: none;
+    flex-wrap: wrap;
+    width: auto;
+    justify-content: center;
+  }
+  .animate-step-enter,
+  .animate-modal-pop,
+  .animate-drawer-slide,
+  .animate-price-pulse {
+    animation: none;
+  }
+}
+
+
+/* Browser surfaces in the resort palette */
+:focus-visible {
+  outline: 2px solid #26547c;
+  outline-offset: 2px;
+}
+::selection {
+  background: rgba(194, 160, 107, 0.35);
+  color: #102e46;
+}
+.skip-link {
+  position: fixed;
+  left: 1rem;
+  top: -4rem;
+  z-index: 100;
+  padding: 0.75rem 1.25rem;
+  border-radius: 999px;
+  background: #102e46;
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+.skip-link:focus {
+  top: 1rem;
 }

@@ -7,7 +7,7 @@ export default function QrCodeSvg({ value = 'FORTS-000000', size = 148 }) {
   const dim = N + quiet * 2;
 
   return (
-    <div className="inline-flex flex-col items-center bg-white p-3 rounded-2xl border-2 border-[#C8AD7F] shadow-xs">
+    <div className="inline-flex flex-col items-center bg-white p-3.5 rounded-2xl border border-[#C2A06B] shadow-sm">
       <svg
         width={size}
         height={size}
@@ -18,11 +18,18 @@ export default function QrCodeSvg({ value = 'FORTS-000000', size = 148 }) {
         <rect width={dim} height={dim} fill="#FFFFFF" />
         {Array.from(matrix, (dark, i) =>
           dark ? (
-            <rect key={i} x={(i % N) + quiet} y={Math.floor(i / N) + quiet} width="1" height="1" fill="#0B3553" />
+            <rect
+              key={i}
+              x={(i % N) + quiet}
+              y={Math.floor(i / N) + quiet}
+              width="1"
+              height="1"
+              fill="#102E46"
+            />
           ) : null
         )}
       </svg>
-      <span className="mt-2 font-mono text-xs font-extrabold tracking-widest text-[#0B3553]">
+      <span className="mt-2 font-mono text-xs font-semibold tracking-wider text-[#102E46]">
         {value}
       </span>
     </div>

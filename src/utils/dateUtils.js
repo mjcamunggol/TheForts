@@ -40,12 +40,6 @@ export const formatReadableDate = (dateKey) => {
   });
 };
 
-export const formatSlashDate = (dateKey) => {
-  if (!dateKey) return '';
-  const [y, m, d] = dateKey.split('-').map(Number);
-  return `${m}/${d}/${y}`;
-};
-
 export const getDayRateInfo = (dateKey, pkg, customHolidays) => {
   const dateObj = parseDateKey(dateKey);
   const dayOfWeek = dateObj.getDay(); // 0 = Sun, 1 = Mon ... 4 = Thu, 5 = Fri, 6 = Sat

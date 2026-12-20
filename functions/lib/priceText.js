@@ -4,7 +4,7 @@ export const PRICE_DEFAULTS = {
   mattressSingle: 150, mattressDouble: 200, excessDay: 100, excessNight: 150, upgradeRate: 1000, gasFee: 400, extendedRate: 500, roomFrom: 1000,
 };
 
-const TOKEN_RE = new RegExp(`\{(${Object.keys(PRICE_DEFAULTS).join('|')})\}`, 'g');
+const TOKEN_RE = new RegExp(`{(${Object.keys(PRICE_DEFAULTS).join('|')})}`, 'g');
 const money = (v, d) => '₱' + Number(Number.isFinite(v) ? v : d).toLocaleString('en-US');
 
 export function fillPrices(text, prices = {}) {

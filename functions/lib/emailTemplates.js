@@ -159,7 +159,8 @@ function guestReceived(row, { siteUrl, gatepassCode }) {
   const acc = parseAccounts(row.payment_accounts_json);
   const pay = [];
   if (acc.gcashNumber) pay.push(line('GCash', `${e(acc.gcashNumber)} (${e(acc.gcashAccountName)})`));
-  if (acc.bdoNumber) pay.push(line('BDO', `${e(acc.bdoNumber)} (${e(acc.bdoAccountName)})`));
+  // Skip the seed's sequential placeholder BDO number until a real one is saved.
+  if (acc.bdoNumber && String(acc.bdoNumber).replace(/\D/g, '') !== '001234567890') pay.push(line('BDO', `${e(acc.bdoNumber)} (${e(acc.bdoAccountName)})`));
   const pass = gatepassBlock(gatepassCode, siteUrl);
   return {
     subject: `Booking received – not yet confirmed [${row.reference}]`,

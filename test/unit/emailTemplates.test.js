@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { KINDS, escapeHtml, renderEmail } from '../../functions/lib/emailTemplates.js';
 
 const accounts = JSON.stringify({
-  gcashNumber: '0917-111-2222', gcashAccountName: 'Juan Forts', bdoNumber: '0012-3456-7890',
+  gcashNumber: '0917-111-2222', gcashAccountName: 'Juan Forts', bdoNumber: '0098-7654-3210',
   bdoAccountName: 'Forts Resort', contactPhone: '0999-888-7777', facebookUrl: 'https://facebook.com/forts',
 });
 const row = (over = {}) => ({
@@ -45,7 +45,13 @@ test('GUEST_RECEIVED content', () => {
   assert.ok(html.includes('₱8,499'));
   assert.ok(/not yet confirmed/i.test(html));
   assert.ok(html.includes('Dec 5, 2026 2:00 PM'));
-  assert.ok(html.includes('0917-111-2222') && html.includes('0012-3456-7890'));
+  assert.ok(html.includes('0917-111-2222') && html.includes('0098-7654-3210'));
+});
+
+test('GUEST_RECEIVED hides the seeded placeholder BDO number', () => {
+  const placeholder = JSON.stringify({ ...JSON.parse(accounts), bdoNumber: '0012-3456-7890' });
+  const { html } = renderEmail(KINDS.GUEST_RECEIVED, row({ payment_accounts_json: placeholder }), opts);
+  assert.ok(!html.includes('0012-3456-7890'));
 });
 
 test('no code means no track link', () => {

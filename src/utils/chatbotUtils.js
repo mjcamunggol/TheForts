@@ -19,7 +19,7 @@ function buildFallbackAnswer(userText) {
     return `Rooms & Extra Rooms:\n• The Cozy Den: up to 4 guests, private bathroom\n• The Vista: up to 5 guests, private bathroom\n• The Hideout: 4–8 guests, shared bathroom\n• The River Loft: 10–15 guests, private bathroom\n\nEvery exclusive package includes rooms matched to your group size. You can add any other room as an extra, priced per room per night (from {roomFrom}/night). Each room's price is shown when you pick it in Step 2 of the booking form.`;
   }
   if (q.includes('promo') || q.includes('discount') || q.includes('code')) {
-    return `Check the "Promos" tab at the top of our website to view active seasonal deals! Click "Apply Promo & Book" on any offer or enter your Promo Code in Step 2 (Room & Extras) of the booking form to deduct your discount automatically.`;
+    return `Active deals appear in the Promos section of our website whenever one is running. Click "Apply Promo & Book" on a deal, or open "Have a promo code?" in the Rate Breakdown while booking, and the discount is deducted automatically.`;
   }
   if (
     q.includes('exclusive') ||
@@ -29,7 +29,7 @@ function buildFallbackAnswer(userText) {
     q.includes('rate') ||
     q.includes('package')
   ) {
-    return `Exclusive Resort Packages (Weekday Mon–Thu / Weekend Fri–Sun & Hol):\n• Day Tour (8AM–5PM, w/ The Vista): ₱4,500 / ₱5,000\n• Night Tour (8PM–5AM, w/ The Vista): ₱7,000 / ₱7,500\n• 22-Hr Stay (1–8 pax, The Hideout + The Cozy Den): ₱7,999 / ₱8,999\n• 22-Hr Stay (9–15 pax, The River Loft): ₱10,999 / ₱11,999\n• 22-Hr Stay (16–20 pax, The River Loft + The Vista): ₱13,999 / ₱14,999\n• Whole Resort (21–30 pax, ALL 4 Rooms): ₱15,999 / ₱16,499`;
+    return `Exclusive Resort Packages (Weekday Mon–Thu / Weekend Fri–Sun & Hol):\n• Day Tour (8AM–5PM, w/ The Vista): ₱4,500 / ₱5,000\n• Night Tour (8PM–5AM, w/ The Vista): ₱7,000 / ₱7,500\n• Overnight Stay (1–8 pax, The Hideout + The Cozy Den): ₱7,999 / ₱8,999\n• Overnight Stay (9–15 pax, The River Loft): ₱10,999 / ₱11,999\n• Overnight Stay (16–20 pax, The River Loft + The Vista): ₱13,999 / ₱14,999\n• Whole Resort (21–30 pax, ALL 4 Rooms): ₱15,999 / ₱16,499`;
   }
   if (
     q.includes('extra') ||
@@ -41,7 +41,7 @@ function buildFallbackAnswer(userText) {
     q.includes('ice') ||
     q.includes('charcoal')
   ) {
-    return `Official Add-On & Extra Guest Rates:\n• Extra Guest: {excessDay}/head (Day Tour) | {excessNight}/head/night (Night & 22-Hr)\n• Extra Room: from {roomFrom}/night\n• Extra Single Mattress: {mattressSingle}/night | Extra Double Mattress: {mattressDouble}/night\n• Kitchen LPG Cooking: {gasFee}/night (Zero corkage on food!)\n• Ice Box (6 packs): ₱210 | Ice Pack (5kg): ₱35 | Charcoal: ₱20\n• Extended Stay: {extendedRate}/hour (max 2 hours, subject to availability)`;
+    return `Official Add-On & Extra Guest Rates:\n• Extra Guest: {excessDay}/head (Day Tour) | {excessNight}/head/night (Night & Overnight)\n• Extra Room: from {roomFrom}/night\n• Extra Single Mattress: {mattressSingle}/night | Extra Double Mattress: {mattressDouble}/night\n• Kitchen LPG Cooking: {gasFee}/night (Zero corkage on food!)\n• Ice Box (6 packs): ₱210 | Ice Pack (5kg): ₱35 | Charcoal: ₱20\n• Extended Stay: {extendedRate}/hour (max 2 hours, subject to availability)`;
   }
   if (q.includes('event') || q.includes('venue') || q.includes('birthday') || q.includes('reunion')) {
     return `Events & Celebrations Venue Rentals (31–100 pax) are available for:\n• 8 Hours (9:00 AM – 5:00 PM)\n• 12 Hours (9:00 AM – 9:00 PM)\n• 22 Hours (9:00 AM – 7:00 AM next day)\n• Or a custom start and end, up to 22 hours\n\nIncludes Pavilion, designated pool area, and 1 changing/rest room. Overnight arrangements are agreed with the owner for each event. Choose "Events & Celebrations" in Step 1 of our booking form to request your custom quote!`;
@@ -68,5 +68,5 @@ function buildFallbackAnswer(userText) {
     return `This website was designed and developed by:\n• mjcamunggol — https://mjcamunggol.com\n• JP Crisostomo (jrmcrsstm) — https://www.linkedin.com/in/jpcrisostomo02/`;
   }
 
-  return `Hi! Welcome to The Forts Riverside Private Resort in Bustos, Bulacan. We offer Exclusive Resort Bookings (Day Tour, Night Tour & 22-Hr Stays from ₱4,500–₱16,499; add extra rooms from {roomFrom}/night) and Event Venue Rentals (31–100 pax). How can I help plan your visit?`;
+  return `Hi! Welcome to The Forts Riverside Private Resort in Bustos, Bulacan. We offer Exclusive Resort Bookings (Day Tour, Night Tour & Overnight Stays from ₱4,500–₱16,499; add extra rooms from {roomFrom}/night) and Event Venue Rentals (31–100 pax). How can I help plan your visit?`;
 }
