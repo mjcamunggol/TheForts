@@ -81,6 +81,7 @@ import { photoUrl } from '../functions/lib/sitePhotos.js';
 import { fillPrices, pricesFrom, PRICE_DEFAULTS } from '../functions/lib/priceText.js';
 import FortsAIChatbot from './components/FortsAIChatbot.jsx';
 import { SmartResortImage } from './components/SiteImages.jsx';
+import GuestNumberField from './components/GuestNumberField';
 import RoomAddonSelector from './components/RoomAddonSelector.jsx';
 import OptionToggleButton from './components/OptionToggleButton.jsx';
 import PromosSection from './components/PromosSection.jsx';
@@ -243,6 +244,11 @@ export default function App() {
     setAvailabilityStatus('loading');
     await refreshBootstrap();
   }, [refreshBootstrap]);
+
+  // The tracker page renames the tab; put the resort's name back when the homepage mounts.
+  useEffect(() => {
+    document.title = 'The Forts Riverside';
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -567,6 +573,20 @@ export default function App() {
       activePackages[0]
     );
   }, [selectedBookingType, resortScheduleMode, selectedEventPkgId, guestCount, activePackages]);
+
+  // Guest range for the steppers and the typed field. Overnight packages scale with the group,
+  // so the ceiling comes from the largest one rather than the package picked for today's count.
+  const guestMin = selectedBookingType === 'events' ? 31 : 1;
+  const guestMax = (() => {
+    if (selectedBookingType === 'resort' && resortScheduleMode === 'overnight') {
+      const biggest = Math.max(
+        0,
+        ...activePackages.filter((p) => p.category === 'resort' && p.isOvernightMultiDay).map((p) => p.maxPax || 0)
+      );
+      if (biggest) return biggest + MAX_ADDITIONAL_HEADS;
+    }
+    return (selectedPackage?.maxPax || 30) + MAX_ADDITIONAL_HEADS;
+  })();
 
   const includedRoomIds = useMemo(
     () =>
@@ -1816,9 +1836,10 @@ export default function App() {
                   The Forts <span className="block sm:inline">Riverside</span>
                 </h1>
                 <p className="hero-intro-item mt-5 text-sm sm:text-lg text-[#FAF7F2]/85 max-w-xl leading-relaxed font-normal">
-                  Reserve the <strong className="font-medium text-[#FAF7F2]">whole resort exclusively</strong>{' '}
-                  for your family and barkada, or host{' '}
-                  <strong className="font-medium text-[#FAF7F2]">private riverside events</strong> up to 100 guests.
+                  Book the <strong className="font-medium text-[#FAF7F2]">whole resort</strong> for your
+                  family or barkada, or host a{' '}
+                  <strong className="font-medium text-[#FAF7F2]">private riverside event</strong> for up to 100
+                  guests.
                 </p>
               </div>
             </div>
@@ -2242,28 +2263,25 @@ export default function App() {
                           <button
                             type="button"
                             aria-label="Decrease guest count"
-                            disabled={guestCount <= (selectedBookingType === 'events' ? 31 : 1)}
-                            onClick={() =>
-                              setGuestCount((count) =>
-                                Math.max(selectedBookingType === 'events' ? 31 : 1, count - 1)
-                              )
-                            }
+                            disabled={guestCount <= guestMin}
+                            onClick={() => setGuestCount((count) => Math.max(guestMin, count - 1))}
                             className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E3DFD7] hover:bg-[#F1EFEA] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                           >
                             <Minus className="h-4 w-4" />
                           </button>
-                          <span className="w-12 text-center tabular-nums text-lg font-semibold ">
-                            {guestCount}
-                          </span>
+                          <GuestNumberField
+                            value={guestCount}
+                            min={guestMin}
+                            max={guestMax}
+                            onChange={setGuestCount}
+                            label="Number of guests"
+                            className="w-16 py-1 text-lg"
+                          />
                           <button
                             type="button"
                             aria-label="Increase guest count"
-                            disabled={guestCount >= selectedPackage.maxPax + MAX_ADDITIONAL_HEADS}
-                            onClick={() =>
-                              setGuestCount((count) =>
-                                Math.min(selectedPackage.maxPax + MAX_ADDITIONAL_HEADS, count + 1)
-                              )
-                            }
+                            disabled={guestCount >= guestMax}
+                            onClick={() => setGuestCount((count) => Math.min(guestMax, count + 1))}
                             className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E3DFD7] hover:bg-[#F1EFEA] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                           >
                             <Plus className="h-4 w-4" />
@@ -2475,27 +2493,26 @@ export default function App() {
                             <button
                               type="button"
                               aria-label="Decrease guests"
-                              onClick={() =>
-                                setGuestCount((c) =>
-                                  Math.max(selectedBookingType === 'events' ? 31 : 1, c - 1)
-                                )
-                              }
-                              className="w-6 h-6 rounded-full bg-[#F1EFEA] hover:bg-[#102E46] hover:text-[#FAF7F2] flex items-center justify-center font-semibold cursor-pointer"
+                              disabled={guestCount <= guestMin}
+                              onClick={() => setGuestCount((c) => Math.max(guestMin, c - 1))}
+                              className="w-6 h-6 rounded-full bg-[#F1EFEA] hover:bg-[#102E46] hover:text-[#FAF7F2] flex items-center justify-center font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[#F1EFEA] disabled:hover:text-[#102E46]"
                             >
                               <Minus className="w-3 h-3" />
                             </button>
-                            <span className="tabular-nums font-semibold w-6 text-center  text-[#102E46]">
-                              {guestCount}
-                            </span>
+                            <GuestNumberField
+                              value={guestCount}
+                              min={guestMin}
+                              max={guestMax}
+                              onChange={setGuestCount}
+                              label="Number of guests"
+                              className="w-10 py-0.5 text-xs"
+                            />
                             <button
                               type="button"
                               aria-label="Increase guests"
-                              onClick={() =>
-                                setGuestCount((c) =>
-                                  Math.min(selectedPackage.maxPax + MAX_ADDITIONAL_HEADS, c + 1)
-                                )
-                              }
-                              className="w-6 h-6 rounded-full bg-[#F1EFEA] hover:bg-[#102E46] hover:text-[#FAF7F2] flex items-center justify-center font-semibold cursor-pointer"
+                              disabled={guestCount >= guestMax}
+                              onClick={() => setGuestCount((c) => Math.min(guestMax, c + 1))}
+                              className="w-6 h-6 rounded-full bg-[#F1EFEA] hover:bg-[#102E46] hover:text-[#FAF7F2] flex items-center justify-center font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[#F1EFEA] disabled:hover:text-[#102E46]"
                             >
                               <Plus className="w-3 h-3" />
                             </button>
@@ -3173,8 +3190,8 @@ export default function App() {
                       {selectedPackage.isEvent
                         ? checkInDateKey
                           ? `${selectedPackage.shortName} on ${formatReadableDate(checkInDateKey)} for ${guestCount} guests. Custom event pricing follows your hours and headcount.`
-                          : 'Pick your event date on the calendar to request a tailored quotation.'
-                        : 'Select your preferred check-in date on the calendar to calculate your exact rate.'}
+                          : 'Pick your event date on the calendar to request a quote.'
+                        : 'Pick a check-in date on the calendar to see your price.'}
                     </p>
                   </div>
                 )}
@@ -3242,9 +3259,9 @@ export default function App() {
                     >
                       <span>
                         {!stayPicked
-                          ? 'Select Date on Calendar First'
+                          ? 'Pick a date first'
                           : !priceBreakdown.available
-                          ? 'Selected Date Unavailable'
+                          ? 'That date is taken'
                           : eventProblem
                           ? 'Adjust Event Schedule'
                           : 'Continue to Guest Details'}
@@ -3854,9 +3871,9 @@ export default function App() {
                 Directions to The Forts Riverside
               </h2>
               <p className="text-sm text-[#102E46]/75 leading-relaxed">
-                Set beside the scenic <strong>Angat River</strong> along{' '}
-                <strong>Beltran Street</strong> in Bustos, Bulacan—accessible by private vehicle or
-                public transport with gated on-site parking.
+                On <strong>Beltran Street</strong> in Bustos, Bulacan, right beside the{' '}
+                <strong>Angat River</strong>. Come by car or public transport; there is parking
+                inside the gate.
               </p>
 
               <a

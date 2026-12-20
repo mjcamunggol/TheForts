@@ -29,7 +29,7 @@ test('pricesFrom reads fees and the two tour packages', () => {
 test("filled copy equals today's text", () => {
   const has = (s, t) => assert.ok(fillPrices(s, {}).includes(t), t);
   has(JSON.stringify(ROOMS_DATA), '+₱150 single / +₱200 double');
-  has(JSON.stringify(DEFAULT_ANNOUNCEMENT_BANNER), 'Add Extra Rooms from ₱1,000/night');
+  has(JSON.stringify(DEFAULT_ANNOUNCEMENT_BANNER), 'Extra rooms from ₱1,000/night');
   assert.ok(!JSON.stringify(DEFAULT_ANNOUNCEMENT_BANNER).includes('₱'), 'banner default uses the token');
   has(JSON.stringify(FAQS_DATA), 'Extra Single Mattress (+₱150/night), Extra Double Mattress (+₱200/night)');
   has(JSON.stringify(STAYCATION_POLICIES_PDF), '₱100/head (Day Tour) or ₱150/head per night');

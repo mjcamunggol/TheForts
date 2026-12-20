@@ -14,9 +14,9 @@ import {
 import { FALLBACK_IMAGES, SITE_IMAGES } from './bookingData.js';
 
 export const DEFAULT_ANNOUNCEMENT_BANNER = {
-  highlight: 'Now Open for Exclusive Resort & Event Bookings!',
-  subtext1: '100% Private Pool, Pavilion & Riverside Access',
-  subtext2: 'Add Extra Rooms from {roomFrom}/night'
+  highlight: 'Now booking private stays and events',
+  subtext1: 'Pool, pavilion and riverside for your group only',
+  subtext2: 'Extra rooms from {roomFrom}/night'
 };
 
 // The original seed shipped a sequential placeholder BDO number. Treat it as "no BDO account"
@@ -48,7 +48,7 @@ export const AMENITIES_GALLERY = [
     fallbackSrc: FALLBACK_IMAGES.swimmingPoolArea,
     icon: Waves,
     description:
-      'Refreshing blue-tiled swimming pool with dedicated adult and kiddie sections, overhead sun-shade canopy, and warm string lighting for relaxing swims.',
+      'Blue-tiled pool with separate adult and kiddie sections, a shade canopy overhead, and string lights for night swims.',
     highlights: ['Overhead Shade Canopy', 'Kiddie & Adult Sections', 'Warm Night String Lights']
   },
   {
@@ -59,7 +59,7 @@ export const AMENITIES_GALLERY = [
     fallbackSrc: FALLBACK_IMAGES.riversideBalconyArea,
     icon: Sun,
     description:
-      'Our signature elevated deck overlooking the tranquil Angat River. The best spot at the resort for morning coffee, golden-hour sunset photos, and cool breezes.',
+      'A raised deck over the Angat River. The best spot at the resort for morning coffee, sunset photos, and the river breeze.',
     highlights: ['Unobstructed River View', 'Golden-Hour Photo Spot', 'Breezy Open-Air Deck']
   },
   {
@@ -70,7 +70,7 @@ export const AMENITIES_GALLERY = [
     fallbackSrc: FALLBACK_IMAGES.functionSpace,
     icon: Mic2,
     description:
-      'Spacious, well-ventilated covered pavilion right beside the pool—equipped with karaoke use (until 10:00 PM) and Wi-Fi access for dining, celebrations, and bonding.',
+      'A big, airy covered pavilion right beside the pool, with karaoke (until 10:00 PM) and Wi-Fi for dining, celebrations, and bonding.',
     highlights: ['Karaoke Included (Until 10 PM)', 'Free Wi-Fi Access', 'Covered Dining Pavilion']
   },
   {
@@ -81,7 +81,7 @@ export const AMENITIES_GALLERY = [
     fallbackSrc: FALLBACK_IMAGES.kitchenArea,
     icon: Utensils,
     description:
-      'Prepare hot meals with ease. Includes prep counter, sink, and zero corkage on outside food and drinks (optional +{gasFee}/night LPG cooking use).',
+      'Cook your own meals with a prep counter and sink, and zero corkage on outside food and drinks (optional +{gasFee}/night LPG cooking use).',
     highlights: ['Optional LPG (+{gasFee}/night)', 'Prep Counter & Sink', 'No Corkage on Food']
   },
   {
@@ -92,7 +92,7 @@ export const AMENITIES_GALLERY = [
     fallbackSrc: FALLBACK_IMAGES.recreationalArea,
     icon: Car,
     description:
-      'Wide gated concrete court where guests can play outdoor games or park private vehicles securely inside the resort grounds.',
+      'A wide concrete court inside the gate, for outdoor games or for parking your cars.',
     highlights: ['Included Parking Space', 'Badminton & Outdoor Games', 'Secure Gated Grounds']
   },
   {
@@ -103,7 +103,7 @@ export const AMENITIES_GALLERY = [
     fallbackSrc: FALLBACK_IMAGES.gardenArea,
     icon: Trees,
     description:
-      'Surrounded by lush trees and tropical plants along the riverbank, featuring shaded umbrella seating where you can unwind in nature.',
+      'Trees and tropical plants along the riverbank, with shaded umbrella seating.',
     highlights: ['Shaded Umbrella Seating', 'Riverside Access', 'Peaceful Nature Vibe']
   }
 ];
@@ -125,7 +125,7 @@ export const STAYCATION_POLICIES_PDF = [
     icon: Users,
     items: [
       'Only registered guests are allowed. Additional guests beyond package max capacity: {excessDay}/head (Day Tour) or {excessNight}/head per night (Night Tour & Overnight Stay).',
-      'Events Venue Rental accommodates 31–100+ guests under a customized event quotation.'
+      'Events take 31–100+ guests, with a quote made for each event.'
     ]
   },
   {
@@ -260,7 +260,7 @@ export const FAQS_DATA = [
   {
     question: 'What are the two ways to book The Forts Riverside?',
     answer:
-      'We offer (1) Exclusive Resort Bookings for 1–30 guests (choose Day Tour 8AM–5PM, Night Tour 8PM–5AM, or Overnight Stay 2PM–12NN with private access to pools, pavilion, riverside balcony & rooms) and (2) Events & Celebrations Venue Rental for 31–100 guests (8, 12, or 22 hours, or custom hours).'
+      'You can book (1) the whole resort for 1–30 guests as a Day Tour 8AM–5PM, Night Tour 8PM–5AM, or Overnight Stay 2PM–12NN, with the pools, pavilion, riverside balcony and rooms to yourselves, or (2) the venue for an event of 31–100 guests (8, 12, or 22 hours, or custom hours).'
   },
   {
     question: 'Which rooms are included, and can I add more?',
@@ -275,12 +275,12 @@ export const FAQS_DATA = [
   {
     question: 'How many nights can we book, and what are the add-on prices?',
     answer:
-      'Overnight exclusive stays can be booked for up to 3 Days & 2 Nights. Optional add-ons include Kitchen LPG cooking (+{gasFee}/night), Extra Single Mattress (+{mattressSingle}/night), Extra Double Mattress (+{mattressDouble}/night), Ice Box (₱210), Ice Pack (₱35), and Charcoal (₱20).'
+      'An Overnight Stay can run up to 2 nights (3 days). Optional add-ons include Kitchen LPG cooking (+{gasFee}/night), Extra Single Mattress (+{mattressSingle}/night), Extra Double Mattress (+{mattressDouble}/night), Ice Box (₱210), Ice Pack (₱35), and Charcoal (₱20).'
   },
   {
     question: 'How do I confirm my 24-hour reservation hold?',
     answer:
-      'Once you submit your reservation, you receive a unique Reference ID (e.g., FORTS-482910) and Digital Gate Pass link where you can upload your 50% GCash/BDO payment screenshot directly online within 24 hours.'
+      'After you submit, you get a reference ID (like FORTS-482910) and a gate pass link. Upload a screenshot of your 50% down payment there within 24 hours, or the hold is released.'
   }
 ];
 
@@ -290,7 +290,7 @@ export const DEFAULT_PROMOS_TAB = [
     title: 'Weekday Barkada & Family Escape',
     badge_label: '₱500 OFF',
     description:
-      'Enjoy ₱500 OFF on any Exclusive Overnight Stay from Monday to Thursday! Automatically applies to your rate breakdown.',
+      '₱500 off any Overnight Stay from Monday to Thursday. The discount shows in your Rate Breakdown.',
     promo_code: 'RIVERSIDE500',
     target_package_id: 'overnight-family',
     valid_until: '2027-03-31',
@@ -301,7 +301,7 @@ export const DEFAULT_PROMOS_TAB = [
     title: 'Early Bird 10% Resort Saver',
     badge_label: '10% OFF',
     description:
-      'Planning a big family celebration or Whole Resort takeover? Apply code FORTSEARLY10 on bookings ₱10,000 and up!',
+      '10% off bookings of ₱10,000 and up, such as a Whole Resort stay for a big family celebration.',
     promo_code: 'FORTSEARLY10',
     target_package_id: 'overnight-wholeresort',
     valid_until: '2027-06-30',

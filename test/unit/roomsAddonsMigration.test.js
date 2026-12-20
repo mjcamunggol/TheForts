@@ -37,7 +37,8 @@ test('0014 prices each room and keeps the room list in order', async () => {
 });
 
 test('0014 rewrites the tier-upgrade copy and leaves edited text alone', async () => {
-  const db = createTestDb();
+  // Stop at 0014: later migrations (0023) reword the banner again.
+  const db = createTestDb({ upTo: '0014_rooms_addons.sql' });
   const all = JSON.stringify((await db.prepare("SELECT config_json FROM site_config WHERE config_key IN ('banner','rooms','faqs')").all()).results)
     + JSON.stringify((await db.prepare('SELECT display_json FROM packages').all()).results);
   assert.ok(!all.includes('{upgradeRate}'), 'no tier-upgrade token left in the site copy');

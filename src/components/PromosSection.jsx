@@ -16,11 +16,11 @@ export default function PromosSection({ promos = [], promoSystemEnabled = true, 
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 reveal">
           <div>
             <h2 className="mt-2 font-brand-serif text-4xl sm:text-5xl font-medium tracking-[-0.015em] text-[#102E46]">
-              Resort Promos
+              Promos
             </h2>
           </div>
           <p className="text-xs sm:text-sm text-[#102E46]/80 max-w-md">
-            Select an offer to apply its code directly to your rate breakdown.
+            Tap a deal to apply its code to your booking.
           </p>
         </div>
 
